@@ -81,7 +81,7 @@ export default function FiltersScreen() {
         </View>
       </ScrollView>
       <View style={[styles.footer, !cam && { backgroundColor: color.card }, { paddingBottom: bottom + 14 }]}><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>
-      <View style={{ position: 'absolute', left: 14, top: top + 8 }}><IconButton icon={X} label="Kapat" ground={color.raised} onPress={goBack} /></View>
+      <View style={{ position: 'absolute', left: 14, top: top + 8 }}><IconButton icon={X} label="Kapat" ground={color.raised} onPress={() => goBack()} /></View>
     </View>
   );
 }

@@ -4,21 +4,19 @@ import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshC
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Stage } from '@/features/Stage';
-import { Table } from '@/features/Table';
+import { Wall } from '@/features/Wall';
 import { useSafety } from '@/features/useSafety';
 import { api } from '@/lib/api';
 import { closesIn } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
-import { Ambient } from '@/ui/Ambient';
 import { Button, IconButton, RoundButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar } from '@/ui/Photo';
 import { goBack } from '@/ui/Screen';
-import { alpha, color, radius, themed } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function useKeyboardOpen() {
@@ -39,7 +37,7 @@ export default function RoomScreen() {
   const attempt = useAttempt();
   const safety = useSafety();
   const { top, bottom } = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const typing = useKeyboardOpen();
   const [draft, setDraft] = useState('');
   const leaving = useRef(false);
@@ -51,13 +49,13 @@ export default function RoomScreen() {
   const muted = room.seats.find((s) => s.userId === me.id)?.muted ?? false;
   const micOn = mics.includes(me.id);
   const camOn = !!cams[me.id];
-  const filming = Object.keys(cams).length > 0;
-  const size = Math.min(width - 28, 372, height * 0.44);
+  const wall = typing ? 150 : Math.min(height * 0.5, 470);
+  const free = room.capacity - room.seats.length;
   const status = { off: 'Bağlanıyor', connecting: 'Bağlanıyor', reconnecting: 'Yeniden bağlanıyor', failed: 'Ses koptu', connected: null }[voice];
 
   const exit = async () => {
     leaving.current = true;
-    goBack();
+    goBack('/odalar');
     await leave();
   };
   const toggleCam = () => {
@@ -113,23 +111,15 @@ export default function RoomScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Ambient />
-      <View style={[styles.header, { paddingTop: top + 6 }]}>
-        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={goBack} />
-        <View style={{ flex: 1, alignItems: 'center' }}>
+      <View style={[styles.header, { paddingTop: top + 4 }]}>
+        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={() => goBack('/odalar')} />
+        <View style={{ flex: 1 }}>
           <Txt v="label" c={color.ink} numberOfLines={1}>{room.title}</Txt>
-          <Txt v="small" c={color.muted}>{labelOf(ROOM_TOPICS, room.topic)}, {room.seats.length} kişi</Txt>
+          <Txt v="small" c={color.muted} numberOfLines={1}>{status ?? (free ? `${free} yer boş` : 'Masa dolu')}, {closesIn(room.closesAt)}</Txt>
         </View>
         <IconButton icon={Ellipsis} label="Oda seçenekleri" tint={color.ink} onPress={menu} />
       </View>
-
-      {!typing && filming && (
-        <Stage seats={room.seats} cams={cams} myId={me.id} speaking={speaking} mics={mics} width={Math.min(width - 28, 480)} height={Math.min(height * 0.5, 440)} onSeat={openSeat} onFlip={() => void flipCam()} />
-      )}
-      {!typing && !filming && (
-        <Table seats={room.seats} capacity={room.capacity} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} size={size} status={status}
-          onSeat={openSeat} onEmptySeat={() => toast(room.entry === 'open' ? 'Bu sandalye boş. Odayı listede gören herkes oturabilir.' : 'Bu sandalye boş. Girmek isteyenler önce oda sahibine sorar.')} />
-      )}
+      <Wall seats={room.seats} cams={cams} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} height={wall} oneRow={typing} onSeat={openSeat} onFlip={() => void flipCam()} />
 
       {request && (
         <View style={styles.request}>
@@ -145,18 +135,10 @@ export default function RoomScreen() {
 
       <FlatList
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8, gap: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 14, gap: 9 }}
         renderItem={({ item: m }) => (m.senderId
-          ? (
-            <View style={styles.line}>
-              <Avatar url={room.seats.find((s) => s.userId === m.senderId)?.photo ?? null} name={m.senderName} size={32} />
-              <View style={[styles.said, m.senderId === me.id && { backgroundColor: alpha(color.accent, 0.24) }]}>
-                <Txt v="tiny" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}</Txt>
-                <Txt c={color.ink}>{m.body}</Txt>
-              </View>
-            </View>
-          )
-          : <Txt v="small" center c={color.muted} style={{ paddingVertical: 4 }}>{m.body}</Txt>)}
+          ? <Txt c={color.ink}><Txt v="strong" c={color.ink}>{m.senderId === me.id ? 'Sen' : m.senderName}</Txt>{'  '}{m.body}</Txt>
+          : <Txt v="small" c={color.muted}>{m.body}</Txt>)}
       />
 
       <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: typing ? 10 : bottom + 12, gap: 12 }}>
@@ -181,9 +163,7 @@ export default function RoomScreen() {
 }
 
 const styles = themed(() => StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10 },
   seatHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
-  line: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  said: { flexShrink: 1, backgroundColor: alpha(color.raised, 0.7), borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: 7 },
   request: { marginHorizontal: 14, marginVertical: 4, padding: 12, paddingBottom: 10, borderRadius: radius.m, backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 10 },
 }));

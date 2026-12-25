@@ -9,9 +9,10 @@ import { color, gutter } from './theme';
 import { Fade, TopFade } from './tone';
 import { Txt } from './Txt';
 
-export function goBack() {
+/** Dönülecek ekran yoksa verilen sekme açılır. */
+export function goBack(home: '/' | '/odalar' = '/') {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace(home);
 }
 
 /** Sekme ekranlarının başlığı. */

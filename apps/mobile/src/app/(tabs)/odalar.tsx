@@ -2,7 +2,7 @@ import { DISTRICTS, labelOf, ROOM_TOPICS, type RoomSummary, type RoomTopic } fro
 import { router } from 'expo-router';
 import { Clapperboard, Coffee, DoorOpen, Gamepad, Heart, Lock, Moon, Music, Plane, Plus, Utensils, type LucideIcon } from '@/ui/icons';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLift } from '@/features/deckTone';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniTable } from '@/features/Table';
@@ -36,8 +36,8 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
   const Topic = topicIcon[room.topic];
   const [face, ...others] = room.seats;
   // Uzun yazılı düğmenin yanında yüzlere daha az yer kalır.
-  const slots = label.length > 6 ? 2 : 4;
-  const shown = others.slice(0, others.length >= slots ? Math.max(1, slots - 2) : slots - 1);
+  const slots = (label.length > 6 ? 2 : 4) - (useWindowDimensions().width < 380 ? 1 : 0);
+  const shown = others.slice(0, others.length >= slots ? Math.max(1, slots - 2) : Math.max(1, slots - 1));
   const more = others.length - shown.length;
   const free = room.capacity - room.seats.length;
   const night = useMemo(() => ({ ...nightOf(face?.photo), accent: '#FFFFFF', onAccent: '#12151C' }), [face?.photo]);

@@ -27,13 +27,13 @@ export default function Person() {
   }, [id, isMe]);
   if (person) {
     return (
-      <ProfileView person={person} km={isMe ? undefined : person.distanceKm} onClose={goBack}
+      <ProfileView person={person} km={isMe ? undefined : person.distanceKm} onClose={() => goBack()}
         onMore={isMe ? undefined : () => sheet({ title: person.name, actions: safety(person, goBack, oda) })} />
     );
   }
   return (
     <View style={{ flex: 1, backgroundColor: color.ground }}>
-      <View style={{ paddingTop: top + 10, paddingHorizontal: 14 }}><IconButton icon={X} label="Kapat" onPress={goBack} /></View>
+      <View style={{ paddingTop: top + 10, paddingHorizontal: 14 }}><IconButton icon={X} label="Kapat" onPress={() => goBack()} /></View>
       {error ? <Empty title="Profil açılamadı" text={error} /> : <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
     </View>
   );

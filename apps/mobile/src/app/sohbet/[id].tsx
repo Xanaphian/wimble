@@ -117,7 +117,7 @@ export default function Chat() {
         </View>
       )}
       <View style={[styles.header, { paddingTop: top + 6, backgroundColor: alpha(tone.card, 0.5) }]}>
-        <IconButton icon={ArrowLeft} label="Geri" tint={tone.ink} ground={tone.raised} onPress={goBack} />
+        <IconButton icon={ArrowLeft} label="Geri" tint={tone.ink} ground={tone.raised} onPress={() => goBack()} />
         {match && (
           <Pressable accessibilityRole="button" accessibilityLabel={`${name}, profili aç`} onPress={() => router.push(`/kisi/${match.person.id}`)} style={styles.who}>
             <Avatar url={match.person.photo} name={name} size={42} />
