@@ -30,3 +30,14 @@ export async function photoHue(image: Buffer | string): Promise<number | null> {
 }
 
 export const photoFile = (id: string, hue: number | null) => (hue === null ? `${id}.jpg` : `${id}.h${hue}.jpg`);
+
+/**
+ * Fotoğrafın 64 bitlik parmak izi (dHash): yan yana noktalardan hangisi daha açık? Aynı görsel küçültülse
+ * ya da yeniden kaydedilse de birkaç bitten fazlası değişmez. Yüz tanımaz, yalnızca aynı resmi bulur.
+ */
+export async function fingerprint(image: Buffer): Promise<string> {
+  const { data, info } = await sharp(image).resize(9, 8, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true });
+  let bits = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += data[(y * 9 + x) * info.channels]! < data[(y * 9 + x + 1) * info.channels]! ? '1' : '0';
+  return bits;
+}

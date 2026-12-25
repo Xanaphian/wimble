@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">
+<title>Wimble yönetim</title>
+<style>
+:root{color-scheme:light dark;--line:light-dark(#dfe3ea,#2b303b);--soft:light-dark(#f3f5f8,#1a1e27);--ink:light-dark(#171a21,#f1f3f7);--muted:light-dark(#5b6270,#9aa2b1)}
+body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:28px 20px 80px;color:var(--ink);background:light-dark(#fff,#12151c)}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}h2{font-size:19px;margin:34px 0 10px}h3{margin:0;font-size:17px}
+article{border-top:1px solid var(--line);padding:16px 0;display:grid;gap:10px}
+.faces{display:flex;gap:6px;flex-wrap:wrap}.faces img{height:150px;border-radius:8px}
+.log{background:var(--soft);border-radius:8px;padding:10px 14px;max-height:260px;overflow:auto}.log p{margin:3px 0}.log .reported{font-weight:600}
+small,.muted{color:var(--muted)}
+button,select,input{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:transparent;color:inherit}
+button{cursor:pointer;font-weight:600}button.main{background:var(--ink);color:light-dark(#fff,#12151c)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+<h1>Wimble yönetim</h1>
+<p class="muted" id="state">Anahtarını yaz.</p>
+<form class="row" id="login"><input type="password" id="key" aria-label="Anahtar" autocomplete="current-password"><button class="main">Aç</button></form>
+<main></main>
+<script>
+const REASONS = { fake: 'Sahte profil', harassment: 'Taciz veya hakaret', nudity: 'Cinsel içerik', underage: '18 yaşından küçük', spam: 'Spam veya dolandırıcılık', other: 'Başka' };
+const POSES = { peace: 'İki parmak havada', ear: 'El kulakta', chin: 'El çenenin altında' };
+const $ = (s) => document.querySelector(s);
+let key = sessionStorage.getItem('key') || '';
+// Kullanıcı yazıları hep düz yazı olarak eklenir, HTML olarak değil.
+const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null)); return n; };
+const ask = async (path, body) => {
+  const res = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-yonetim': encodeURIComponent(key), ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json()).error);
+  return res;
+};
+const when = (at) => new Date(at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+const faces = (list) => el('div', { className: 'faces' }, ...list.map((src) => el('img', { src, alt: '' })));
+const secret = (file) => { const img = el('img', { alt: '' }); ask('/yonetim/dosya/' + file).then((r) => r.blob()).then((b) => { img.src = URL.createObjectURL(b); }, () => {}); return img; };
+const log = (list) => list.length ? el('div', { className: 'log' }, ...list.map((m) => el('p', { className: m.who }, el('small', {}, when(m.at) + (m.where === 'room' ? ', masada ' : ' ')), `${m.name}: ${m.body}`))) : el('small', {}, 'Yazışma yok.');
+const act = (label, path, body, main) => el('button', { className: main ? 'main' : '', onclick: async (e) => {
+  e.target.disabled = true;
+  try { await ask(path, typeof body === 'function' ? body() : body); await load(); } catch (error) { alert(error.message); e.target.disabled = false; }
+} }, label);
+const section = (title, list, draw) => el('section', {}, el('h2', {}, `${title} (${list.length})`), ...(list.length ? list.map((x) => el('article', {}, ...draw(x))) : [el('p', { className: 'muted' }, 'Bekleyen yok.')]));
+
+async function load() {
+  const d = await (await ask('/yonetim/isler')).json();
+  $('#login').hidden = true;
+  $('#state').textContent = 'Her karar hemen uygulanır.';
+  $('main').replaceChildren(
+    section('İtirazlar', d.appeals, (a) => [
+      el('h3', {}, `${a.name}, ${REASONS[a.reason]}`), el('small', {}, `${when(a.closed_at)} tarihinde kapatıldı, ${when(a.at)} tarihinde itiraz etti`),
+      el('p', { style: 'margin:0' }, a.body || 'Açıklama yazmadı.'), faces(a.photos), ...a.reports.map((r) => log(r.evidence)),
+      el('div', { className: 'row' }, act('Hesabı geri aç', '/yonetim/itiraz/' + a.id, { accept: true }, true), act('Karar aynı kalsın', '/yonetim/itiraz/' + a.id, { accept: false })),
+    ]),
+    section('Şikâyetler', d.reports, (r) => {
+      const rule = el('select', { ariaLabel: 'Kural' }, ...Object.entries(REASONS).map(([value, text]) => el('option', { value, selected: value === r.reason }, text)));
+      return [
+        el('h3', {}, `${r.name ?? 'Silinmiş hesap'}, ${REASONS[r.reason]}`), el('small', {}, `${r.reporter ?? 'Silinmiş hesap'} şikâyet etti, ${when(r.at)}. Bu kişi hakkında toplam ${r.total} şikâyet var.`),
+        r.note ? el('p', { style: 'margin:0' }, r.note) : null, faces(r.photos), log(r.evidence),
+        el('div', { className: 'row' }, r.user_id && !r.closed ? rule : null, r.user_id && !r.closed ? act('Hesabı kapat', '/yonetim/sikayet/' + r.id, () => ({ close: true, rule: rule.value }), true) : null, act('Sorun yok', '/yonetim/sikayet/' + r.id, { close: false })),
+      ];
+    }),
+    section('Fotoğraf başvuruları', d.claims, (c) => {
+      const picks = c.people.map((p) => el('input', { type: 'checkbox', value: p.id }));
+      return [
+        el('h3', {}, c.contact), el('small', {}, when(c.at)), el('p', { style: 'margin:0' }, c.detail || 'Açıklama yok.'), el('div', { className: 'faces' }, secret(c.file)),
+        el('small', {}, c.people.length ? 'Aynı fotoğrafı kullanan profiller. Kapatılacakları işaretle.' : 'Aynı fotoğrafı kullanan profil bulunamadı.'),
+        el('div', { className: 'row' }, ...c.people.map((p, i) => el('label', { className: 'row' }, picks[i], el('img', { src: p.photo, alt: '', height: 90 }), p.name))),
+        el('div', { className: 'row' }, act('Sonuçlandır', '/yonetim/fotograf/' + c.id, () => ({ closeIds: picks.filter((p) => p.checked).map((p) => p.value) }), true)),
+      ];
+    }),
+    section('Selfie onayı', d.selfies, (s) => [
+      el('h3', {}, s.name), el('small', {}, `İstenen hareket: ${POSES[s.pose]}. Soldaki selfie, sağdakiler profil.`), el('div', { className: 'faces' }, secret(s.file), ...s.photos.map((src) => el('img', { src, alt: '' }))),
+      el('div', { className: 'row' }, act('Aynı kişi', '/yonetim/selfie/' + s.id, { accept: true }, true), act('Onaylama', '/yonetim/selfie/' + s.id, { accept: false })),
+    ]));
+}
+const open = () => load().catch((e) => { sessionStorage.removeItem('key'); $('#login').hidden = false; $('#state').textContent = e.message; });
+$('#login').onsubmit = (e) => { e.preventDefault(); key = $('#key').value; sessionStorage.setItem('key', key); open(); };
+if (key) open();
+</script></html>

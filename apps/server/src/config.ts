@@ -15,6 +15,10 @@ const list = (value: string | undefined) => (value ?? '').split(',').map((s) => 
 export const config = {
   databaseUrl: required('DATABASE_URL', 'postgres://wimble:wimble@localhost:5432/wimble'),
   port: Number(env.PORT ?? 4000),
+  /** SMS'teki bağlantılar için sunucunun dışarıdan görünen adresi. */
+  publicUrl: required('PUBLIC_URL', 'http://localhost:4000').replace(/\/$/, ''),
+  /** Yönetim sayfasının anahtarı. Boşsa sayfa kapalıdır. */
+  adminKey: env.ADMIN_KEY ?? (isProduction ? '' : 'yonetim'),
   uploadDir: resolve(env.UPLOAD_DIR ?? './uploads'),
   corsOrigins: list(env.CORS_ORIGINS),
   /** Kimlik belgesinin bizim uygulamamız için verildiğini doğrular. Boş olan giriş kapalıdır. */

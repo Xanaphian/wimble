@@ -11,6 +11,35 @@ export const ROOM_RULES = {
   disconnectGraceSeconds: 60,
 } as const;
 
+/** Seni beğenenleri açma hakkı. Beğeni ve süper beğeni aynı haktan düşer. */
+export const REVEAL = {
+  /** Bu kadar saatte bir hak kazanılır. */
+  everyHours: 6,
+  /** En fazla bu kadar hak birikir. */
+  max: 2,
+} as const;
+
+/** Eşleşen iki kişinin sesli masası. */
+export const PAIR_TABLE = {
+  minutes: 10,
+  /** Karşı taraf bu sürede gelmezse masa kapanır. */
+  waitMinutes: 10,
+  /** İkisi de devam etmek isterse. */
+  extendedMinutes: 120,
+  perDay: 5,
+} as const;
+
+/** Biten sohbet bu kadar gün daha şikâyet edilebilir, sonra silinir. */
+export const EVIDENCE_DAYS = 30;
+
+/** Tek seferlik paketler. Hiçbiri kendiliğinden yenilenmez. Fiyatlar henüz belli değil. */
+export const PLUS_PACKS = [
+  { id: 'week', label: '1 hafta', days: 7 },
+  { id: 'month', label: '1 ay', days: 30 },
+  { id: 'season', label: '3 ay', days: 90 },
+] as const;
+export type PlusPackId = (typeof PLUS_PACKS)[number]['id'];
+
 export const LIMITS = {
   minAge: 18,
   maxAge: 99,
@@ -22,6 +51,8 @@ export const LIMITS = {
   message: 1000,
   roomTitle: 60,
   superLikesPerDay: 3,
+  appeal: 600,
+  codesPerDay: 3,
 } as const;
 
 export const GENDERS = [
@@ -94,7 +125,7 @@ export const DISTRICTS = [
 export type DistrictId = (typeof DISTRICTS)[number]['id'];
 
 export const REPORT_REASONS = [
-  { id: 'fake', label: 'Sahte profil' },
+  { id: 'fake', label: 'Sahte profil ya da çalıntı fotoğraf' },
   { id: 'harassment', label: 'Taciz veya hakaret' },
   { id: 'nudity', label: 'Cinsel içerik' },
   { id: 'underage', label: '18 yaşından küçük' },
@@ -102,6 +133,53 @@ export const REPORT_REASONS = [
   { id: 'other', label: 'Başka bir neden' },
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
+
+/** Hesap kapatılınca kişiye gösterilen kural. */
+export const RULES: Record<ReportReason, { title: string; text: string }> = {
+  fake: { title: 'Başkası gibi görünmek', text: 'Profilindeki fotoğrafların ya da bilgilerin sana ait olmadığına karar verdik.' },
+  harassment: { title: 'Taciz veya hakaret', text: 'Birine gönderdiğin mesajların ya da masadaki sözlerinin taciz veya hakaret içerdiğine karar verdik.' },
+  nudity: { title: 'Cinsel içerik', text: 'Profilinde ya da mesajlarında izin vermediğimiz cinsel içerik olduğuna karar verdik.' },
+  underage: { title: '18 yaş sınırı', text: '18 yaşından küçük olduğunu düşünüyoruz. Wimble yalnızca yetişkinler içindir.' },
+  spam: { title: 'Dolandırıcılık veya spam', text: 'Para istediğine, reklam yaptığına ya da insanları kandırmaya çalıştığına karar verdik.' },
+  other: { title: 'Topluluk kuralları', text: 'Davranışının Wimble kurallarına uymadığına karar verdik.' },
+};
+
+/** Tek dokunuşla gönderilen veda. Mesaj gider, sohbet iki taraf için de kapanır. */
+export const FAREWELLS = [
+  { id: 'thanks', label: 'Seninle konuşmak güzeldi ama aramızda o uyumu bulamadım. Her şey gönlünce olsun.' },
+  { id: 'time', label: 'Şu an kimseye hak ettiği zamanı ayıramıyorum, seni bekletmek istemem. Kendine iyi bak.' },
+  { id: 'met', label: 'Biriyle görüşmeye başladım, bilmeni istedim. Tanıştığımıza sevindim.' },
+] as const;
+export type FarewellId = (typeof FAREWELLS)[number]['id'];
+
+/** Selfie doğrulamada istenen hareketler. */
+export const POSES = [
+  { id: 'peace', label: 'İki parmağını kaldır' },
+  { id: 'ear', label: 'Bir elinle kulağına dokun' },
+  { id: 'chin', label: 'Elini çenenin altına koy' },
+] as const;
+export type PoseId = (typeof POSES)[number]['id'];
+
+export const CROWDS = [
+  { id: 'all', label: 'Herkes', text: 'Herkes oturabilir.' },
+  { id: 'balanced', label: 'Dengeli', text: 'Kadınlar ve erkekler sandalyelerin en fazla yarısını alır.' },
+  { id: 'women', label: 'Yalnızca kadınlar', text: 'Oda diğerlerinin listesinde görünmez.' },
+] as const;
+export type Crowd = (typeof CROWDS)[number]['id'];
+
+export type Risk = 'iban' | 'money' | 'link' | 'app';
+/** Kelime başı ve sonu Türkçe harflerle de doğru bulunsun diye `\b` yerine. */
+const word = (pattern: string) => new RegExp(`(?<![\\p{L}\\d])(?:${pattern})`, 'iu');
+const RISKS: [Risk, RegExp][] = [
+  ['iban', /(?<![\p{L}\d])TR[\s.-]*\d(?:[\s.-]*\d){23}(?!\d)|(?<!\d)\d{4}(?:[\s-]?\d{4}){3}(?!\d)/iu],
+  ['money', word('papara|ininal|havale|eft(?!\\p{L})|iban|kripto|bitcoin|btc(?!\\p{L})|usdt|forex')],
+  ['money', /(?<!\p{L})(?:para|borç|\d[\d.]*\s?(?:₺|tl|lira|euro|€|\$|dolar))(?!\p{L}{4}).{0,40}(?<!\p{L})(?:gönder|yolla|at(?:ar|ıver|sana|abilir)|ver(?:ir|sene|ebilir)|yatır|lazım|ihtiyac|iste)/iu],
+  ['app', word('whats?app|wp(?=\\P{L}|$|['’]?(?:den|ye|dan))|telegram|signal(?!\\p{L})|instagram|insta(?!l|n)|snap(?:chat)?(?!\\p{L})|discord|viber')],
+  ['app', /(?<!\d)(?:\+?90[\s-]?|0)?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/],
+  ['link', /https?:\/\/|www\.|(?<![\p{L}\d@])[a-z\d-]{2,}\.(?:com|net|org|co|io|me|ly|link|site|xyz|shop|app|online|info|tr)(?![\p{L}\d])/iu],
+];
+/** Mesajda para, IBAN, bağlantı ya da başka uygulamaya çağrı var mı? Yalnızca alıcının telefonunda bakılır. */
+export const riskOf = (text: string): Risk | null => RISKS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 
 export function labelOf(list: readonly { id: string; label: string }[], id: string): string {
   return list.find((item) => item.id === id)?.label ?? id;
@@ -135,9 +213,12 @@ export type PublicProfile = {
   interests: string[];
   district: DistrictId;
   photos: Photo[];
+  /** Selfie'si bir insan tarafından fotoğraflarıyla karşılaştırıldı. */
+  verified: boolean;
 };
 export type Candidate = PublicProfile & {
   distanceKm: number;
+  /** Yalnızca bu beğeniyi görmeye hakkın varsa doğru gelir. */
   superLikedYou: boolean;
   /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
   voiceSeconds?: number;
@@ -152,7 +233,21 @@ export type Me = Omit<PublicProfile, 'age'> & {
   filters: Filters;
   onboarded: boolean;
   superLikesLeft: number;
+  /** Son 7 günde profilini kaç kişinin gördüğü. */
+  shownThisWeek: number;
+  /** Ücretli paketin bittiği an. Kendiliğinden yenilenmez. */
+  plusUntil: string | null;
+  selfie: 'none' | 'waiting' | 'rejected';
+  /** Hesap kapatıldıysa dolu gelir. */
+  closed: { rule: ReportReason; at: string; appeal: 'none' | 'waiting' | 'rejected' } | null;
 };
+
+export type LikeItem = { id: string; kind: 'like' | 'super'; at: string } & (
+  | { open: true; person: Candidate }
+  /** Kilitliyken yalnızca sunucuda bulanıklaştırılmış, minicik bir resim gelir; ad ve adres gelmez. */
+  | { open: false; preview: string | null });
+export type Reveals = { left: number; /** Sıradaki hakkın geleceği an; haklar doluysa boş. */ nextAt: string | null };
+export type Likes = { plus: boolean; reveals: Reveals; items: LikeItem[] };
 
 export type ProfileInput = {
   name: string;
@@ -185,7 +280,12 @@ export type MatchSummary = {
   person: { id: string; name: string; age: number; photo: string | null };
   lastMessage: Message | null;
   unread: number;
+  /** Karşı taraf vedalaştı; sohbet okunur ama yazılmaz. */
+  farewell: boolean;
+  /** Açık iki kişilik masa ve orada seni bekleyen var mı. */
+  table: { roomId: string; waiting: boolean } | null;
 };
+export type EndedMatch = { id: string; endedAt: string; person: { id: string; name: string; photo: string | null }; reported: boolean };
 
 export type RoomEntry = 'open' | 'approval';
 export type Seat = {
@@ -207,6 +307,9 @@ export type RoomSummary = {
   ownerId: string;
   distanceKm: number;
   seats: Seat[];
+  crowd: Crowd;
+  /** Eşleşen iki kişinin masası. Listelerde yalnızca oturanlara gelir. */
+  pair: boolean;
 };
 export type RoomMessage = {
   id: number;
@@ -222,6 +325,8 @@ export type RoomDetail = RoomSummary & {
   messages: RoomMessage[];
   /** Bu odadan beğendiğin kişiler. Karşı tarafa gösterilmez. */
   likedIds: string[];
+  /** İki kişilik masada: süre başladı mı, devam etmek istedin mi, ikiniz de istediniz mi. */
+  talk: { started: boolean; wants: boolean; extended: boolean } | null;
 };
 export type JoinResult = { status: 'in' | 'pending' };
 export type VoiceGrant = { url: string; token: string };
@@ -231,6 +336,11 @@ export type ServerEvent =
   | { type: 'ready' }
   | { type: 'match'; match: MatchSummary }
   | { type: 'unmatch'; matchId: string }
+  /** Biri seni beğendi. Kim olduğu bilerek yazılmaz. */
+  | { type: 'liked' }
+  /** İki kişilik masa açıldı ya da kapandı. */
+  | { type: 'pair'; matchId: string; roomId: string | null; from: string | null }
+  | { type: 'closed' }
   | { type: 'message'; message: Message }
   | { type: 'read'; matchId: string; upTo: number }
   | { type: 'room'; roomId: string }

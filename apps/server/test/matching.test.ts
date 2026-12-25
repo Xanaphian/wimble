@@ -27,16 +27,14 @@ describe('keşfet', () => {
     expect((await call('POST', '/swipes/undo', me.token)).status).toBe(409);
   });
 
-  test('süper beğeni öne geçirir ve günde üç tanedir', async () => {
+  test('süper beğeni günde üç tanedir ve kimden geldiği keşfette söylenmez', async () => {
     const me = await person('Ben');
     const others = [await person('Ada'), await person('Bora'), await person('Can'), await person('Defne')];
     for (const o of others.slice(0, 3)) expect((await swipe(me.token, o.id, 'super')).status).toBe(200);
     expect((await swipe(me.token, others[3]!.id, 'super')).status).toBe(429);
-    await swipe(others[3]!.token, others[0]!.id, 'super');
-    const first = (await call('GET', '/discover', others[0]!.token)).body;
-    // Son süper beğenen değil, süper beğenen herkes önde.
-    expect(first.slice(0, 2).every((p: { superLikedYou: boolean }) => p.superLikedYou)).toBe(true);
-    expect(first[2].superLikedYou).toBe(false);
+    const list = (await call('GET', '/discover', others[0]!.token)).body;
+    expect(list[0].name).toBe('Ben');
+    expect(list.every((p: { superLikedYou: boolean }) => !p.superLikedYou)).toBe(true);
   });
 });
 

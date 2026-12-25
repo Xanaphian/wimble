@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp } from '../src/app.ts';
+import type { SendCode } from '../src/auth.ts';
 import { migrate, pool } from '../src/db.ts';
 import type { ProviderKeys } from '../src/identity.ts';
 
@@ -11,7 +12,7 @@ let port = 0;
 let phoneCounter = 0;
 const open: WebSocket[] = [];
 
-export function useApp(options: { keys?: ProviderKeys } = {}) {
+export function useApp(options: { keys?: ProviderKeys; testPurchases?: boolean; sendCode?: SendCode } = {}) {
   beforeAll(async () => {
     await migrate();
     app = await buildApp({ sendCode: async () => {}, revealCode: true, rateLimit: 100_000, authRateLimit: 100_000, ...options });
@@ -20,13 +21,30 @@ export function useApp(options: { keys?: ProviderKeys } = {}) {
   });
   beforeEach(async () => {
     for (const socket of open.splice(0)) socket.terminate();
-    await pool.query('truncate users, login_codes, reports cascade');
+    await pool.query('truncate users, login_codes, reports, photo_claims cascade');
   });
   afterAll(async () => {
     for (const socket of open.splice(0)) socket.terminate();
     await app.close();
     await pool.end();
   });
+}
+
+/** Yönetim sayfasının istekleri. */
+export async function admin(url: string, body?: object, key = 'yonetim') {
+  const res = await app.inject({ method: body ? 'POST' : 'GET', url: `/yonetim/${url}`, ...(body ? { payload: body } : {}), headers: { 'x-yonetim': key } });
+  return { status: res.statusCode, body: res.json() };
+}
+export async function web(method: 'GET' | 'POST', url: string) {
+  const res = await app.inject({ method, url, ...(method === 'POST' ? { payload: '', headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}) });
+  return { status: res.statusCode, text: res.body };
+}
+export async function upload(path: string, image: Buffer, fields: Record<string, string>, token?: string) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  form.append('file', new Blob([new Uint8Array(image)], { type: 'image/png' }), 'a.png');
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', body: form, headers: token ? { authorization: `Bearer ${token}` } : {} });
+  return { status: res.status, body: (await res.json()) as any };
 }
 
 export async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, token?: string, body?: object) {
