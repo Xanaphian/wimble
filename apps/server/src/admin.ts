@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { config } from './config.ts';
 import { one, pool, rows } from './db.ts';
@@ -10,6 +10,13 @@ import { closeAccount, reasonId, reopenAccount } from './safety.ts';
 import { decideSelfie, privateFile, resolveClaim } from './verify.ts';
 
 const sha = (value: string) => createHash('sha256').update(value).digest();
+function keyOf(request: FastifyRequest): string {
+  try {
+    return decodeURIComponent(String(request.headers['x-yonetim'] ?? ''));
+  } catch {
+    return '';
+  }
+}
 const FACES = (user: string) => `(select coalesce(json_agg('/photos/' || p.file order by p.position), '[]') from photos p where p.user_id = ${user})`;
 
 /** Şikâyet, itiraz, selfie ve fotoğraf başvurularına bir insanın baktığı sayfa: /yonetim */
@@ -19,8 +26,9 @@ export function adminRoutes(app: FastifyInstance) {
     reply.type('text/html').header('cache-control', 'no-store').send(await readFile(new URL('./admin.html', import.meta.url), 'utf8')));
 
   app.register(async (admin) => {
-    admin.addHook('onRequest', async (request) => {
-      if (!timingSafeEqual(sha(decodeURIComponent(String(request.headers['x-yonetim'] ?? ''))), sha(config.adminKey))) throw new HttpError(401, 'Anahtar yanlış.');
+    // onRequest değil: orada hız sınırından önce çalışır ve anahtar sınırsız denenebilirdi.
+    admin.addHook('preParsing', async (request) => {
+      if (!timingSafeEqual(sha(keyOf(request)), sha(config.adminKey))) throw new HttpError(401, 'Anahtar yanlış.');
     });
     const limited = { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } };
     type Id = { Params: { id: string } };
@@ -52,7 +60,9 @@ export function adminRoutes(app: FastifyInstance) {
 
     admin.get<{ Params: { file: string } }>('/yonetim/dosya/:file', async (request, reply) => {
       if (!/^[\w-]+\.jpg$/.test(request.params.file)) throw new HttpError(404, 'Dosya yok.');
-      return reply.type('image/jpeg').header('cache-control', 'no-store').send(createReadStream(privateFile(request.params.file)));
+      const path = privateFile(request.params.file);
+      if (!(await stat(path).catch(() => null))) throw new HttpError(404, 'Dosya yok.');
+      return reply.type('image/jpeg').header('cache-control', 'no-store').send(createReadStream(path));
     });
 
     /** Kapatılırsa kişinin bekleyen bütün şikâyetleri birlikte sonuçlanır. */
@@ -79,7 +89,8 @@ export function adminRoutes(app: FastifyInstance) {
     });
 
     admin.post<Id>('/yonetim/selfie/:id', async (request) => {
-      await decideSelfie(request.params.id, yes(request.body));
+      const { accept, file } = z.object({ accept: z.boolean(), file: z.string().optional() }).parse(request.body);
+      await decideSelfie(request.params.id, accept, file);
       return { ok: true };
     });
 

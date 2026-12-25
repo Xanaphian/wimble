@@ -52,6 +52,7 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 - LiveKit webhook adresi `https://<sunucu>/livekit/webhook` olmalı; masadan çıkarılan birinin sese geri dönmesini bu engeller.
 - Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
 - **Yönetim sayfası:** şikâyet, itiraz, selfie ve fotoğraf başvurularına `https://<sunucu>/yonetim` adresinden bakılır. Yayında `ADMIN_KEY` ile uzun, rastgele bir anahtar verilmeli; verilmezse sayfa kapalıdır. Fotoğraf başvurusunun sonucu başvurana elle yazılır, e-posta gönderimi yok.
+- **Vekil sunucu:** Sunucu nginx ya da Cloudflare arkasındaysa `TRUST_PROXY` ile vekilin adresleri verilmeli (aynı makinedeyse `loopback`). Verilmezse bütün kullanıcılar tek adres sayılır ve hız sınırına birlikte takılır.
 - **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.
 - **Ödeme:** `POST /me/plus` yayında 503 döner. App Store ve Google Play'in yenilenmeyen satın alması bağlanınca doğrulama orada yapılacak, fiyatlar da orada belirlenecek.
 - Bildirimler (push) henüz yok.

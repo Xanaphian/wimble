@@ -9,6 +9,9 @@ pg.types.setTypeParser(20, Number);
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl });
 
+// Boştaki bağlantı koparsa (veritabanı yeniden başladı) süreç düşmesin; havuz yenisini açar.
+pool.on('error', (error) => console.error('veritabanı bağlantısı koptu:', error.message));
+
 export type Db = Pick<pg.Pool | pg.PoolClient, 'query'>;
 
 export async function rows<T>(db: Db, sql: string, params: unknown[] = []): Promise<T[]> {
@@ -20,16 +23,22 @@ export async function one<T>(db: Db, sql: string, params: unknown[] = []): Promi
 
 export async function transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  let broken: Error | undefined;
+  // Kullanımdaki bağlantının kopması da süreci düşürmesin; sıradaki sorgu zaten hata verir.
+  const lost = (error: Error) => void (broken = error);
+  client.on('error', lost);
   try {
     await client.query('begin');
     const result = await work(client);
     await client.query('commit');
     return result;
   } catch (error) {
-    await client.query('rollback');
+    // Bağlantı koptuysa geri alma da başarısız olur; asıl hata kaybolmasın, bağlantı havuza dönmesin.
+    await client.query('rollback').catch(lost);
     throw error;
   } finally {
-    client.release();
+    client.off('error', lost);
+    client.release(broken);
   }
 }
 

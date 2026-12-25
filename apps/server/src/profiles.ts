@@ -13,10 +13,12 @@ import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
 import { dropSelfie } from './verify.ts';
-import { closeOwnRoom, leaveCurrentRoom } from './rooms.ts';
+import { closeOwnRoom, leaveCurrentRoom, withdrawRequests } from './rooms.ts';
 import { fingerprint, photoFile, photoHue } from './tone.ts';
 
 const ids = <T extends string>(list: readonly { id: T }[]) => z.enum(list.map((x) => x.id) as [T, ...T[]]);
+
+const unique = <T>(list: T[]) => [...new Set(list)];
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Adın en az 2 harf olmalı.').max(30),
@@ -24,14 +26,15 @@ const profileSchema = z.object({
   gender: ids<Gender>(GENDERS),
   intent: ids<Intent>(INTENTS),
   bio: z.string().trim().max(LIMITS.bio),
-  prompts: z.array(z.object({ id: ids(PROMPTS), answer: z.string().trim().min(1).max(LIMITS.promptAnswer) })).max(LIMITS.maxPrompts),
-  interests: z.array(z.enum(INTERESTS)).max(LIMITS.maxInterests),
+  prompts: z.array(z.object({ id: ids(PROMPTS), answer: z.string().trim().min(1).max(LIMITS.promptAnswer) })).max(LIMITS.maxPrompts)
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'Aynı soruyu iki kez yanıtlayamazsın.'),
+  interests: z.array(z.enum(INTERESTS)).max(LIMITS.maxInterests).transform(unique),
   district: ids<DistrictId>(DISTRICTS),
   filters: z.object({
     minAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxKm: z.number().int().min(1).max(ANYWHERE),
-    interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.'),
+    interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.').transform(unique),
   }).refine((f) => f.minAge <= f.maxAge, 'Yaş aralığını kontrol et.'),
 });
 
@@ -138,6 +141,7 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     const files = await rows<{ file: string }>(pool, 'select file from photos where user_id = $1', [request.userId]);
     const partners = await rows<{ id: string; other: string }>(
       pool, 'select id, case when a = $1 then b else a end as other from matches where (a = $1 or b = $1) and ended_at is null', [request.userId]);
+    await withdrawRequests(request.userId);
     await dropSelfie(request.userId);
     await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
@@ -152,25 +156,25 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     if (!upload) throw new HttpError(400, 'Fotoğraf seçilmedi.');
     const data = await upload.toBuffer();
     await mkdir(config.uploadDir, { recursive: true });
-    let file: string;
-    let print: string;
+    let image: Buffer;
     try {
       // Yeniden kodlama, konum gibi gömülü bilgileri (EXIF) da siler.
-      const image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
+      image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
         .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
-      file = photoFile(randomUUID(), await photoHue(image));
-      print = await fingerprint(image);
-      await writeFile(join(config.uploadDir, file), image);
     } catch {
       throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
     }
+    const file = photoFile(randomUUID(), await photoHue(image));
+    const print = await fingerprint(image);
+    await writeFile(join(config.uploadDir, file), image);
     const saved = await transaction(async (db) => {
       await db.query('select 1 from users where id = $1 for update', [request.userId]);
-      // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
-      await db.query('update users set verified_at = null where id = $1', [request.userId]);
-      return one(db, `insert into photos (user_id, file, fingerprint, position)
+      const added = await one(db, `insert into photos (user_id, file, fingerprint, position)
         select $1, $2, $4::bit(64), coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
       [request.userId, file, LIMITS.maxPhotos, print]);
+      // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
+      if (added) await db.query('update users set verified_at = null where id = $1', [request.userId]);
+      return added;
     });
     if (!saved) {
       await unlink(join(config.uploadDir, file));

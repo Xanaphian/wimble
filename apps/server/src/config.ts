@@ -15,6 +15,11 @@ const list = (value: string | undefined) => (value ?? '').split(',').map((s) => 
 export const config = {
   databaseUrl: required('DATABASE_URL', 'postgres://wimble:wimble@localhost:5432/wimble'),
   port: Number(env.PORT ?? 4000),
+  /**
+   * Önde duran vekil sunucunun (nginx, Cloudflare) adresleri. Verilmezse vekilin arkasındaki herkes tek adres
+   * sayılır ve hız sınırını birlikte doldurur. Yalnızca bu adreslerden gelen X-Forwarded-For'a güvenilir.
+   */
+  trustProxy: list(env.TRUST_PROXY).length ? list(env.TRUST_PROXY) : false as const,
   /** SMS'teki bağlantılar için sunucunun dışarıdan görünen adresi. */
   publicUrl: required('PUBLIC_URL', 'http://localhost:4000').replace(/\/$/, ''),
   /** Yönetim sayfasının anahtarı. Boşsa sayfa kapalıdır. */

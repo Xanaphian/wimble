@@ -69,7 +69,7 @@ async function load() {
     }),
     section('Selfie onayı', d.selfies, (s) => [
       el('h3', {}, s.name), el('small', {}, `İstenen hareket: ${POSES[s.pose]}. Soldaki selfie, sağdakiler profil.`), el('div', { className: 'faces' }, secret(s.file), ...s.photos.map((src) => el('img', { src, alt: '' }))),
-      el('div', { className: 'row' }, act('Aynı kişi', '/yonetim/selfie/' + s.id, { accept: true }, true), act('Onaylama', '/yonetim/selfie/' + s.id, { accept: false })),
+      el('div', { className: 'row' }, act('Aynı kişi', '/yonetim/selfie/' + s.id, { accept: true, file: s.file }, true), act('Onaylama', '/yonetim/selfie/' + s.id, { accept: false, file: s.file })),
     ]));
 }
 const open = () => load().catch((e) => { sessionStorage.removeItem('key'); $('#login').hidden = false; $('#state').textContent = e.message; });

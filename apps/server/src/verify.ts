@@ -6,7 +6,7 @@ import { POSES, type PoseId } from '@wimble/shared';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from './config.ts';
-import { one, pool } from './db.ts';
+import { one, pool, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
 import { loadMe } from './profiles.ts';
@@ -54,15 +54,23 @@ export function selfieRoutes(app: FastifyInstance) {
   app.post('/me/selfie', async (request) => {
     const { file, field, write } = await savePrivate(request);
     const pose = z.enum(POSES.map((p) => p.id) as [PoseId, ...PoseId[]]).parse(field('pose'));
-    await dropSelfie(request.userId);
     await write();
-    await pool.query('insert into selfies (user_id, file, pose) values ($1, $2, $3)', [request.userId, file, pose]);
+    // İki yükleme üst üste binerse sonuncusu kalır, ötekinin dosyası silinir.
+    const old = await transaction(async (db) => {
+      await db.query('select 1 from users where id = $1 for update', [request.userId]);
+      const before = await one<{ file: string }>(db, 'delete from selfies where user_id = $1 returning file', [request.userId]);
+      await db.query('insert into selfies (user_id, file, pose) values ($1, $2, $3)', [request.userId, file, pose]);
+      return before;
+    });
+    if (old) await drop(old.file);
     return loadMe(request.userId);
   });
 }
 
-export async function decideSelfie(userId: string, accept: boolean) {
-  const selfie = await one<{ file: string }>(pool, 'select file from selfies where user_id = $1 and rejected_at is null', [userId]);
+/** `file`: inceleyenin baktığı selfie. O sırada yenisi yüklendiyse karar ona geçmez. */
+export async function decideSelfie(userId: string, accept: boolean, file?: string) {
+  const selfie = await one<{ file: string }>(
+    pool, 'select file from selfies where user_id = $1 and rejected_at is null and ($2::text is null or file = $2)', [userId, file ?? null]);
   if (!selfie) throw new HttpError(404, 'Bu selfie artık yok.');
   if (accept) {
     await pool.query('update users set verified_at = now() where id = $1', [userId]);

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ageFrom, EVIDENCE_DAYS, FAREWELLS, LIMITS, type DistrictId, type EndedMatch, type FarewellId, type MatchSummary, type Message, type SwipeKind, type SwipeResult } from '@wimble/shared';
 import { z } from 'zod';
-import { one, pool, rows, transaction } from './db.ts';
+import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
 import { closePairTable, openPairTable } from './rooms.ts';
@@ -59,12 +59,16 @@ export async function recordSwipe(
     const target = await one(db, 'select 1 from users where id = $2::uuid and onboarded and not is_blocked($1::uuid, $2::uuid)', [fromId, toId]);
     if (!target) throw new HttpError(404, 'Bu profile artık ulaşılamıyor.');
     if (await one(db, 'select 1 from matches where a = least($1::uuid, $2::uuid) and b = greatest($1::uuid, $2::uuid) and ended_at is null', [fromId, toId])) return null;
-    if (kind === 'super' && (await superLikesLeft(db, fromId)) === 0) {
+    const mine = await one<{ kind: SwipeKind }>(db, 'select kind from swipes where from_id = $1 and to_id = $2', [fromId, toId]);
+    // Yanıtı kaybolan istek yinelenirse ikinci bir hak aranmaz.
+    if (kind === 'super' && mine?.kind !== 'super' && (await superLikesLeft(db, fromId)) === 0) {
       throw new HttpError(429, 'Bugünkü süper beğenilerin bitti. Yarın yenilenir.');
     }
+    // Açık beğeni gizlisine, süper beğeni sıradan beğeniye düşmez: yoksa süper hakkı geri gelir, beğeni Beğenenler'den kaybolurdu.
     await db.query(
       `insert into swipes (from_id, to_id, kind, source, room_id) values ($1, $2, $3, $4, $5)
-       on conflict (from_id, to_id) do update set kind = excluded.kind, source = excluded.source, room_id = excluded.room_id, created_at = now()`,
+       on conflict (from_id, to_id) do update set kind = excluded.kind, source = excluded.source, room_id = excluded.room_id, created_at = now()
+       where swipes.kind = 'pass' or excluded.kind = 'pass' or (excluded.source = 'swipe' and swipes.kind <> 'super')`,
       [fromId, toId, kind, origin.source, roomId]);
     if (kind === 'pass') return null;
     const mutual = await one(db, `select 1 from swipes where from_id = $2 and to_id = $1 and kind <> 'pass'`, [fromId, toId]);
@@ -98,8 +102,17 @@ async function partnerOf(matchId: string, userId: string, talk = false): Promise
   return match.other;
 }
 
+/**
+ * Bitiren kişinin beğenisi geri çekilir. Yoksa karşı taraf yeniden beğendiği an, bitirene
+ * sorulmadan yeni bir eşleşme kurulurdu.
+ */
+const withdrawLike = (db: Db, matchId: string, byId: string) => db.query(
+  `update swipes s set kind = 'pass' from matches m
+   where m.id = $1 and s.from_id = $2 and s.to_id = case when m.a = $2 then m.b else m.a end`, [matchId, byId]);
+
 /** Eşleşmeyi iki taraftan da kaldırır. Kayıt, şikâyet edilebilsin diye bir süre daha durur. */
-export async function endMatch(matchId: string): Promise<void> {
+export async function endMatch(matchId: string, byId: string): Promise<void> {
+  await withdrawLike(pool, matchId, byId);
   await closePairTable(matchId);
   const ended = await one<{ a: string; b: string }>(
     pool, 'update matches set ended_at = now() where id = $1 and ended_at is null returning a, b', [matchId]);
@@ -121,16 +134,19 @@ export function matchRoutes(app: FastifyInstance) {
     return recordSwipe(request.userId, body.userId, body.kind, { source: 'swipe' });
   });
 
+  /** `userId` verilirse yalnızca son kaydırılan o kişiyse geri alır; araya Beğenenler'den bir yanıt girmiş olabilir. */
   app.post('/swipes/undo', async (request) => {
+    const { userId } = z.object({ userId: z.uuid().optional() }).parse(request.body ?? {});
     const undone = await one<{ to_id: string }>(
       pool,
       `delete from swipes s using (
          select from_id, to_id from swipes where from_id = $1 and source = 'swipe' order by created_at desc limit 1
        ) last
-       where s.from_id = last.from_id and s.to_id = last.to_id
-         and not exists (select 1 from matches where a = least(s.from_id, s.to_id) and b = greatest(s.from_id, s.to_id) and ended_at is null)
+       where s.from_id = last.from_id and s.to_id = last.to_id and ($2::uuid is null or s.to_id = $2)
+         -- Biten eşleşme de sayılır: ayrılık geri alınarak karşı tarafın eski beğenisiyle yeniden eşleşilemez.
+         and not exists (select 1 from matches where a = least(s.from_id, s.to_id) and b = greatest(s.from_id, s.to_id))
        returning s.to_id`,
-      [request.userId]);
+      [request.userId, userId ?? null]);
     if (!undone) throw new HttpError(409, 'Geri alınacak bir kaydırma yok.');
     return {
       person: await loadCandidate(request.userId, undone.to_id),
@@ -157,7 +173,7 @@ export function matchRoutes(app: FastifyInstance) {
 
   app.delete<Id>('/matches/:id', async (request) => {
     await partnerOf(request.params.id, request.userId);
-    await endMatch(request.params.id);
+    await endMatch(request.params.id, request.userId);
     return { ok: true };
   });
 
@@ -168,6 +184,7 @@ export function matchRoutes(app: FastifyInstance) {
     const message = await transaction(async (db) => {
       const closed = await one(db, 'update matches set farewell_by = $2, farewell_at = now() where id = $1 and farewell_by is null returning id', [matchId, request.userId]);
       if (!closed) throw new HttpError(409, 'Bu sohbet nazikçe kapandı.');
+      await withdrawLike(db, matchId, request.userId);
       return toMessage((await one<MessageRow>(
         db, 'insert into messages (match_id, sender_id, body) values ($1, $2, $3) returning *', [matchId, request.userId, FAREWELLS.find((f) => f.id === id)!.label]))!);
     });

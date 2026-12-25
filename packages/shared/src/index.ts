@@ -405,6 +405,8 @@ export type RoomSummary = {
   crowd: Crowd;
   /** Eşleşen iki kişinin masası. Listelerde yalnızca oturanlara gelir. */
   pair: boolean;
+  /** Onaylı odada isteğin: yanıt bekliyor ya da kabul edildi. İstemediysen boş. */
+  mine: 'pending' | 'approved' | null;
 };
 export type RoomMessage = {
   id: number;
