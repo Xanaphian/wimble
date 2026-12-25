@@ -1,13 +1,15 @@
 import { type BottomTabBarProps, Tabs } from 'expo-router/js-tabs';
 import { Armchair, Flame, MessageCircle, User, type LucideIcon } from '@/ui/icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomBar } from '@/features/RoomBar';
-import { DeckTone } from '@/features/deckTone';
+import { DeckTone, type Deck } from '@/features/deckTone';
 import { useInbox } from '@/lib/inbox';
 import { haptic } from '@/ui/haptics';
 import { color, type Tone } from '@/ui/theme';
+import { ToneProvider, useToneFill } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 const TABS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -30,13 +32,19 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
   );
 }
 
-function TabBar({ state, emitter, navigateToTab, deckTone }: BottomTabBarProps & { deckTone: Tone }) {
+function Fill({ children }: { children: ReactNode }) {
+  return <Animated.View style={useToneFill((t) => t.ground)}>{children}</Animated.View>;
+}
+
+function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { deck: Deck | null }) {
   const { bottom } = useSafeAreaInsets();
   const { unread } = useInbox();
   // Keşfet'te menü, kartın zeminiyle tek parça görünsün diye o kişinin tonunu alır.
-  const tone = state.routes[state.index]?.name === 'index' ? deckTone : color;
+  const here = state.routes[state.index]?.name === 'index' ? deck : null;
+  const tone = here?.tone ?? color;
   return (
-    <View style={{ backgroundColor: tone.ground }}>
+    <ToneProvider tone={tone} blend={here?.blend}>
+    <Fill>
       <RoomBar />
       <View style={[styles.bar, { paddingBottom: Math.max(bottom, 10) }]} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
@@ -52,15 +60,16 @@ function TabBar({ state, emitter, navigateToTab, deckTone }: BottomTabBarProps &
           );
         })}
       </View>
-    </View>
+    </Fill>
+    </ToneProvider>
   );
 }
 
 export default function TabsLayout() {
-  const [deckTone, setDeckTone] = useState<Tone>(color);
+  const [deck, setDeck] = useState<Deck | null>(null);
   return (
-    <DeckTone.Provider value={setDeckTone}>
-      <Tabs tabBar={(props) => <TabBar {...props} deckTone={deckTone} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}>
+    <DeckTone.Provider value={setDeck}>
+      <Tabs tabBar={(props) => <TabBar {...props} deck={deck} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}>
         <Tabs.Screen name="index" />
         <Tabs.Screen name="odalar" />
         <Tabs.Screen name="mesajlar" />

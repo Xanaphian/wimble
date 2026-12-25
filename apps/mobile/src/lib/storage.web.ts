@@ -11,3 +11,7 @@ export const tokenStore = {
   set: async (token: string) => void attempt(() => localStorage.setItem('wimble.token', token)),
   clear: async () => void attempt(() => localStorage.removeItem('wimble.token')),
 };
+export const themeStore = {
+  get: async () => attempt(() => localStorage.getItem('wimble.theme')),
+  set: async (theme: string) => void attempt(() => localStorage.setItem('wimble.theme', theme)),
+};

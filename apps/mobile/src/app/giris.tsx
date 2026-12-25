@@ -11,7 +11,7 @@ import { Field } from '@/ui/forms';
 import { Phone, ScanFace } from '@/ui/icons';
 import { useAttempt } from '@/ui/Overlay';
 import { FormScreen } from '@/ui/Screen';
-import { color } from '@/ui/theme';
+import { color, themed, toneOf } from '@/ui/theme';
 import { Curve } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
@@ -24,14 +24,14 @@ function Mark({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 200 200">
       <Circle cx={seats[1]!.x} cy={seats[1]!.y} r={31} fill={color.accent} opacity={0.35} />
-      {seats.map((s, i) => <Circle key={i} cx={s.x} cy={s.y} r={20} fill={i === 1 ? color.accent : i === 4 ? color.ink : '#56607A'} />)}
+      {seats.map((s, i) => <Circle key={i} cx={s.x} cy={s.y} r={20} fill={i === 1 ? color.accent : i === 4 ? color.ink : color.line} />)}
       <Circle cx={100} cy={100} r={40} fill={color.ink} />
     </Svg>
   );
 }
 
 const AppleMark = () => (
-  <Svg width={20} height={20} viewBox="0 0 24 24"><Path fill="#fff" d="M12.152 6.896c-.948 0-2.415-1.078-3.960-1.040-2.040.027-3.910 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.090 1.013 1.454 2.208 3.090 3.792 3.039 1.520-.065 2.090-.987 3.935-.987 1.831 0 2.350.987 3.960.948 1.637-.026 2.676-1.480 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.220-4.857-.026-3.040 2.480-4.494 2.597-4.559-1.429-2.090-3.623-2.324-4.390-2.376-2-.156-3.675 1.090-4.610 1.090zM15.530 3.830c.843-1.012 1.400-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.780.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" /></Svg>
+  <Svg width={20} height={20} viewBox="0 0 24 24"><Path fill={color.ink} d="M12.152 6.896c-.948 0-2.415-1.078-3.960-1.040-2.040.027-3.910 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.090 1.013 1.454 2.208 3.090 3.792 3.039 1.520-.065 2.090-.987 3.935-.987 1.831 0 2.350.987 3.960.948 1.637-.026 2.676-1.480 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.220-4.857-.026-3.040 2.480-4.494 2.597-4.559-1.429-2.090-3.623-2.324-4.390-2.376-2-.156-3.675 1.090-4.610 1.090zM15.530 3.830c.843-1.012 1.400-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.780.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" /></Svg>
 );
 const GoogleMark = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -75,10 +75,10 @@ export default function Welcome() {
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.welcome, { paddingBottom: bottom + 18 }]}>
         <View style={[styles.stage, { paddingTop: top + 24 }]}>
           <Mark size={190} />
-          <Curve width={width} height={76} depth={52} fade={24} tone={{ ...color, card: color.ground }} />
+          <Curve width={width} height={76} depth={52} fade={24} tone={{ ...toneOf(null), card: color.ground }} />
         </View>
         <View style={{ gap: 8 }}>
-          <Txt v="hero" center c="#fff" style={{ fontSize: 60, lineHeight: 64, letterSpacing: -2.5 }}>Wimble</Txt>
+          <Txt v="hero" center style={{ fontSize: 60, lineHeight: 64, letterSpacing: -2.5 }}>Wimble</Txt>
           <Txt center c={color.muted} style={{ fontSize: 18, lineHeight: 25 }}>Bir masaya otur, sesini duyur, birini tanı.</Txt>
         </View>
         <View style={{ gap: 9 }}>
@@ -120,9 +120,9 @@ export default function Welcome() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   stage: { flex: 1, minHeight: 300, marginHorizontal: -24, paddingBottom: 84, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
   welcome: { flexGrow: 1, paddingHorizontal: 24, gap: 24 },
-  link: { textDecorationLine: 'underline', color: '#fff' },
+  link: { textDecorationLine: 'underline', color: color.ink },
   big: { fontSize: 24, lineHeight: 30, minHeight: 64, letterSpacing: 1 },
-});
+}));

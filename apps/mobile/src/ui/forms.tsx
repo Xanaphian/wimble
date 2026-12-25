@@ -4,7 +4,7 @@ import { useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, type TextInputInstance, View, type TextInputProps } from 'react-native';
 import { IconButton } from './Button';
 import { haptic } from './haptics';
-import { color, radius, type } from './theme';
+import { color, radius, type, themed } from './theme';
 import { Txt } from './Txt';
 
 export function Field({ label, hint, counter, style, ref, ...rest }: TextInputProps & { label: string; hint?: string; counter?: boolean; ref?: Ref<TextInputInstance> }) {
@@ -86,7 +86,7 @@ export function Section({ title, note, children }: { title: string; note?: strin
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   input: {
     ...type.body, minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.m, borderWidth: 1.5, borderColor: color.line,
     backgroundColor: color.card, color: color.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
@@ -98,4 +98,4 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card, justifyContent: 'center' },
   chipOn: { backgroundColor: color.ink, borderColor: color.ink },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-});
+}));

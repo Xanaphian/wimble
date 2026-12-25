@@ -15,7 +15,7 @@ import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar } from '@/ui/Photo';
 import { Empty, goBack } from '@/ui/Screen';
-import { color, gutter } from '@/ui/theme';
+import { color, gutter, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const merge = (a: Message[], b: Message[]) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort((x, y) => x.id - y.id);
@@ -152,10 +152,10 @@ export default function Chat() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 9, backgroundColor: color.card, borderBottomWidth: 1, borderColor: color.line },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   bubble: { maxWidth: '80%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 22 },
   mine: { backgroundColor: color.accent },
   theirs: { backgroundColor: color.raised },
-});
+}));

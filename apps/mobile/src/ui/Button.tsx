@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { haptic } from './haptics';
-import { color, type Tone } from './theme';
-import { useTone } from './tone';
+import { color, type Tone, themed } from './theme';
+import { useTone, useToneFill } from './tone';
 import { Txt } from './Txt';
 
 /** primary: ekrandaki asıl iş. live: ses ve odalar. quiet: geri kalan her şey. */
@@ -16,10 +16,11 @@ const look = {
 export type ButtonKind = keyof typeof look;
 
 /** Bütün ana düğmeler basınca aynı biçimde içeri çöker, bırakınca yaylanır. */
-function Pressed({ face, disabled, onPress, label, selected, children, style, height }: {
-  face: string; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
+function Pressed({ kind, disabled, onPress, label, selected, children, style, height }: {
+  kind: ButtonKind; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
 }) {
   const down = useSharedValue(0);
+  const fill = useToneFill((t) => look[kind](t).face);
   const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 - down.get() * 0.045 }] }));
   return (
     <Pressable
@@ -36,7 +37,7 @@ function Pressed({ face, disabled, onPress, label, selected, children, style, he
       onPress={onPress}
       style={[{ height, opacity: disabled ? 0.45 : 1 }, style]}
     >
-      <Animated.View style={[styles.face, { height, backgroundColor: face, borderRadius: height / 2 }, press]}>{children}</Animated.View>
+      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, fill, press]}>{children}</Animated.View>
     </Pressable>
   );
 }
@@ -45,9 +46,9 @@ export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor
   title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Dolu simge rengi. */ iconColor?: string; disabled?: boolean; busy?: boolean;
   style?: StyleProp<ViewStyle>; compact?: boolean; height?: number; mark?: ReactNode;
 }) {
-  const { face, text } = look[kind](useTone());
+  const { text } = look[kind](useTone());
   return (
-    <Pressed face={face} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
+    <Pressed kind={kind} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
         <View style={[styles.row, compact && { paddingHorizontal: 18 }]}>
           {mark}
@@ -62,9 +63,9 @@ export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor
 export function RoundButton({ icon: Icon, label, onPress, kind = 'quiet', size = 60, filled, disabled, selected }: {
   icon: LucideIcon; label: string; onPress: () => void; kind?: ButtonKind; size?: number; filled?: boolean; disabled?: boolean; selected?: boolean;
 }) {
-  const { face, text } = look[kind](useTone());
+  const { text } = look[kind](useTone());
   return (
-    <Pressed face={face} height={size} onPress={onPress} label={label} disabled={disabled} selected={selected} style={{ width: size }}>
+    <Pressed kind={kind} height={size} onPress={onPress} label={label} disabled={disabled} selected={selected} style={{ width: size }}>
       <Icon size={size * 0.42} color={text} fill={filled ? text : 'none'} strokeWidth={2.6} />
     </Pressed>
   );
@@ -108,10 +109,10 @@ export function TextButton({ title, onPress, tint = color.accent, disabled }: { 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   face: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 22 },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 19, height: 19, paddingHorizontal: 5, borderRadius: 10, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
   text: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-});
+}));

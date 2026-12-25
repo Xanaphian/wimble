@@ -1,12 +1,31 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { color, type Tone } from './theme';
 
-const Context = createContext<Tone>(color);
+/** Sürüklerken sıradaki kişinin tonuna geçiş. `owner` başkasına aitse çekme değeri eskidir, sayılmaz. */
+export type Blend = { id: string; to: Tone; owner: SharedValue<string>; drag: SharedValue<number> };
+
+const Context = createContext<{ tone: Tone; blend?: Blend } | null>(null);
 /** İçindeki düğmeler ve kartlar bu tonu kullanır. */
-export const ToneProvider = ({ tone, children }: { tone: Tone; children: ReactNode }) => <Context.Provider value={tone}>{children}</Context.Provider>;
-export const useTone = () => useContext(Context);
+export const ToneProvider = ({ tone, blend, children }: { tone: Tone; blend?: Blend; children: ReactNode }) => <Context.Provider value={{ tone, blend }}>{children}</Context.Provider>;
+export const useTone = (): Tone => useContext(Context)?.tone ?? color;
+
+/** Tonun bir rengini zemine boyar; kart sürüklenirken renk parmakla birlikte değişir. */
+export function useToneFill(pick: (tone: Tone) => string) {
+  const context = useContext(Context);
+  const from = pick(context?.tone ?? color);
+  const blend = context?.blend;
+  const to = blend ? pick(blend.to) : from;
+  const id = blend?.id;
+  const owner = blend?.owner;
+  const drag = blend?.drag;
+  return useAnimatedStyle(() => {
+    const p = owner && drag && owner.get() === id ? Math.min(1, Math.abs(drag.get())) : 0;
+    return { backgroundColor: p === 0 ? from : interpolateColor(p, [0, 1], [from, to]) };
+  }, [from, to, id, owner, drag]);
+}
 
 /**
  * Fotoğrafı alt kısma bağlayan kavis. `fade` kadar yukarıda gölge başlar, kavis `depth` kadar yükselir,

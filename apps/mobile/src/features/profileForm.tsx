@@ -11,7 +11,7 @@ import { glass, IconButton } from '@/ui/Button';
 import { Chips, Field } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
-import { color, radius } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 type Props = { value: ProfileInput; onChange: (patch: Partial<ProfileInput>) => void };
@@ -113,10 +113,10 @@ export function PhotoGrid() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   slot: { width: '31%', flexGrow: 1, aspectRatio: 3 / 4 },
   emptySlot: { borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
   first: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: glass, borderRadius: 10, paddingVertical: 4, alignItems: 'center' },
   add: { minHeight: 56, borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-});
+}));

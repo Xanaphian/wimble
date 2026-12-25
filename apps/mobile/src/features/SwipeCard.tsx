@@ -1,15 +1,16 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
 import { ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
-import { useImperativeHandle, useState, type Ref } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptic } from '@/ui/haptics';
 import { Photo } from '@/ui/Photo';
 import { glass } from '@/ui/Button';
-import { color, font, gutter, radius, toneOf } from '@/ui/theme';
+import { color, font, gutter, radius, toneOf, type Tone } from '@/ui/theme';
 import { Curve, ToneProvider } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 import { placeOf } from './ProfileView';
@@ -69,66 +70,142 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
   );
 }
 
-export function SwipeCard({ person, room, ref, progress, onSwiped, onOpen, onRoom }: {
-  person: Candidate; room?: string; onRoom: () => void; ref: Ref<SwipeHandle>; progress: SharedValue<number>; onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void;
+export type Motion = {
+  /** Şu an çekilen kartın sahibi. */
+  owner: SharedValue<string>;
+  /** Kartın ne kadar çekildiği: -1 geç, 1 beğen. */
+  drag: SharedValue<number>;
+  /** Parmağın ekrandaki yüksekliği. */
+  finger: SharedValue<number>;
+  /** Akan rengin geride kalan kenarı, 0 ile 1 arası. */
+  drain: SharedValue<number>;
+};
+
+/**
+ * Destedeki kart. Çekerken neredeyse yerinde durur, hareketi üstüne akan renk (Flow) taşır.
+ * Sıradaki kart üste gelince aynı bileşen kalır, fotoğraf yeniden yüklenmez.
+ */
+export function SwipeCard({ person, top, room, ref, motion, height, onSwiped, onOpen, onRoom }: {
+  person: Candidate; top: boolean; room?: string; ref: Ref<SwipeHandle>; motion: Motion; height: number;
+  onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void; onRoom: () => void;
 }) {
   const width = Math.min(useWindowDimensions().width, 480);
+  const { owner, drag, finger, drain } = motion;
   const x = useSharedValue(0);
   const y = useSharedValue(0);
+  const armed = useSharedValue(false);
   const threshold = width * 0.28;
 
   const fling = (kind: SwipeKind) => {
     'worklet';
+    owner.set(person.id);
     const done = (finished?: boolean) => {
       'worklet';
       if (finished) scheduleOnRN(onSwiped, person, kind);
     };
-    progress.set(withTiming(1, { duration: 240 }));
-    if (kind === 'super') y.set(withTiming(-900, { duration: 280 }, done));
-    else x.set(withTiming((kind === 'like' ? 1.5 : -1.5) * width, { duration: 260 }, done));
+    if (kind === 'super') {
+      y.set(withTiming(-height * 1.1, { duration: 300 }, done));
+      return;
+    }
+    const side = kind === 'like' ? 1 : -1;
+    const flow = { duration: 340, easing: Easing.out(Easing.cubic) };
+    x.set(withTiming(side * width, flow, done));
+    drag.set(withTiming(side, flow));
   };
   useImperativeHandle(ref, () => ({ fling }));
 
   const pan = Gesture.Pan()
+    .enabled(top)
     .activeOffsetX([-12, 12])
+    .onStart((e) => {
+      owner.set(person.id);
+      drag.set(0);
+      drain.set(0);
+      finger.set(e.y);
+    })
     .onUpdate((e) => {
       x.set(e.translationX);
-      y.set(e.translationY * 0.35);
-      progress.set(Math.min(1, Math.abs(e.translationX) / width));
+      finger.set(e.y);
+      drag.set(Math.max(-1, Math.min(1, e.translationX / width)));
+      // Karar noktası parmakta hissedilir.
+      const now = Math.abs(e.translationX) > threshold;
+      if (now !== armed.get()) {
+        armed.set(now);
+        scheduleOnRN(now ? haptic.press : haptic.select);
+      }
     })
     .onEnd((e) => {
       const flung = Math.abs(e.velocityX) > 900 && Math.sign(e.velocityX) === Math.sign(e.translationX);
       if (Math.abs(e.translationX) > threshold || flung) {
-        scheduleOnRN(haptic.press);
         fling(e.translationX > 0 ? 'like' : 'pass');
       } else {
-        x.set(withSpring(0, { damping: 15, stiffness: 180 }));
-        y.set(withSpring(0, { damping: 15, stiffness: 180 }));
-        progress.set(withTiming(0));
+        const back = { damping: 20, stiffness: 170, overshootClamping: true };
+        x.set(withSpring(0, back));
+        drag.set(withSpring(0, back));
+        armed.set(false);
       }
     });
 
-  const card = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() }, { translateY: y.get() }, { rotate: `${interpolate(x.get(), [-width, width], [-13, 13])}deg` }],
-  }));
-  const like = useAnimatedStyle(() => ({ opacity: interpolate(x.get(), [15, threshold], [0, 1], 'clamp'), transform: [{ scale: interpolate(x.get(), [15, threshold], [0.4, 1], 'clamp') }] }));
-  const pass = useAnimatedStyle(() => ({ opacity: interpolate(x.get(), [-threshold, -15], [1, 0], 'clamp'), transform: [{ scale: interpolate(x.get(), [-threshold, -15], [1, 0.4], 'clamp') }] }));
-
+  const card = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * 0.14 }, { translateY: y.get() }] }));
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[StyleSheet.absoluteFill, card]}>
-        <CardFace person={person} room={room} interactive onOpen={onOpen} onRoom={onRoom} />
-        <Animated.View pointerEvents="none" style={[styles.stamp, { left: 22, backgroundColor: color.heart }, like]}><Heart size={46} color="#fff" fill="#fff" /></Animated.View>
-        <Animated.View pointerEvents="none" style={[styles.stamp, { right: 22, backgroundColor: color.ink }, pass]}><X size={50} color={color.onAccent} strokeWidth={3} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, card]} pointerEvents={top ? 'auto' : 'none'}>
+        <CardFace person={person} room={room} interactive={top} onOpen={onOpen} onRoom={onRoom} />
       </Animated.View>
     </GestureDetector>
   );
 }
 
-/** Alttaki kart, üstteki uzaklaştıkça öne gelir. */
-export function NextCard({ person, room, progress }: { person: Candidate; room?: string; progress: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(progress.get(), [0, 1], [0.94, 1]) }] }));
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}><CardFace person={person} room={room} /></Animated.View>;
+const FlowPath = Animated.createAnimatedComponent(Path);
+
+/** Kenardan parmağı izleyerek giren renk. Bırakınca ekranı kaplar, sonra öbür yandan akıp sıradaki kişiyi açar. */
+export function Flow({ motion, height, tone }: { motion: Motion; height: number; tone: Tone }) {
+  const width = Math.min(useWindowDimensions().width, 480);
+  const edge = (at: number, bulge: number, y: number) => {
+    'worklet';
+    return `L${at} ${-60} C${at} ${y - 170} ${at + bulge} ${y - 130} ${at + bulge} ${y} C${at + bulge} ${y + 130} ${at} ${y + 170} ${at} ${height + 60}`;
+  };
+  const props = useAnimatedProps(() => {
+    const p = Math.abs(motion.drag.get());
+    const out = motion.drain.get();
+    const y = motion.finger.get() || height / 2;
+    if (p === 0 && out === 0) return { d: 'M0 0' };
+    const swell = Math.sin(Math.min(1, p) * Math.PI) * 120 + Math.min(1, p * 8) * 24;
+    const front = out > 0 ? width + 160 : p * (width + 160) - 24;
+    const back = -40 + out * (width + 200);
+    const tail = Math.sin(out * Math.PI) * 130;
+    return { d: `M${back} -60 ${edge(front, swell, y)} L${back} ${height + 60} C${back} ${y + 170} ${back + tail} ${y + 130} ${back + tail} ${y} C${back + tail} ${y - 130} ${back} ${y - 170} ${back} -60 Z` };
+  });
+  const flip = useAnimatedStyle(() => ({ transform: [{ scaleX: motion.drag.get() < 0 ? -1 : 1 }] }));
+  const { drag, finger, drain } = motion;
+  const icon = (side: number, p: number, out: number, y: number) => {
+    'worklet';
+    const x = Math.min(width / 2, p * (width + 160) - 40);
+    return {
+      opacity: p > 0.04 ? Math.max(0, 1 - out * 2) : 0,
+      transform: [{ translateX: side * (x - width / 2) + side * out * width * 0.5 }, { translateY: (y || height / 2) - height / 2 }, { scale: 0.45 + Math.min(1, p * 1.6) * 0.75 }],
+    };
+  };
+  const heart = useAnimatedStyle(() => icon(1, drag.get(), drain.get(), finger.get()));
+  const cross = useAnimatedStyle(() => icon(-1, -drag.get(), drain.get(), finger.get()));
+  const pale = useAnimatedStyle(() => ({ opacity: motion.drag.get() > 0 ? 1 : 0 }));
+  const dark = useAnimatedStyle(() => ({ opacity: motion.drag.get() < 0 ? 1 : 0 }));
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, flip]}>
+        <Animated.View style={[StyleSheet.absoluteFill, pale]}><Svg width={width} height={height}><FlowPath animatedProps={props} fill={tone.flow} /></Svg></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, dark]}><Svg width={width} height={height}><FlowPath animatedProps={props} fill={tone.ground} /></Svg></Animated.View>
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.middle, heart]}><Heart size={96} color={color.heart} fill={color.heart} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.middle, cross]}><X size={96} color={tone.ink} strokeWidth={2.6} /></Animated.View>
+    </View>
+  );
+}
+
+/** Kart yaklaştıkça ilgili düğme büyür, uzaklaşan küçülür. */
+export function Pull({ motion, side, style, children }: { motion: Motion; side: 1 | -1; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const grow = useAnimatedStyle(() => ({ transform: [{ scale: 1 + Math.max(-0.4, Math.min(0.4, motion.drag.get() * side)) * (side > 0 ? 0.14 : 0.4) }] }));
+  return <Animated.View style={[style, grow]}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
@@ -141,5 +218,5 @@ const styles = StyleSheet.create({
   voice: { position: 'absolute', left: 0, right: 0, bottom: ACTIONS + 87, alignItems: 'center' },
   name: { position: 'absolute', left: gutter, right: gutter, bottom: ACTIONS + 6, alignItems: 'center' },
   place: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  stamp: { position: 'absolute', top: 130, width: 100, height: 100, borderRadius: 50, alignItems: 'center', justifyContent: 'center' },
+  middle: { alignItems: 'center', justifyContent: 'center' },
 });

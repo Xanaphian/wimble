@@ -1,13 +1,14 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
 import { router } from 'expo-router';
 import { Heart, RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeckTone } from '@/features/deckTone';
 import { ProfileView } from '@/features/ProfileView';
-import { NextCard, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
+import { Flow, Pull, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
 import { useSafety } from '@/features/useSafety';
 import { api, errorText } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
@@ -17,7 +18,10 @@ import { Button, glass, IconButton, RoundButton } from '@/ui/Button';
 import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
 import { color, gutter, toneOf } from '@/ui/theme';
-import { ToneProvider } from '@/ui/tone';
+import { ToneProvider, useToneFill } from '@/ui/tone';
+
+/** Kart uzaklaşınca kenarlarda görünen zemin. */
+const Ground = () => <Animated.View style={[StyleSheet.absoluteFill, useToneFill((t) => t.ground)]} />;
 
 export default function Discover() {
   const me = useMe();
@@ -30,7 +34,13 @@ export default function Discover() {
   const [canUndo, setCanUndo] = useState(false);
   const [open, setOpen] = useState<Candidate | null>(null);
   const card = useRef<SwipeHandle>(null);
-  const progress = useSharedValue(0);
+  const drag = useSharedValue(0);
+  const finger = useSharedValue(0);
+  const drain = useSharedValue(0);
+  const owner = useSharedValue('');
+  const motion = { owner, drag, finger, drain };
+  const [settled, setSettled] = useState<string>();
+  const [height, setHeight] = useState(0);
   // Kaydırmalar sırayla gönderilir; yeni liste ancak hepsi bitince istenir.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const flinging = useRef(false);
@@ -47,10 +57,20 @@ export default function Discover() {
   useOnFocus(load);
 
   const first = deck?.[0];
+  // Yeni kişi üste gelince ekranı kaplayan renk öbür yandan akıp gider.
   useEffect(() => {
-    progress.set(0);
     flinging.current = false;
-  }, [first?.id, progress]);
+    if (drag.get() !== 0) {
+      drain.set(0.001);
+      drain.set(withTiming(1, { duration: 420, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+        if (finished) { drag.set(0); drain.set(0); finger.set(0); }
+        scheduleOnRN(setSettled, first?.id);
+      }));
+    } else {
+      drag.set(0);
+      setSettled(first?.id);
+    }
+  }, [first?.id]);
 
   const onSwiped = (person: Candidate, kind: SwipeKind) => {
     const remaining = (deck ?? []).filter((p) => p.id !== person.id);
@@ -88,13 +108,16 @@ export default function Discover() {
   const rooms = useResource(api.rooms, ['room']).data;
   const roomOf = (id: string) => rooms?.find((r) => r.seats.some((s) => s.userId === id))?.title;
   const tone = first ? toneOf(first.photos[0]?.url) : color;
+  const nextTone = deck?.[1] ? toneOf(deck[1].photos[0]?.url) : tone;
+  const blend = first && { id: first.id, to: nextTone, owner, drag };
   const setDeckTone = useContext(DeckTone);
-  useEffect(() => setDeckTone(tone), [tone, setDeckTone]);
+  // Menü kartla aynı karede değişsin diye boyamadan önce bildirilir.
+  useLayoutEffect(() => setDeckTone(first ? { tone, blend: { id: first.id, to: nextTone, owner, drag } } : null), [first?.id, tone, nextTone, setDeckTone, owner, drag]);
   const toFilters = () => router.push('/suzgec');
   const likeButton = (after?: () => void) => <Button title="Beğen" icon={Heart} iconColor={color.heart} height={64} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {!first && <TabHeader title="Keşfet" right={<IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" onPress={toFilters} />} />}
       {!deck && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {error && !first && <Empty title="Liste açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}
@@ -103,16 +126,20 @@ export default function Discover() {
           action={<View style={{ gap: 12 }}><Button title="Açık odalara bak" onPress={() => router.navigate('/odalar')} /><Button title="Aralığı genişlet" kind="quiet" onPress={toFilters} /></View>} />
       )}
       {first && (
-        <ToneProvider tone={tone}>
-          {deck[1] && <NextCard key={deck[1].id} person={deck[1]} room={roomOf(deck[1].id)} progress={progress} />}
-          <SwipeCard key={first.id} ref={card} person={first} room={roomOf(first.id)} progress={progress} onSwiped={onSwiped} onOpen={() => setOpen(first)} onRoom={() => router.navigate('/odalar')} />
+        <ToneProvider tone={tone} blend={blend}>
+          <Ground />
+          {deck.slice(0, 2).reverse().map((p) => (
+            <SwipeCard key={p.id} ref={p === first ? card : null} top={p === first} person={p} room={roomOf(p.id)} motion={motion} height={height}
+              onSwiped={onSwiped} onOpen={() => setOpen(first)} onRoom={() => router.navigate('/odalar')} />
+          ))}
+          <Flow motion={motion} height={height} tone={settled === first.id ? nextTone : tone} />
           <View style={[styles.top, { top: top + 22 }]}>
             {canUndo && <IconButton icon={RotateCcw} label="Son kaydırmayı geri al" tint="#fff" ground={glass} onPress={undo} />}
             <IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" tint="#fff" ground={glass} onPress={toFilters} />
           </View>
           <View style={styles.actions}>
-            <RoundButton icon={X} label="Geç" size={64} onPress={() => act('pass')} />
-            {likeButton()}
+            <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={64} onPress={() => act('pass')} /></Pull>
+            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" icon={Heart} iconColor={color.heart} height={64} onPress={() => act('like')} /></Pull>
             <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={64} filled onPress={() => act('super')} />
           </View>
         </ToneProvider>

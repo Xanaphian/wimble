@@ -12,7 +12,7 @@ import { Chips, Field, Section, Stepper } from '@/ui/forms';
 import { haptic } from '@/ui/haptics';
 import { useAttempt } from '@/ui/Overlay';
 import { FormScreen } from '@/ui/Screen';
-import { color, radius } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const IDEAS: Record<RoomTopic, string> = {
@@ -73,6 +73,6 @@ export default function NewRoomScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   entry: { flex: 1, gap: 6, padding: 16, borderRadius: radius.m, borderWidth: 2, borderColor: color.line, backgroundColor: color.card },
-});
+}));

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { Avatar } from '@/ui/Photo';
-import { color } from '@/ui/theme';
+import { color, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 /** i. sandalyenin merkezi. 0. sandalye altta, yani sana en yakın yerde. */
@@ -51,8 +51,8 @@ function Chair({ person, level, micOn, liked, isMe, size, onPress }: {
       <Avatar url={person.photo} name={person.name} size={size} border={talking ? color.accent : color.line} />
       {person.isOwner && <View style={[styles.tag, { left: -3, top: -3, backgroundColor: color.accent }]}><Crown size={12} color={color.onAccent} fill={color.onAccent} /></View>}
       {liked && <View style={[styles.tag, { right: -3, top: -3, backgroundColor: color.heart }]}><Heart size={12} color="#fff" fill="#fff" /></View>}
-      {!micOn && <View style={[styles.tag, { right: -3, top: size - 21, backgroundColor: color.line }]}><MicOff size={12} color="#fff" strokeWidth={2.6} /></View>}
-      <Txt v="tiny" c={talking ? color.accent : '#fff'} numberOfLines={1} style={{ marginTop: 5, maxWidth: size + 22 }}>{isMe ? 'Sen' : person.name}</Txt>
+      {!micOn && <View style={[styles.tag, { right: -3, top: size - 21, backgroundColor: color.line }]}><MicOff size={12} color={color.ink} strokeWidth={2.6} /></View>}
+      <Txt v="tiny" c={talking ? color.accent : color.ink} numberOfLines={1} style={{ marginTop: 5, maxWidth: size + 22 }}>{isMe ? 'Sen' : person.name}</Txt>
     </Pressable>
   );
 }
@@ -69,7 +69,7 @@ export function Table({ seats, capacity, myId, speaking, mics, likedIds, size, s
   return (
     <View style={{ width: size, height: size + 14, alignSelf: 'center' }}>
       <View style={[styles.disc, { top: size * 0.29, left: size * 0.285, width: size * 0.43, height: size * 0.43, borderRadius: size, backgroundColor: live ? color.accent : color.raised, padding: 14 }]}>
-        <Txt v="label" center c={live ? color.onAccent : '#fff'} numberOfLines={3} style={{ fontSize: 16, lineHeight: 20 }}>
+        <Txt v="label" center c={live ? color.onAccent : color.ink} numberOfLines={3} style={{ fontSize: 16, lineHeight: 20 }}>
           {status ?? (live ? talkers.slice(0, 2).join(' ve ') : 'Masa sessiz')}
         </Txt>
         {!status && <Txt v="tiny" center c={live ? color.onAccent : color.muted}>{live ? 'konuşuyor' : 'Sözü sen aç'}</Txt>}
@@ -94,9 +94,9 @@ export function Table({ seats, capacity, myId, speaking, mics, likedIds, size, s
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   disc: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   empty: { borderWidth: 2, borderStyle: 'dashed', borderColor: color.line },
   emptyMini: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.line },
   tag: { position: 'absolute', width: 23, height: 23, borderRadius: 12, borderWidth: 2, borderColor: color.ground, alignItems: 'center', justifyContent: 'center' },
-});
+}));

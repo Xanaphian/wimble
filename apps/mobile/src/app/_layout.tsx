@@ -5,12 +5,12 @@ import { Figtree_800ExtraBold } from '@expo-google-fonts/figtree/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MatchCelebration } from '@/features/MatchCelebration';
+import { AppearanceProvider, Repaint, useAppearance } from '@/lib/appearance';
 import { InboxProvider } from '@/lib/inbox';
 import { RoomProvider } from '@/lib/room';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -51,26 +51,36 @@ function Screens() {
   );
 }
 
+/** Geniş ekranda (web, tablet) telefon genişliğinde ortalanır. */
+function Frame({ children }: { children: ReactNode }) {
+  const { scheme } = useAppearance();
+  return (
+    <View style={{ flex: 1, backgroundColor: scheme === 'dark' ? '#07090d' : color.raised }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', overflow: 'hidden', backgroundColor: color.ground }}>{children}</View>
+    </View>
+  );
+}
+
 export default function Layout() {
   const [ready] = useFonts({ Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold });
   if (!ready) return null;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#07090d' }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        {/* Geniş ekranda (web, tablet) telefon genişliğinde ortalanır. */}
-        <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', overflow: 'hidden', backgroundColor: color.ground }}>
-          <OverlayProvider>
-            <SessionProvider>
-              <InboxProvider>
-                <RoomProvider>
-                  <Screens />
-                  <MatchCelebration />
-                </RoomProvider>
-              </InboxProvider>
-            </SessionProvider>
-          </OverlayProvider>
-        </View>
+        <AppearanceProvider>
+          <Frame>
+            <OverlayProvider>
+              <SessionProvider>
+                <InboxProvider>
+                  <RoomProvider>
+                    <Repaint><Screens /></Repaint>
+                    <MatchCelebration />
+                  </RoomProvider>
+                </InboxProvider>
+              </SessionProvider>
+            </OverlayProvider>
+          </Frame>
+        </AppearanceProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

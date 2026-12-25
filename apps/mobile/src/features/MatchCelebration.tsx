@@ -44,14 +44,14 @@ export function MatchCelebration() {
         <Animated.View style={[{ marginLeft: -size * 0.24, marginTop: size * 0.3 }, right]}><Photo url={person.photo} name={person.name} style={[styles.photo, { width: size, height: size * 1.25 }]} /></Animated.View>
       </View>
       <View style={{ gap: 8 }}>
-        <Txt v="hero" c="#fff" center>Eşleştiniz!</Txt>
+        <Txt v="hero" c={tone.ink} center>Eşleştiniz!</Txt>
         <Txt c={tone.muted} center style={{ fontSize: 18, lineHeight: 25 }}>
           {source === 'room' && roomTitle ? `Sen ve ${person.name}, “${roomTitle}” masasında birbirinizi beğendiniz.` : `Sen ve ${person.name} birbirinizi beğendiniz.`}
         </Txt>
       </View>
       <View style={{ gap: 6 }}>
         <Button title={`${person.name} ile yazış`} icon={MessageCircle} onPress={() => { dismiss(); router.push(`/sohbet/${celebration.id}`); }} />
-        <TextButton title="Sonra yazarım" tint="#fff" onPress={dismiss} />
+        <TextButton title="Sonra yazarım" tint={tone.ink} onPress={dismiss} />
       </View>
     </Animated.View>
     </ToneProvider>

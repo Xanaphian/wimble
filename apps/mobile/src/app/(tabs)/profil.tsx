@@ -3,13 +3,15 @@ import { router } from 'expo-router';
 import { ChevronRight, Eye, LogOut, Pencil, ScanFace, SlidersHorizontal, Trash2, type LucideIcon } from '@/ui/icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { isDemo } from '@/lib/api';
+import { THEMES, useAppearance } from '@/lib/appearance';
 import { useMe, useSession } from '@/lib/session';
 import { passkeySupported, setUpPasskey } from '@/lib/signIn';
 import { Button } from '@/ui/Button';
+import { Chips } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
 import { TabHeader } from '@/ui/Screen';
-import { color, gutter, radius } from '@/ui/theme';
+import { color, gutter, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function Row({ icon: Icon, label, onPress, danger }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean }) {
@@ -27,6 +29,7 @@ export default function Profile() {
   const { signOut, deleteAccount } = useSession();
   const { sheet, toast } = useOverlay();
   const attempt = useAttempt();
+  const { theme, setTheme } = useAppearance();
   return (
     <View style={{ flex: 1 }}>
       <TabHeader title="Profil" />
@@ -40,6 +43,10 @@ export default function Profile() {
             </View>
             <Button compact title="Düzenle" icon={Pencil} onPress={() => router.push('/duzenle')} />
           </View>
+        </View>
+        <View style={[styles.card, { flexDirection: 'column', gap: 12, padding: 18 }]}>
+          <Txt v="strong">Görünüm</Txt>
+          <Chips options={THEMES} value={[theme]} max={1} onChange={([next]) => next && setTheme(next)} />
         </View>
         <View style={styles.list}>
           <Row icon={Eye} label="Başkaları seni nasıl görüyor?" onPress={() => router.push(`/kisi/${me.id}`)} />
@@ -58,9 +65,9 @@ export default function Profile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { flexDirection: 'row', gap: 18, backgroundColor: color.card, borderRadius: radius.l, padding: 14 },
   photo: { width: 124, height: 162, borderRadius: radius.m },
   list: { backgroundColor: color.card, borderRadius: radius.l, overflow: 'hidden' },
   row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
-});
+}));

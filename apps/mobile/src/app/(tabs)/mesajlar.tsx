@@ -7,7 +7,7 @@ import { useMe } from '@/lib/session';
 import { Button } from '@/ui/Button';
 import { Avatar, Photo } from '@/ui/Photo';
 import { Empty, TabHeader } from '@/ui/Screen';
-import { color, gutter, radius } from '@/ui/theme';
+import { color, gutter, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const open = (m: MatchSummary) => router.push(`/sohbet/${m.id}`);
@@ -63,8 +63,8 @@ export default function Chats() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fresh: { width: 104, height: 134, borderRadius: radius.m },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: gutter, paddingVertical: 11 },
   count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
-});
+}));

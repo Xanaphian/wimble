@@ -1,5 +1,5 @@
-// Ekran rengini fotoğraftan alır: koyu zemin ve tek bir açık ton, ikisi de aynı renk açısından türer.
-// Canlı renk yalnızca kalptir. Fotoğrafsız ekranlar sakin bir gece mavisi kullanır.
+// Ekran rengini fotoğraftan alır: zemin ve vurgu aynı renk açısından türer, açık ve koyu temada ayrı aydınlıkla.
+// Canlı renk yalnızca kalptir. Fotoğrafsız ekranlar sakin bir mavi kullanır.
 import type { TextStyle } from 'react-native';
 
 function oklch(l: number, c: number, h: number): string {
@@ -19,28 +19,61 @@ function oklch(l: number, c: number, h: number): string {
   }).join('')}`;
 }
 
+export type Scheme = 'light' | 'dark';
+
 /** Aydınlıklar sabit, yalnızca açı değişir; bu yüzden yazı her tonda aynı rahatlıkta okunur. */
-const makeTone = (hue: number, k: number) => ({
-  ground: oklch(0.185, 0.026 * k, hue),
-  card: oklch(0.235, 0.034 * k, hue),
-  raised: oklch(0.325, 0.038 * k, hue),
-  line: oklch(0.42, 0.04 * k, hue),
-  muted: oklch(0.78, 0.028 * k, hue),
-  ink: oklch(0.975, 0.006, hue),
-  accent: oklch(0.875, 0.05 * k, hue),
-  onAccent: oklch(0.21, 0.04 * k, hue),
-});
-export type Tone = ReturnType<typeof makeTone>;
+const makeTone = {
+  dark: (hue: number, k: number) => ({
+    ground: oklch(0.2, 0.038 * k, hue),
+    card: oklch(0.255, 0.05 * k, hue),
+    raised: oklch(0.345, 0.054 * k, hue),
+    line: oklch(0.44, 0.052 * k, hue),
+    muted: oklch(0.79, 0.035 * k, hue),
+    ink: oklch(0.975, 0.006, hue),
+    accent: oklch(0.865, 0.065 * k, hue),
+    /** Beğenince ekranı kaplayan renk. */
+    flow: oklch(0.865, 0.065 * k, hue),
+    onAccent: oklch(0.21, 0.04 * k, hue),
+  }),
+  light: (hue: number, k: number) => ({
+    ground: oklch(0.915, 0.036 * k, hue),
+    card: oklch(0.95, 0.025 * k, hue),
+    raised: oklch(0.855, 0.05 * k, hue),
+    line: oklch(0.77, 0.055 * k, hue),
+    muted: oklch(0.43, 0.05 * k, hue),
+    ink: oklch(0.25, 0.05 * k, hue),
+    accent: oklch(0.46, 0.1 * k, hue),
+    flow: oklch(0.83, 0.085 * k, hue),
+    onAccent: oklch(0.985, 0.006, hue),
+  }),
+};
+export type Tone = ReturnType<typeof makeTone.dark>;
 
-export const color = { ...makeTone(262, 0.75), heart: '#D93A4C', danger: '#FF9DA3' };
+const palettes = {
+  dark: { ...makeTone.dark(262, 0.7), heart: '#D93A4C', danger: '#FF9DA3' },
+  light: { ...makeTone.light(262, 0.6), heart: '#D93A4C', danger: '#A81E33' },
+};
+let scheme: Scheme = 'dark';
+/** Yalnızca Appearance çağırır; ardından ekranlar yeniden çizilir. */
+export const setScheme = (next: Scheme) => { scheme = next; };
 
-const tones = new Map<number, Tone>();
+/** Fotoğrafsız ekranların renkleri. Değerler o anki temadan okunur, bu yüzden bir değişkene kopyalanıp saklanmaz. */
+export const color = new Proxy(palettes.dark, { get: (_, key) => palettes[scheme][key as keyof typeof palettes.dark] });
+
+/** Renk kullanan stiller. Tema değişince bir kez yeniden kurulur. */
+export function themed<T extends object>(make: () => T): T {
+  const made: Partial<Record<Scheme, T>> = {};
+  return new Proxy({} as T, { get: (_, key) => (made[scheme] ??= make())[key as keyof T] });
+}
+
+const tones = new Map<string, Tone>();
 /** Fotoğraf adresinin sonundaki `.h248.jpg` ekinden ekranın renklerini çıkarır. */
 export function toneOf(photo: string | null | undefined): Tone {
   const hue = photo?.slice(-9).match(/\.h(\d{1,3})\.jpg$/)?.[1];
-  if (!hue) return color;
-  const tone = tones.get(+hue) ?? makeTone(+hue, 1);
-  tones.set(+hue, tone);
+  if (!hue) return palettes[scheme];
+  const key = scheme + hue;
+  const tone = tones.get(key) ?? makeTone[scheme](+hue, 1);
+  tones.set(key, tone);
   return tone;
 }
 

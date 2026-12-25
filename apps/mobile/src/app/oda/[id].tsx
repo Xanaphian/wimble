@@ -4,7 +4,6 @@ import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshC
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { Table } from '@/features/Table';
 import { useSafety } from '@/features/useSafety';
 import { api } from '@/lib/api';
@@ -17,7 +16,7 @@ import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar } from '@/ui/Photo';
 import { goBack } from '@/ui/Screen';
-import { color, radius } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function useKeyboardOpen() {
@@ -102,14 +101,13 @@ export default function RoomScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: top + 6 }]}>
-        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint="#fff" onPress={goBack} />
+        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={goBack} />
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Txt v="label" c="#fff" numberOfLines={1}>{room.title}</Txt>
+          <Txt v="label" c={color.ink} numberOfLines={1}>{room.title}</Txt>
           <Txt v="small" c={color.muted}>{labelOf(ROOM_TOPICS, room.topic)}, {room.seats.length} kişi</Txt>
         </View>
-        <IconButton icon={Ellipsis} label="Oda seçenekleri" tint="#fff" onPress={menu} />
+        <IconButton icon={Ellipsis} label="Oda seçenekleri" tint={color.ink} onPress={menu} />
       </View>
 
       {!typing && (
@@ -133,7 +131,7 @@ export default function RoomScreen() {
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 7 }}
         renderItem={({ item: m }) => (m.senderId
-          ? <Txt c="#fff"><Txt v="strong" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
+          ? <Txt c={color.ink}><Txt v="strong" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
           : <Txt v="small" c={color.muted}>{m.body}</Txt>)}
       />
 
@@ -155,8 +153,8 @@ export default function RoomScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
   seatHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
   request: { marginHorizontal: 14, marginVertical: 4, padding: 12, paddingBottom: 10, borderRadius: radius.m, backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 10 },
-});
+}));
