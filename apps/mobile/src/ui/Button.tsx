@@ -18,8 +18,8 @@ const look = {
 export type ButtonKind = keyof typeof look;
 
 /** Bütün ana düğmeler basınca aynı biçimde içeri çöker, bırakınca yaylanır. */
-function Pressed({ kind, clear, disabled, onPress, label, selected, children, style, height }: {
-  kind: ButtonKind; /** Cam görünümde renksiz cam. */ clear: boolean; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
+function Pressed({ kind, clear, vivid, disabled, onPress, label, selected, children, style, height }: {
+  kind: ButtonKind; /** Cam görünümde renksiz cam. */ clear: boolean; /** Camda da dolu renk. */ vivid?: boolean; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
 }) {
   const down = useSharedValue(0);
   const cam = useGlass();
@@ -41,20 +41,20 @@ function Pressed({ kind, clear, disabled, onPress, label, selected, children, st
       onPress={onPress}
       style={[{ height, opacity: disabled ? 0.45 : 1 }, style]}
     >
-      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, fill, press]}>{cam && <Glass radius={height / 2} tint={clear ? undefined : tinted(tone)} />}{children}</Animated.View>
+      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, fill, press]}>{cam && <Glass radius={height / 2} tint={clear ? undefined : vivid ? alpha(tone.accent, 0.88) : tinted(tone)} />}{children}</Animated.View>
     </Pressable>
   );
 }
 
-export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor, disabled, busy, style, compact, height = compact ? 44 : 56, mark }: {
-  title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Dolu simge rengi. */ iconColor?: string; disabled?: boolean; busy?: boolean;
+export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor, disabled, busy, vivid, style, compact, height = compact ? 44 : 56, mark }: {
+  title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Dolu simge rengi. */ iconColor?: string; disabled?: boolean; busy?: boolean; vivid?: boolean;
   style?: StyleProp<ViewStyle>; compact?: boolean; height?: number; mark?: ReactNode;
 }) {
   // Kalpli düğmenin rengi kalptedir, camı renksiz kalır.
   const clear = kind === 'quiet' || !!iconColor;
-  const { text } = look[useGlass() ? 'quiet' : kind](useTone());
+  const { text } = look[useGlass() && !vivid ? 'quiet' : kind](useTone());
   return (
-    <Pressed kind={kind} clear={clear} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
+    <Pressed kind={kind} clear={clear} vivid={vivid} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
         <View style={[styles.row, compact && { paddingHorizontal: 18 }]}>
           {mark}

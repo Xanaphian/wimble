@@ -37,7 +37,7 @@ body { background: var(--back); color: var(--ink); font-family: -apple-system, B
 </style></head><body>
 <div id="phone">
   <!-- Safari, sandbox yazmayan iç çerçeveyi açmıyor. -->
-  <iframe id="app" title="Wimble" sandbox="allow-scripts allow-forms" allow="microphone; publickey-credentials-get; publickey-credentials-create"></iframe>
+  <iframe id="app" title="Wimble" sandbox="allow-scripts allow-forms allow-same-origin" allow="camera *; microphone *; publickey-credentials-get; publickey-credentials-create"></iframe>
   <i class="shell key" style="left:-17px;top:166px;height:32px"></i><i class="shell key" style="left:-17px;top:226px;height:62px"></i><i class="shell key" style="left:-17px;top:304px;height:62px"></i><i class="shell key" style="right:-17px;top:250px;height:100px"></i>
   <div id="bar" class="shell" aria-hidden="true">
     <span id="clock"></span>

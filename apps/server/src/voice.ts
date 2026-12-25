@@ -7,9 +7,10 @@ import { one, pool } from './db.ts';
 const { url, apiKey, apiSecret } = config.livekit;
 const service = new RoomServiceClient(url.replace(/^ws/, 'http'), apiKey, apiSecret);
 
+// Susturulan kişi kamerasını da açamaz.
 const permission = (muted: boolean) => ({
   canPublish: !muted,
-  canPublishSources: [TrackSource.MICROPHONE],
+  canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE],
   canSubscribe: true,
   canPublishData: false,
 });

@@ -94,7 +94,7 @@ export default function Welcome() {
           <Txt v="small" c={color.muted} center style={{ marginTop: 6 }}>
             Devam ederek <Text role="link" style={styles.link} onPress={() => router.push('/kosullar')}>Koşullar</Text>’ı kabul edersin. Verilerini nasıl kullandığımız{' '}
             <Text role="link" style={styles.link} onPress={() => router.push('/gizlilik')}>Gizlilik Politikası</Text>’nda.
-            {isDemo ? ' Önizlemede her düğme seni içeri alır; kişiler uydurma, sesler canlandırma.' : ' Wimble 18 yaş ve üzeri için.'}
+            {isDemo ? ' Önizlemede her düğme seni içeri alır; kişiler uydurma, sesler ve kameralar canlandırma.' : ' Wimble 18 yaş ve üzeri için.'}
           </Txt>
         </View>
       </ScrollView>

@@ -1,6 +1,6 @@
 # Wimble
 
-Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. Farkı, kullanıcıların açtığı sesli ve yazılı odalar.
+Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. Farkı, kullanıcıların açtığı sesli, yazılı ve isteyene kameralı odalar.
 
 | Klasör | Ne var |
 | --- | --- |
@@ -32,7 +32,7 @@ Sesli odalar yerel kod kullandığı için Expo Go yetmez, geliştirme derlemesi
 
 ### Sunucusuz önizleme
 
-`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır, ses yalnızca canlandırılır.
+`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır, ses ve başkalarının kamerası yalnızca canlandırılır.
 
 ## Kontroller
 

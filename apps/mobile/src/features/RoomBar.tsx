@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { LogOut, Mic, MicOff } from '@/ui/icons';
+import { LogOut, Mic, MicOff, Video } from '@/ui/icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useGlass } from '@/lib/appearance';
 import { useRoom } from '@/lib/room';
@@ -13,7 +13,7 @@ import { Txt } from '@/ui/Txt';
 
 /** Masadayken başka sekmeye geçince altta kalan şerit. */
 export function RoomBar() {
-  const { room, voice, speaking, mics, setMic, leave, micBusy } = useRoom();
+  const { room, voice, speaking, mics, setMic, leave, micBusy, cams, camBusy, setCam } = useRoom();
   const me = useMe();
   const tone = useTone();
   const cam = useGlass();
@@ -33,6 +33,7 @@ export function RoomBar() {
           <Txt v="small" c={talker || room.requests.length ? tone.accent : tone.muted} numberOfLines={1}>{line}</Txt>
         </View>
       </Pressable>
+      {cams[me.id] && <IconButton icon={Video} label="Kameranı kapat" active tint={tone.onAccent} ground={tone.accent} onPress={() => { if (!camBusy) void setCam(false); }} />}
       {!muted && voice === 'connected' && (
         <IconButton icon={micOn ? Mic : MicOff} label={micOn ? 'Mikrofonu kapat' : 'Mikrofonu aç'} active={micOn} tint={micOn ? tone.onAccent : tone.ink} ground={micOn ? tone.accent : tone.raised} onPress={() => { if (!micBusy) void setMic(!micOn); }} />
       )}

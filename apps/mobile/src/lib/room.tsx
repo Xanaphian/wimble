@@ -1,10 +1,11 @@
 import type { RoomDetail } from '@wimble/shared';
 import { router } from 'expo-router';
+import { AppState, Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOverlay } from '@/ui/Overlay';
 import { api, errorText, isDemo } from './api';
 import { useLive, useSession } from './session';
-import type { VoiceConnection, VoiceHandlers, VoiceStatus } from './voice';
+import type { Cam, VoiceConnection, VoiceHandlers, VoiceStatus } from './voice';
 
 type RoomSession = {
   room: RoomDetail | null;
@@ -12,10 +13,15 @@ type RoomSession = {
   speaking: Record<string, number>;
   mics: string[];
   micBusy: boolean;
+  /** Kamerası açık olanlar ve görüntüleri. */
+  cams: Record<string, Cam>;
+  camBusy: boolean;
   /** 'in' ise odaya girildi, 'pending' ise sahibin onayı bekleniyor. */
   enter: (roomId: string) => Promise<'in' | 'pending' | null>;
   leave: () => Promise<void>;
   setMic: (on: boolean) => Promise<void>;
+  setCam: (on: boolean) => Promise<void>;
+  flipCam: () => Promise<void>;
   reconnectVoice: () => void;
   refresh: () => Promise<void>;
 };
@@ -41,6 +47,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const [speaking, setSpeaking] = useState<Record<string, number>>({});
   const [mics, setMics] = useState<string[]>([]);
   const [micBusy, setMicBusy] = useState(false);
+  const [cams, setCams] = useState<Record<string, Cam>>({});
+  const [camBusy, setCamBusy] = useState(false);
   const currentId = useRef<string | null>(null);
   const connection = useRef<VoiceConnection | null>(null);
   // Her bağlanma denemesi numaralıdır; geç biten eski deneme yenisini bozamaz.
@@ -53,6 +61,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     setVoice('off');
     setSpeaking({});
     setMics([]);
+    setCams({});
   }, []);
   const clear = useCallback(() => {
     currentId.current = null;
@@ -66,7 +75,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     const mine = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => { if (turn === attempt.current) fn(...args); };
     setVoice('connecting');
     try {
-      const next = await startVoice(roomId, { status: mine(setVoice), speaking: mine(setSpeaking), mics: mine(setMics) });
+      const next = await startVoice(roomId, { status: mine(setVoice), speaking: mine(setSpeaking), mics: mine(setMics), cams: mine(setCams) });
       if (turn !== attempt.current) return void next.disconnect();
       connection.current = next;
       setVoice('connected');
@@ -144,8 +153,33 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [signedIn, myId, clear, enter]);
 
+  const setCam = useCallback(async (on: boolean) => {
+    if (!connection.current) return;
+    setCamBusy(true);
+    try {
+      await connection.current.setCam(on);
+    } catch (error) {
+      const denied = (error as Error).name === 'NotAllowedError';
+      toast(denied ? 'Kamera izni kapalı. Telefonunun ayarlarından Wimble için aç.' : on ? 'Kamera açılamadı. Yeniden dene.' : 'Kamera kapatılamadı. Yeniden dene.');
+    } finally {
+      setCamBusy(false);
+    }
+  }, [toast]);
+
+  // Uygulama arkadayken ya da oda sahibi susturunca kamera kendiliğinden kapanır.
+  const camOn = !!myId && !!cams[myId];
+  const silenced = room?.seats.find((s) => s.userId === myId)?.muted ?? false;
+  useEffect(() => {
+    if (!camOn) return;
+    if (silenced) return void setCam(false);
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'background') void setCam(false); });
+    return () => sub.remove();
+  }, [camOn, silenced, setCam]);
+
   const value = useMemo<RoomSession>(() => ({
-    room, voice, speaking, mics, micBusy, enter, refresh,
+    room, voice, speaking, mics, micBusy, cams, camBusy, enter, refresh, setCam,
+    flipCam: async () => { await connection.current?.flipCam().catch(() => toast('Öteki kameraya geçilemedi.')); },
     leave: async () => {
       const id = currentId.current;
       clear();
@@ -164,7 +198,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       }
     },
     reconnectVoice: () => { if (currentId.current) void connect(currentId.current); },
-  }), [room, voice, speaking, mics, micBusy, enter, refresh, clear, connect, toast]);
+  }), [room, voice, speaking, mics, micBusy, cams, camBusy, setCam, enter, refresh, clear, connect, toast]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

@@ -1,5 +1,5 @@
 import { ageFrom, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { ChevronRight, Eye, LogOut, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -73,6 +73,7 @@ function Toggle({ label, note, on, onChange }: { label: string; note: string; on
 }
 
 export default function Profile() {
+  const focused = useIsFocused();
   const me = useMe();
   const { signOut, deleteAccount } = useSession();
   const { sheet, toast } = useOverlay();
@@ -88,7 +89,7 @@ export default function Profile() {
   const who = interestedIn.length === GENDERS.length ? 'Herkes' : GENDERS.filter((g) => interestedIn.includes(g.id)).map((g) => g.plural).join(', ');
   return (
     <View style={{ flex: 1 }}>
-      <StatusBar style={past && scheme === 'light' ? 'dark' : 'light'} />
+      {focused && <StatusBar style={past && scheme === 'light' ? 'dark' : 'light'} />}
       <Ambient />
       <ScrollView scrollEventThrottle={32} onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > height - top - 40)} contentContainerStyle={{ paddingBottom: 28 + lift }}>
         <View style={{ height }}>

@@ -1,12 +1,10 @@
-import { labelOf, ROOM_TOPICS, type MatchSummary } from '@wimble/shared';
+import { type MatchSummary } from '@wimble/shared';
 import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '@/lib/api';
 import { shortTime } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useMe } from '@/lib/session';
-import { useResource } from '@/lib/useResource';
 import { useLift } from '@/features/deckTone';
 import { Ambient } from '@/ui/Ambient';
 import { Button } from '@/ui/Button';
@@ -51,27 +49,6 @@ function ChatRow({ match: m, mine }: { match: MatchSummary; mine: boolean }) {
   );
 }
 
-/** Konuşacak kimse azken de ekran boş kalmaz: şu an açık masalar. */
-function OpenTables() {
-  const rooms = useResource(api.rooms, ['room']).data?.filter((r) => r.seats.length > 0).slice(0, 3);
-  if (!rooms?.length) return null;
-  return (
-    <View style={{ gap: 12, paddingTop: 18 }}>
-      <Txt v="heading" style={{ paddingHorizontal: gutter }}>Şu an açık masalar</Txt>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: gutter }}>
-        {rooms.map((r) => (
-          <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.title}, odalara git`} onPress={() => router.navigate('/odalar')} style={({ pressed }) => ({ width: 218, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-            <Panel style={{ gap: 12, flex: 1 }}>
-              <View style={{ flexDirection: 'row' }}>{r.seats.slice(0, 4).map((s, i) => <View key={s.userId} style={{ marginLeft: i ? -12 : 0 }}><Avatar url={s.photo} name={s.name} size={44} border={color.card} /></View>)}</View>
-              <View><Txt v="label" numberOfLines={2}>{r.title}</Txt><Txt v="small" c={color.muted}>{labelOf(ROOM_TOPICS, r.topic)}, {r.seats.length}/{r.capacity} dolu</Txt></View>
-            </Panel>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
-
 export default function Chats() {
   const me = useMe();
   const lift = useLift();
@@ -88,7 +65,6 @@ export default function Chats() {
       {matches?.length === 0 && (
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 + lift }}>
           <Empty title="Henüz eşleşmen yok" text="Biriyle karşılıklı beğenince sohbetiniz burada açılır." action={<Button title="Keşfet’e dön" onPress={() => router.navigate('/')} />} />
-          <OpenTables />
         </ScrollView>
       )}
       {!!matches?.length && (
@@ -108,7 +84,6 @@ export default function Chats() {
               </View>
             }
             renderItem={({ item }) => <ChatRow match={item} mine={item.lastMessage!.senderId === me.id} />}
-            ListFooterComponent={<OpenTables />}
           />
           <TopFade height={top + 14} color={color.ground} />
         </>

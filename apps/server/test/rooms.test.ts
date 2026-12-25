@@ -67,7 +67,7 @@ describe('oda', () => {
       const { token } = (await call('POST', `/rooms/${id}/voice`, p.token)).body;
       return (await new TokenVerifier('devkey', 'secret').verify(token)).video!;
     };
-    expect(await voiceOf(b)).toMatchObject({ room: id, roomJoin: true, canPublish: true, canPublishSources: ['microphone'] });
+    expect(await voiceOf(b)).toMatchObject({ room: id, roomJoin: true, canPublish: true, canPublishSources: ['camera', 'microphone'] });
     expect((await call('POST', `/rooms/${id}/members/${c.id}/mute`, b.token, { muted: true })).status).toBe(403);
     await call('POST', `/rooms/${id}/members/${b.id}/mute`, a.token, { muted: true });
     expect((await voiceOf(b)).canPublish).toBe(false);
