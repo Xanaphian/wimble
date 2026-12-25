@@ -1,7 +1,7 @@
 import { DISTRICTS, labelOf, ROOM_TOPICS, type RoomSummary, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
-import { Clapperboard, Clock, Coffee, DoorOpen, Gamepad, Heart, Lock, MapPin, Moon, Music, Plane, Plus, Utensils, type LucideIcon } from '@/ui/icons';
-import { useState } from 'react';
+import { Clapperboard, Coffee, DoorOpen, Gamepad, Heart, Lock, Moon, Music, Plane, Plus, Utensils, type LucideIcon } from '@/ui/icons';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useLift } from '@/features/deckTone';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,65 +12,60 @@ import { useRoom } from '@/lib/room';
 import { useLive, useMe } from '@/lib/session';
 import { useResource } from '@/lib/useResource';
 import { Ambient } from '@/ui/Ambient';
-import { Button } from '@/ui/Button';
+import { Button, glass } from '@/ui/Button';
 import { Chip } from '@/ui/forms';
 import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
-import { Photo } from '@/ui/Photo';
-import { alpha, color, gutter, isLight, radius, toneOf } from '@/ui/theme';
-import { ToneProvider, TopFade } from '@/ui/tone';
+import { Avatar, Photo } from '@/ui/Photo';
+import { alpha, color, gutter, nightOf, radius } from '@/ui/theme';
+import { Fade, ToneProvider, TopFade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 const topicIcon: Record<RoomTopic, LucideIcon> = {
   sohbet: Coffee, muzik: Music, film: Clapperboard, iliski: Heart, gece: Moon, oyun: Gamepad, yemek: Utensils, gezi: Plane,
 };
 
-/** Oda kartı yukarıdan aşağı tek sırayla okunur: konu, başlık, kimler var, kaç yer boş, düğme. */
+/** Oda kartı bir afiş: ilk oturanın fotoğrafı bütün kartı kaplar, bilgiler üstünde durur. */
 function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting: boolean; busy: boolean; onEnter: () => void }) {
   const me = useMe();
   const here = room.seats.some((s) => s.userId === me.id);
   const mine = room.ownerId === me.id;
   // Bir sandalye her zaman oda sahibine ayrılır.
   const full = !here && !mine && room.seats.filter((s) => s.userId !== room.ownerId).length >= room.capacity - 1;
-  const label = here ? 'Masaya dön' : mine ? 'Odana otur' : waiting ? 'Onay bekleniyor' : full ? 'Masa dolu' : room.entry === 'approval' ? 'Girmek iste' : 'Masaya otur';
-  const tone = toneOf(room.seats[0]?.photo);
+  const label = here ? 'Dön' : mine ? 'Odana otur' : waiting ? 'Bekleniyor' : full ? 'Masa dolu' : room.entry === 'approval' ? 'Girmek iste' : 'Otur';
   const Topic = topicIcon[room.topic];
-  const shown = room.seats.slice(0, room.seats.length > 4 ? 3 : 4);
-  const more = room.seats.length - shown.length;
+  const [face, ...others] = room.seats;
+  // Uzun yazılı düğmenin yanında yüzlere daha az yer kalır.
+  const slots = label.length > 6 ? 2 : 4;
+  const shown = others.slice(0, others.length >= slots ? Math.max(1, slots - 2) : slots - 1);
+  const more = others.length - shown.length;
   const free = room.capacity - room.seats.length;
+  const night = useMemo(() => ({ ...nightOf(face?.photo), accent: '#FFFFFF', onAccent: '#12151C' }), [face?.photo]);
   return (
-    <ToneProvider tone={tone}>
-      <View style={[styles.card, { backgroundColor: color.card, boxShadow: isLight() ? '0 1px 2px rgba(40,50,90,0.08), 0 10px 28px rgba(40,50,90,0.10)' : 'inset 0 1px 0 rgba(255,255,255,0.12)' }]}>
+    <ToneProvider tone={night}>
+      <View style={[styles.card, { backgroundColor: night.raised }]}>
+        {face
+          ? <Photo url={face.photo} name={face.name} style={StyleSheet.absoluteFill} />
+          : <View style={styles.blank}><Topic size={150} color={alpha(night.muted, 0.3)} strokeWidth={1.4} /></View>}
+        <Fade height={280} color={night.ground} />
         <View style={styles.between}>
-          <View style={[styles.topic, { backgroundColor: alpha(tone.accent, 0.16) }]}>
-            <Topic size={16} color={tone.accent} strokeWidth={2.5} />
-            <Txt v="label" c={tone.accent} style={{ fontSize: 14, lineHeight: 18 }}>{labelOf(ROOM_TOPICS, room.topic)}</Txt>
-          </View>
-          <View style={styles.fact}><Clock size={15} color={color.muted} strokeWidth={2.4} /><Txt v="small" c={color.muted}>{closesIn(room.closesAt)}</Txt></View>
+          <View style={styles.pill}><Topic size={16} color="#fff" strokeWidth={2.5} /><Txt v="label" c="#fff" style={styles.pillText}>{labelOf(ROOM_TOPICS, room.topic)}</Txt></View>
+          <View style={styles.pill}><Txt v="label" c="#fff" style={styles.pillText}>{closesIn(room.closesAt)}</Txt></View>
         </View>
-        <View style={{ gap: 6 }}>
-          <Txt v="heading" style={{ fontSize: 25, lineHeight: 30 }}>{room.title}</Txt>
-          <View style={styles.fact}><MapPin size={15} color={color.muted} strokeWidth={2.4} /><Txt v="small" c={color.muted}>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}</Txt></View>
-        </View>
-        {room.seats.length > 0 && (
-          <View style={styles.people}>
-            {shown.map((s) => (
-              <View key={s.userId} style={styles.person}>
-                <Photo url={s.photo} name={s.name} style={styles.face} />
-                <Txt v="small" c={color.ink} center numberOfLines={1}>{s.userId === me.id ? 'Sen' : s.name}</Txt>
-              </View>
-            ))}
-            {more > 0 && <View style={styles.person}><View style={[styles.face, styles.more, { backgroundColor: alpha(tone.accent, 0.16) }]}><Txt v="heading" c={tone.accent}>+{more}</Txt></View><Txt v="small" c={color.muted} center>kişi daha</Txt></View>}
-            {Array.from({ length: 4 - shown.length - (more > 0 ? 1 : 0) }, (_, i) => <View key={i} style={styles.person} />)}
+        <View style={{ gap: 14 }}>
+          <View style={{ gap: 5 }}>
+            <Txt v="title" c="#fff" style={{ fontSize: 33, lineHeight: 36 }}>{room.title}</Txt>
+            <Txt v="label" c={night.muted} style={{ fontSize: 15 }}>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}</Txt>
           </View>
-        )}
-        <View style={styles.between} accessible accessibilityLabel={`${room.capacity} sandalyeden ${room.seats.length} dolu`}>
-          <View style={{ flexDirection: 'row', gap: 5, flex: 1 }}>
-            {Array.from({ length: room.capacity }, (_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < room.seats.length ? tone.accent : alpha(color.ink, 0.13) }} />)}
+          <View style={styles.between}>
+            <View style={styles.stack} accessible accessibilityLabel={`${room.capacity} sandalyeden ${room.seats.length} dolu`}>
+              {shown.map((s, i) => <View key={s.userId} style={i > 0 && { marginLeft: -11 }}><Avatar url={s.photo} name={s.name} size={44} border="#fff" /></View>)}
+              {more > 0 && <View style={[styles.more, { backgroundColor: night.raised }]}><Txt v="tiny" c="#fff">+{more}</Txt></View>}
+              <Txt v="label" c="#fff" numberOfLines={1} style={{ fontSize: 15, marginLeft: shown.length ? 10 : 0 }}>{!face ? 'Masa boş' : free ? `${free} yer boş` : 'Yer yok'}</Txt>
+            </View>
+            <Button title={label} icon={!here && !mine && room.entry === 'approval' ? Lock : undefined} kind="live" vivid disabled={full || waiting} busy={busy} onPress={onEnter} style={{ minWidth: 112 }} />
           </View>
-          <Txt v="small" c={color.ink} style={{ minWidth: 72, textAlign: 'right' }}>{!room.seats.length ? 'Masa boş' : free ? `${free} yer boş` : 'Yer yok'}</Txt>
         </View>
-        <Button title={label} icon={!here && !mine && room.entry === 'approval' ? Lock : undefined} kind="live" vivid disabled={full || waiting} busy={busy} onPress={onEnter} />
       </View>
     </ToneProvider>
   );
@@ -139,12 +134,11 @@ export default function Rooms() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.l, padding: 18, gap: 16 },
+  card: { height: 410, borderRadius: radius.l, overflow: 'hidden', padding: 16, paddingBottom: 18, justifyContent: 'space-between' },
+  blank: { position: 'absolute', left: 0, right: 0, top: 0, height: 260, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  topic: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, borderRadius: 16, paddingHorizontal: 12 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  people: { flexDirection: 'row', gap: 10 },
-  person: { flex: 1, gap: 6 },
-  face: { width: '100%', aspectRatio: 0.86, borderRadius: 16 },
-  more: { alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, borderRadius: 17, paddingHorizontal: 13, backgroundColor: glass },
+  pillText: { fontSize: 14, lineHeight: 18 },
+  stack: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  more: { width: 44, height: 44, borderRadius: 22, marginLeft: -11, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });

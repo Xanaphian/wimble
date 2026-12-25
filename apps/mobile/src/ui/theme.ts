@@ -94,6 +94,12 @@ export function toneOf(photo: string | null | undefined): Tone {
   return tone;
 }
 
+/** Fotoğrafın üstünde duran yazının altındaki koyu ton; açık temada da koyudur. */
+export function nightOf(photo: string | null | undefined): Tone {
+  const hue = photo?.slice(-9).match(/\.h(\d{1,3})\.jpg$/)?.[1];
+  return makeTone.dark(hue ? +hue : 262, hue ? 1 : 0.7);
+}
+
 export const font = {
   heavy: 'Figtree_800ExtraBold',
   bold: 'Figtree_700Bold',
