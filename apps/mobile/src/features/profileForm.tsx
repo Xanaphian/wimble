@@ -1,18 +1,21 @@
 import {
-  DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS, labelOf, type Me, type ProfileInput,
+  GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS, labelOf, type Me, type ProfileInput,
 } from '@wimble/shared';
 import * as ImagePicker from 'expo-image-picker';
-import { ImageUp, Plus, Star, Trash2, X } from '@/ui/icons';
+import { PlacePicker } from '@/features/PlacePicker';
+import { Plus, Star, Trash2, X } from '@/ui/icons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { IconButton } from '@/ui/Button';
+import { glass, IconButton } from '@/ui/Button';
 import { Chips, Field } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
-import { color, radius } from '@/ui/theme';
+import { alpha, color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
+
+const GAP = 10;
 
 type Props = { value: ProfileInput; onChange: (patch: Partial<ProfileInput>) => void };
 
@@ -31,7 +34,7 @@ export const InterestedInPicker = ({ value, onChange }: Props) => (
 export const IntentPicker = ({ value, onChange }: Props) =>
   <Chips options={INTENTS} value={[value.intent]} max={1} onChange={([intent]) => intent && onChange({ intent })} />;
 export const DistrictPicker = ({ value, onChange }: Props) =>
-  <Chips options={DISTRICTS} value={[value.district]} max={1} onChange={([district]) => district && onChange({ district })} />;
+  <PlacePicker value={value.district} onChange={(district) => onChange({ district })} />;
 export const InterestPicker = ({ value, onChange }: Props) =>
   <Chips options={INTERESTS.map((i) => ({ id: i as string, label: i }))} value={value.interests} max={LIMITS.maxInterests} onChange={(interests) => onChange({ interests })} />;
 
@@ -57,8 +60,8 @@ export function PromptEditor({ value, onChange }: Props) {
       {value.prompts.length < LIMITS.maxPrompts && (
         <Pressable accessibilityRole="button" style={styles.add}
           onPress={() => sheet({ title: 'Hangi soruya cevap vereceksin?', actions: free.map((p) => ({ label: p.label, onPress: () => onChange({ prompts: [...value.prompts, { id: p.id, answer: '' }] }) })) })}>
-          <Plus size={20} color={color.cherry} strokeWidth={2.6} />
-          <Txt v="label" c={color.cherry}>Soru ekle</Txt>
+          <Plus size={20} color={color.accent} strokeWidth={2.6} />
+          <Txt v="label" c={color.accent}>Soru ekle</Txt>
         </Pressable>
       )}
     </View>
@@ -83,13 +86,22 @@ export function PhotoGrid() {
   };
   const update = (work: () => Promise<Me>) => attempt(async () => setMe(await work()));
 
+  // İlk fotoğraf iki sıra, iki sütun kaplar; ötekiler sağına ve altına dizilir.
+  const [width, setWidth] = useState(0);
+  const unit = Math.floor((width - 2 * GAP) / 3);
+  const tall = Math.round(unit * 1.22);
+  const place = (i: number) => {
+    const [col, row] = i === 0 ? [0, 0] : i < 3 ? [2, i - 1] : [i - 3, 2];
+    const span = i === 0 ? 2 : 1;
+    return { position: 'absolute' as const, left: col! * (unit + GAP), top: row! * (tall + GAP), width: unit * span + GAP * (span - 1), height: tall * span + GAP * (span - 1) };
+  };
   return (
-    <View style={styles.grid}>
-      {Array.from({ length: LIMITS.maxPhotos }, (_, i) => {
+    <View style={{ height: 3 * tall + 2 * GAP }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && Array.from({ length: LIMITS.maxPhotos }, (_, i) => {
         const photo = photos[i];
         if (photo) {
           return (
-            <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`${i + 1}. fotoğraf, seçenekler`} style={styles.slot}
+            <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`${i + 1}. fotoğraf, seçenekler`} style={place(i)}
               onPress={() => sheet({
                 title: `${i + 1}. fotoğraf`,
                 actions: [
@@ -104,8 +116,8 @@ export function PhotoGrid() {
         }
         const next = i === photos.length;
         return (
-          <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.slot, styles.emptySlot, next && { borderColor: color.cherry, backgroundColor: color.cherrySoft }]}>
-            {next && busy ? <ActivityIndicator color={color.cherry} /> : <ImageUp size={24} color={next ? color.cherry : '#D9B5C2'} strokeWidth={2.2} />}
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.emptySlot, place(i), next && { backgroundColor: alpha(color.accent, 0.2) }]}>
+            {next && busy ? <ActivityIndicator color={color.ink} /> : <Plus size={next ? 28 : 22} color={next ? color.accent : color.muted} strokeWidth={2.4} />}
           </Pressable>
         );
       })}
@@ -113,10 +125,8 @@ export function PhotoGrid() {
   );
 }
 
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  slot: { width: '31%', flexGrow: 1, aspectRatio: 3 / 4 },
-  emptySlot: { borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
-  first: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: color.ink, borderRadius: 10, paddingVertical: 4, alignItems: 'center' },
-  add: { minHeight: 56, borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: '#E3A9BC', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-});
+const styles = themed(() => StyleSheet.create({
+  emptySlot: { borderRadius: radius.m, backgroundColor: alpha(color.raised, 0.55), boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  first: { position: 'absolute', left: 10, bottom: 10, backgroundColor: glass, borderRadius: 12, paddingVertical: 5, paddingHorizontal: 11 },
+  add: { minHeight: 54, borderRadius: 27, backgroundColor: alpha(color.accent, 0.16), flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+}));

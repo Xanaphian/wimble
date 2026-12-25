@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '@/lib/api';
+import { useGlass } from '@/lib/appearance';
+import { Glass } from './Glass';
 import { haptic } from './haptics';
-import { color, radius } from './theme';
+import { color, radius, themed } from './theme';
 import { Txt } from './Txt';
 
 export type SheetAction = { label: string; icon?: LucideIcon; danger?: boolean; onPress: () => unknown };
@@ -34,6 +36,7 @@ export function useAttempt() {
 }
 
 export function OverlayProvider({ children }: { children: ReactNode }) {
+  const cam = useGlass();
   const [sheet, setSheet] = useState<SheetContent | null>(null);
   const [toast, setToast] = useState<(ToastContent & { key: number }) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -73,10 +76,11 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
                   setSheet(null);
                   a.onPress();
                 }}
-                style={({ pressed }) => [styles.action, i === sheet.actions.length && styles.cancel, pressed && { backgroundColor: color.cherrySoft }]}
+                style={({ pressed }) => [styles.action, i === sheet.actions.length && styles.cancel, cam && styles.actionGlass, !cam && pressed && { backgroundColor: color.raised }]}
               >
-                {a.icon && <a.icon size={21} strokeWidth={2.3} color={a.danger ? color.cherry : color.ink} />}
-                <Txt v="label" c={a.danger ? color.cherry : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
+                {cam && <Glass radius={27} />}
+                {a.icon && <a.icon size={21} strokeWidth={2.3} color={a.danger ? color.danger : color.ink} />}
+                <Txt v={a.label.length > 48 ? 'body' : 'label'} style={{ flexShrink: 1 }} c={a.danger ? color.danger : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
               </Pressable>
             ))}
           </Animated.View>
@@ -84,10 +88,10 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
       )}
       {toast && (
         <Animated.View key={toast.key} entering={SlideInUp.duration(220)} exiting={SlideOutUp.duration(180)} style={[styles.toast, { top: top + 10 }]} accessibilityLiveRegion="polite" role="alert">
-          <Txt v="small" c="#fff" style={{ flex: 1, fontSize: 15, lineHeight: 20 }}>{toast.text}</Txt>
+          <Txt v="small" style={{ flex: 1, fontSize: 15, lineHeight: 20 }}>{toast.text}</Txt>
           {toast.action && (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { setToast(null); toast.action!.onPress(); }}>
-              <Txt v="label" c={color.pistachio} style={{ fontSize: 15 }}>{toast.action.label}</Txt>
+              <Txt v="label" c={color.accent} style={{ fontSize: 15 }}>{toast.action.label}</Txt>
             </Pressable>
           )}
         </Animated.View>
@@ -96,10 +100,11 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(42,10,24,0.55)' },
+const styles = themed(() => StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: 'rgba(6,8,12,0.62)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14, paddingTop: 20 },
-  action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  actionGlass: { borderRadius: 27, paddingHorizontal: 18, marginTop: 9 },
   cancel: { justifyContent: 'center', marginTop: 4 },
-  toast: { position: 'absolute', left: 14, right: 14, minHeight: 52, borderRadius: radius.m, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1.5, borderColor: color.nightLine, backgroundColor: color.ink, flexDirection: 'row', alignItems: 'center', gap: 14 },
-});
+  toast: { position: 'absolute', left: 14, right: 14, minHeight: 52, borderRadius: radius.m, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.raised, flexDirection: 'row', alignItems: 'center', gap: 14 },
+}));

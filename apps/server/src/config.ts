@@ -10,11 +10,23 @@ function required(name: string, devDefault: string): string {
   return devDefault;
 }
 
+const list = (value: string | undefined) => (value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
 export const config = {
   databaseUrl: required('DATABASE_URL', 'postgres://wimble:wimble@localhost:5432/wimble'),
   port: Number(env.PORT ?? 4000),
+  /** SMS'teki bağlantılar için sunucunun dışarıdan görünen adresi. */
+  publicUrl: required('PUBLIC_URL', 'http://localhost:4000').replace(/\/$/, ''),
+  /** Yönetim sayfasının anahtarı. Boşsa sayfa kapalıdır. */
+  adminKey: env.ADMIN_KEY ?? (isProduction ? '' : 'yonetim'),
   uploadDir: resolve(env.UPLOAD_DIR ?? './uploads'),
-  corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  corsOrigins: list(env.CORS_ORIGINS),
+  /** Kimlik belgesinin bizim uygulamamız için verildiğini doğrular. Boş olan giriş kapalıdır. */
+  clientIds: { apple: list(env.APPLE_CLIENT_IDS), google: list(env.GOOGLE_CLIENT_IDS) },
+  passkey: {
+    rpId: required('PASSKEY_DOMAIN', 'localhost'),
+    origins: list(required('PASSKEY_ORIGINS', 'http://localhost:8081')),
+  },
   livekit: {
     url: required('LIVEKIT_URL', 'ws://localhost:7880'),
     apiKey: required('LIVEKIT_API_KEY', 'devkey'),

@@ -13,4 +13,25 @@ export function closesIn(iso: string, now = Date.now()): string {
   const minutes = Math.max(0, Math.round((new Date(iso).getTime() - now) / 60_000));
   return minutes >= 60 ? `${Math.floor(minutes / 60)} sa kaldı` : `${minutes} dk kaldı`;
 }
-export const distance = (km: number) => (km < 1 ? 'Aynı semtte' : `${km} km uzakta`);
+export const distance = (km: number) => (km < 1 ? 'Çok yakınında' : `${km} km uzakta`);
+
+/** "3 sa 12 dk", "8 dk" */
+export function timeUntil(iso: string, now = Date.now()): string {
+  const minutes = Math.max(1, Math.ceil((new Date(iso).getTime() - now) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} sa`, minutes % 60 && `${minutes % 60} dk`].filter(Boolean).join(' ');
+}
+/** "9:04" */
+export function countdown(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.round((new Date(iso).getTime() - now) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+export const longDate = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+
+/** "Moda’da", "Beşiktaş’ta", "İzmir’de" */
+export function placeIn(label: string): string {
+  const back = /[aıouâ]/i.test(label.toLocaleLowerCase('tr').match(/[aıoueiöüâ]/g)?.at(-1) ?? 'e');
+  return `${label}’${/[fstkçşhp]$/i.test(label) ? 't' : 'd'}${back ? 'a' : 'e'}`;
+}
+/** "Moda’dasınız", "İzmir’desiniz" */
+export const bothIn = (label: string) => `${placeIn(label)}${placeIn(label).endsWith('a') ? 'sınız' : 'siniz'}`;

@@ -11,6 +11,35 @@ export const ROOM_RULES = {
   disconnectGraceSeconds: 60,
 } as const;
 
+/** Seni beğenenleri açma hakkı. Beğeni ve süper beğeni aynı haktan düşer. */
+export const REVEAL = {
+  /** Bu kadar saatte bir hak kazanılır. */
+  everyHours: 6,
+  /** En fazla bu kadar hak birikir. */
+  max: 2,
+} as const;
+
+/** Eşleşen iki kişinin sesli masası. */
+export const PAIR_TABLE = {
+  minutes: 10,
+  /** Karşı taraf bu sürede gelmezse masa kapanır. */
+  waitMinutes: 10,
+  /** İkisi de devam etmek isterse. */
+  extendedMinutes: 120,
+  perDay: 5,
+} as const;
+
+/** Biten sohbet bu kadar gün daha şikâyet edilebilir, sonra silinir. */
+export const EVIDENCE_DAYS = 30;
+
+/** Tek seferlik paketler. Hiçbiri kendiliğinden yenilenmez. Fiyatlar henüz belli değil. */
+export const PLUS_PACKS = [
+  { id: 'week', label: '1 hafta', days: 7 },
+  { id: 'month', label: '1 ay', days: 30 },
+  { id: 'season', label: '3 ay', days: 90 },
+] as const;
+export type PlusPackId = (typeof PLUS_PACKS)[number]['id'];
+
 export const LIMITS = {
   minAge: 18,
   maxAge: 99,
@@ -22,6 +51,8 @@ export const LIMITS = {
   message: 1000,
   roomTitle: 60,
   superLikesPerDay: 3,
+  appeal: 600,
+  codesPerDay: 3,
 } as const;
 
 export const GENDERS = [
@@ -69,11 +100,7 @@ export const ROOM_TOPICS = [
 ] as const;
 export type RoomTopic = (typeof ROOM_TOPICS)[number]['id'];
 
-/**
- * Konum yalnızca semt düzeyinde tutulur. Koordinatlar semtin merkezidir,
- * kişinin kendi konumu hiçbir zaman alınmaz.
- */
-export const DISTRICTS = [
+const ISTANBUL = [
   { id: 'kadikoy', label: 'Kadıköy', lat: 40.9903, lng: 29.0275 },
   { id: 'moda', label: 'Moda', lat: 40.9795, lng: 29.0256 },
   { id: 'besiktas', label: 'Beşiktaş', lat: 41.043, lng: 29.0094 },
@@ -91,10 +118,109 @@ export const DISTRICTS = [
   { id: 'sariyer', label: 'Sarıyer', lat: 41.1663, lng: 29.0503 },
   { id: 'kartal', label: 'Kartal', lat: 40.8886, lng: 29.1856 },
 ] as const;
+const CITIES = [
+  { id: 'adana', label: 'Adana', lat: 37.0, lng: 35.3213 },
+  { id: 'adiyaman', label: 'Adıyaman', lat: 37.7648, lng: 38.2786 },
+  { id: 'afyon', label: 'Afyonkarahisar', lat: 38.7638, lng: 30.5403 },
+  { id: 'agri', label: 'Ağrı', lat: 39.7191, lng: 43.0503 },
+  { id: 'aksaray', label: 'Aksaray', lat: 38.3687, lng: 34.037 },
+  { id: 'amasya', label: 'Amasya', lat: 40.6499, lng: 35.8353 },
+  { id: 'ankara', label: 'Ankara', lat: 39.9208, lng: 32.8541 },
+  { id: 'antalya', label: 'Antalya', lat: 36.8969, lng: 30.7133 },
+  { id: 'ardahan', label: 'Ardahan', lat: 41.1105, lng: 42.7022 },
+  { id: 'artvin', label: 'Artvin', lat: 41.1828, lng: 41.8183 },
+  { id: 'aydin', label: 'Aydın', lat: 37.856, lng: 27.8416 },
+  { id: 'balikesir', label: 'Balıkesir', lat: 39.6484, lng: 27.8826 },
+  { id: 'bartin', label: 'Bartın', lat: 41.6344, lng: 32.3375 },
+  { id: 'batman', label: 'Batman', lat: 37.8812, lng: 41.1351 },
+  { id: 'bayburt', label: 'Bayburt', lat: 40.2552, lng: 40.2249 },
+  { id: 'bilecik', label: 'Bilecik', lat: 40.1501, lng: 29.9831 },
+  { id: 'bingol', label: 'Bingöl', lat: 38.8854, lng: 40.498 },
+  { id: 'bitlis', label: 'Bitlis', lat: 38.4006, lng: 42.1095 },
+  { id: 'bolu', label: 'Bolu', lat: 40.7395, lng: 31.6116 },
+  { id: 'burdur', label: 'Burdur', lat: 37.7203, lng: 30.2908 },
+  { id: 'bursa', label: 'Bursa', lat: 40.1885, lng: 29.061 },
+  { id: 'canakkale', label: 'Çanakkale', lat: 40.1553, lng: 26.4142 },
+  { id: 'cankiri', label: 'Çankırı', lat: 40.6013, lng: 33.6134 },
+  { id: 'corum', label: 'Çorum', lat: 40.5506, lng: 34.9556 },
+  { id: 'denizli', label: 'Denizli', lat: 37.7765, lng: 29.0864 },
+  { id: 'diyarbakir', label: 'Diyarbakır', lat: 37.9144, lng: 40.2306 },
+  { id: 'duzce', label: 'Düzce', lat: 40.8438, lng: 31.1565 },
+  { id: 'edirne', label: 'Edirne', lat: 41.6771, lng: 26.5557 },
+  { id: 'elazig', label: 'Elazığ', lat: 38.681, lng: 39.2264 },
+  { id: 'erzincan', label: 'Erzincan', lat: 39.75, lng: 39.5 },
+  { id: 'erzurum', label: 'Erzurum', lat: 39.9043, lng: 41.2679 },
+  { id: 'eskisehir', label: 'Eskişehir', lat: 39.7767, lng: 30.5206 },
+  { id: 'gaziantep', label: 'Gaziantep', lat: 37.0662, lng: 37.3833 },
+  { id: 'giresun', label: 'Giresun', lat: 40.9128, lng: 38.3895 },
+  { id: 'gumushane', label: 'Gümüşhane', lat: 40.4386, lng: 39.5086 },
+  { id: 'hakkari', label: 'Hakkâri', lat: 37.5744, lng: 43.7408 },
+  { id: 'hatay', label: 'Hatay', lat: 36.2021, lng: 36.16 },
+  { id: 'igdir', label: 'Iğdır', lat: 39.9237, lng: 44.045 },
+  { id: 'isparta', label: 'Isparta', lat: 37.7648, lng: 30.5566 },
+  { id: 'izmir', label: 'İzmir', lat: 38.4237, lng: 27.1428 },
+  { id: 'kahramanmaras', label: 'Kahramanmaraş', lat: 37.5753, lng: 36.9228 },
+  { id: 'karabuk', label: 'Karabük', lat: 41.2061, lng: 32.6204 },
+  { id: 'karaman', label: 'Karaman', lat: 37.1759, lng: 33.2287 },
+  { id: 'kars', label: 'Kars', lat: 40.6013, lng: 43.0975 },
+  { id: 'kastamonu', label: 'Kastamonu', lat: 41.3887, lng: 33.7827 },
+  { id: 'kayseri', label: 'Kayseri', lat: 38.7205, lng: 35.4826 },
+  { id: 'kilis', label: 'Kilis', lat: 36.7184, lng: 37.1212 },
+  { id: 'kirikkale', label: 'Kırıkkale', lat: 39.8468, lng: 33.5153 },
+  { id: 'kirklareli', label: 'Kırklareli', lat: 41.7351, lng: 27.2252 },
+  { id: 'kirsehir', label: 'Kırşehir', lat: 39.1425, lng: 34.1709 },
+  { id: 'kocaeli', label: 'Kocaeli', lat: 40.7654, lng: 29.9408 },
+  { id: 'konya', label: 'Konya', lat: 37.8746, lng: 32.4932 },
+  { id: 'kutahya', label: 'Kütahya', lat: 39.42, lng: 29.9857 },
+  { id: 'malatya', label: 'Malatya', lat: 38.3552, lng: 38.3095 },
+  { id: 'manisa', label: 'Manisa', lat: 38.6191, lng: 27.4289 },
+  { id: 'mardin', label: 'Mardin', lat: 37.3122, lng: 40.7351 },
+  { id: 'mersin', label: 'Mersin', lat: 36.8121, lng: 34.6415 },
+  { id: 'mugla', label: 'Muğla', lat: 37.2153, lng: 28.3636 },
+  { id: 'mus', label: 'Muş', lat: 38.7346, lng: 41.491 },
+  { id: 'nevsehir', label: 'Nevşehir', lat: 38.6244, lng: 34.7239 },
+  { id: 'nigde', label: 'Niğde', lat: 37.9698, lng: 34.6766 },
+  { id: 'ordu', label: 'Ordu', lat: 40.9862, lng: 37.8797 },
+  { id: 'osmaniye', label: 'Osmaniye', lat: 37.0746, lng: 36.2464 },
+  { id: 'rize', label: 'Rize', lat: 41.0255, lng: 40.5177 },
+  { id: 'sakarya', label: 'Sakarya', lat: 40.7731, lng: 30.3948 },
+  { id: 'samsun', label: 'Samsun', lat: 41.2867, lng: 36.33 },
+  { id: 'sanliurfa', label: 'Şanlıurfa', lat: 37.1674, lng: 38.7955 },
+  { id: 'siirt', label: 'Siirt', lat: 37.9333, lng: 41.95 },
+  { id: 'sinop', label: 'Sinop', lat: 42.0264, lng: 35.1551 },
+  { id: 'sirnak', label: 'Şırnak', lat: 37.5164, lng: 42.4611 },
+  { id: 'sivas', label: 'Sivas', lat: 39.7477, lng: 37.0179 },
+  { id: 'tekirdag', label: 'Tekirdağ', lat: 40.978, lng: 27.511 },
+  { id: 'tokat', label: 'Tokat', lat: 40.3167, lng: 36.55 },
+  { id: 'trabzon', label: 'Trabzon', lat: 41.0027, lng: 39.7168 },
+  { id: 'tunceli', label: 'Tunceli', lat: 39.1062, lng: 39.5483 },
+  { id: 'usak', label: 'Uşak', lat: 38.6823, lng: 29.4082 },
+  { id: 'van', label: 'Van', lat: 38.5012, lng: 43.373 },
+  { id: 'yalova', label: 'Yalova', lat: 40.6549, lng: 29.2842 },
+  { id: 'yozgat', label: 'Yozgat', lat: 39.8181, lng: 34.8147 },
+  { id: 'zonguldak', label: 'Zonguldak', lat: 41.4564, lng: 31.7987 },
+] as const;
+/**
+ * Konum yalnızca semt ya da şehir düzeyinde tutulur. Koordinatlar oranın merkezidir,
+ * kişinin kendi konumu hiçbir zaman alınmaz.
+ */
+export const DISTRICTS = [...ISTANBUL, ...CITIES] as const;
+/** İki yerin merkezleri arasındaki uzaklık, kilometre. */
+export function kmBetween(a: DistrictId, b: DistrictId) {
+  const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
+  const rad = Math.PI / 180;
+  const h = Math.sin(((x.lat - y.lat) * rad) / 2) ** 2 + Math.cos(x.lat * rad) * Math.cos(y.lat * rad) * Math.sin(((x.lng - y.lng) * rad) / 2) ** 2;
+  return Math.round(12_742 * Math.asin(Math.sqrt(h)));
+}
+export const inIstanbul = (id: DistrictId) => ISTANBUL.some((d) => d.id === id);
+
+/** Uzaklık filtresinin durakları. Sonuncusu sınırsızdır: dünyadaki en uzak iki noktanın arasından büyüktür. */
+export const ANYWHERE = 20_100;
+export const DISTANCES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500, 750, 1000, ANYWHERE] as const;
 export type DistrictId = (typeof DISTRICTS)[number]['id'];
 
 export const REPORT_REASONS = [
-  { id: 'fake', label: 'Sahte profil' },
+  { id: 'fake', label: 'Sahte profil ya da çalıntı fotoğraf' },
   { id: 'harassment', label: 'Taciz veya hakaret' },
   { id: 'nudity', label: 'Cinsel içerik' },
   { id: 'underage', label: '18 yaşından küçük' },
@@ -102,6 +228,53 @@ export const REPORT_REASONS = [
   { id: 'other', label: 'Başka bir neden' },
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
+
+/** Hesap kapatılınca kişiye gösterilen kural. */
+export const RULES: Record<ReportReason, { title: string; text: string }> = {
+  fake: { title: 'Başkası gibi görünmek', text: 'Profilindeki fotoğrafların ya da bilgilerin sana ait olmadığına karar verdik.' },
+  harassment: { title: 'Taciz veya hakaret', text: 'Birine gönderdiğin mesajların ya da masadaki sözlerinin taciz veya hakaret içerdiğine karar verdik.' },
+  nudity: { title: 'Cinsel içerik', text: 'Profilinde ya da mesajlarında izin vermediğimiz cinsel içerik olduğuna karar verdik.' },
+  underage: { title: '18 yaş sınırı', text: '18 yaşından küçük olduğunu düşünüyoruz. Wimble yalnızca yetişkinler içindir.' },
+  spam: { title: 'Dolandırıcılık veya spam', text: 'Para istediğine, reklam yaptığına ya da insanları kandırmaya çalıştığına karar verdik.' },
+  other: { title: 'Topluluk kuralları', text: 'Davranışının Wimble kurallarına uymadığına karar verdik.' },
+};
+
+/** Tek dokunuşla gönderilen veda. Mesaj gider, sohbet iki taraf için de kapanır. */
+export const FAREWELLS = [
+  { id: 'thanks', label: 'Seninle konuşmak güzeldi ama aramızda o uyumu bulamadım. Her şey gönlünce olsun.' },
+  { id: 'time', label: 'Şu an kimseye hak ettiği zamanı ayıramıyorum, seni bekletmek istemem. Kendine iyi bak.' },
+  { id: 'met', label: 'Biriyle görüşmeye başladım, bilmeni istedim. Tanıştığımıza sevindim.' },
+] as const;
+export type FarewellId = (typeof FAREWELLS)[number]['id'];
+
+/** Selfie doğrulamada istenen hareketler. */
+export const POSES = [
+  { id: 'peace', label: 'İki parmağını kaldır' },
+  { id: 'ear', label: 'Bir elinle kulağına dokun' },
+  { id: 'chin', label: 'Elini çenenin altına koy' },
+] as const;
+export type PoseId = (typeof POSES)[number]['id'];
+
+export const CROWDS = [
+  { id: 'all', label: 'Herkes', text: 'Herkes oturabilir.' },
+  { id: 'balanced', label: 'Dengeli', text: 'Kadınlar ve erkekler sandalyelerin en fazla yarısını alır.' },
+  { id: 'women', label: 'Yalnızca kadınlar', text: 'Oda diğerlerinin listesinde görünmez.' },
+] as const;
+export type Crowd = (typeof CROWDS)[number]['id'];
+
+export type Risk = 'iban' | 'money' | 'link' | 'app';
+/** Kelime başı ve sonu Türkçe harflerle de doğru bulunsun diye `\b` yerine. */
+const word = (pattern: string) => new RegExp(`(?<![\\p{L}\\d])(?:${pattern})`, 'iu');
+const RISKS: [Risk, RegExp][] = [
+  ['iban', /(?<![\p{L}\d])TR[\s.-]*\d(?:[\s.-]*\d){23}(?!\d)|(?<!\d)\d{4}(?:[\s-]?\d{4}){3}(?!\d)/iu],
+  ['money', word('papara|ininal|havale|eft(?!\\p{L})|iban|kripto|bitcoin|btc(?!\\p{L})|usdt|forex')],
+  ['money', /(?<!\p{L})(?:para|borç|\d[\d.]*\s?(?:₺|tl|lira|euro|€|\$|dolar))(?!\p{L}{4}).{0,40}(?<!\p{L})(?:gönder|yolla|at(?:ar|ıver|sana|abilir)|ver(?:ir|sene|ebilir)|yatır|lazım|ihtiyac|iste)/iu],
+  ['app', word("whats?app|wp(?=\\P{L}|$|den|ye|dan)|telegram|signal(?!\\p{L})|instagram|insta(?!l|n)|snap(?:chat)?(?!\\p{L})|discord|viber")],
+  ['app', /(?<!\d)(?:\+?90[\s-]?|0)?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/],
+  ['link', /https?:\/\/|www\.|(?<![\p{L}\d@])[a-z\d-]{2,}\.(?:com|net|org|co|io|me|ly|link|site|xyz|shop|app|online|info|tr)(?![\p{L}\d])/iu],
+];
+/** Mesajda para, IBAN, bağlantı ya da başka uygulamaya çağrı var mı? Yalnızca alıcının telefonunda bakılır. */
+export const riskOf = (text: string): Risk | null => RISKS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 
 export function labelOf(list: readonly { id: string; label: string }[], id: string): string {
   return list.find((item) => item.id === id)?.label ?? id;
@@ -120,6 +293,7 @@ export function normalizePhone(input: string): string | null {
   return /^5\d{9}$/.test(digits) ? `+90${digits}` : null;
 }
 
+/** Adres, varsa fotoğrafın baskın rengini de taşır: `….h248.jpg`. */
 export type Photo = { id: string; url: string };
 export type PromptAnswer = { id: PromptId; answer: string };
 
@@ -134,18 +308,41 @@ export type PublicProfile = {
   interests: string[];
   district: DistrictId;
   photos: Photo[];
+  /** Selfie'si bir insan tarafından fotoğraflarıyla karşılaştırıldı. */
+  verified: boolean;
 };
-export type Candidate = PublicProfile & { distanceKm: number; superLikedYou: boolean };
+export type Candidate = PublicProfile & {
+  distanceKm: number;
+  /** Yalnızca bu beğeniyi görmeye hakkın varsa doğru gelir. */
+  superLikedYou: boolean;
+  /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
+  voiceSeconds?: number;
+};
 
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
 
 export type Me = Omit<PublicProfile, 'age'> & {
-  phone: string;
+  /** Apple ya da Google ile girenlerde boş olabilir. */
+  phone: string | null;
   birthdate: string | null;
   filters: Filters;
   onboarded: boolean;
   superLikesLeft: number;
+  /** Son 7 günde profilini kaç kişinin gördüğü. */
+  shownThisWeek: number;
+  /** Ücretli paketin bittiği an. Kendiliğinden yenilenmez. */
+  plusUntil: string | null;
+  selfie: 'none' | 'waiting' | 'rejected';
+  /** Hesap kapatıldıysa dolu gelir. */
+  closed: { rule: ReportReason; at: string; appeal: 'none' | 'waiting' | 'rejected' } | null;
 };
+
+export type LikeItem = { id: string; kind: 'like' | 'super'; at: string } & (
+  | { open: true; person: Candidate }
+  /** Kilitliyken yalnızca sunucuda bulanıklaştırılmış, minicik bir resim gelir; ad ve adres gelmez. */
+  | { open: false; preview: string | null });
+export type Reveals = { left: number; /** Sıradaki hakkın geleceği an; haklar doluysa boş. */ nextAt: string | null };
+export type Likes = { plus: boolean; reveals: Reveals; items: LikeItem[] };
 
 export type ProfileInput = {
   name: string;
@@ -175,10 +372,15 @@ export type MatchSummary = {
   createdAt: string;
   source: 'swipe' | 'room';
   roomTitle: string | null;
-  person: { id: string; name: string; age: number; photo: string | null };
+  person: { id: string; name: string; age: number; photo: string | null; district: DistrictId };
   lastMessage: Message | null;
   unread: number;
+  /** Karşı taraf vedalaştı; sohbet okunur ama yazılmaz. */
+  farewell: boolean;
+  /** Açık iki kişilik masa ve orada seni bekleyen var mı. */
+  table: { roomId: string; waiting: boolean } | null;
 };
+export type EndedMatch = { id: string; endedAt: string; person: { id: string; name: string; photo: string | null }; reported: boolean };
 
 export type RoomEntry = 'open' | 'approval';
 export type Seat = {
@@ -200,6 +402,9 @@ export type RoomSummary = {
   ownerId: string;
   distanceKm: number;
   seats: Seat[];
+  crowd: Crowd;
+  /** Eşleşen iki kişinin masası. Listelerde yalnızca oturanlara gelir. */
+  pair: boolean;
 };
 export type RoomMessage = {
   id: number;
@@ -215,6 +420,8 @@ export type RoomDetail = RoomSummary & {
   messages: RoomMessage[];
   /** Bu odadan beğendiğin kişiler. Karşı tarafa gösterilmez. */
   likedIds: string[];
+  /** İki kişilik masada: süre başladı mı, devam etmek istedin mi, ikiniz de istediniz mi. */
+  talk: { started: boolean; wants: boolean; extended: boolean } | null;
 };
 export type JoinResult = { status: 'in' | 'pending' };
 export type VoiceGrant = { url: string; token: string };
@@ -224,6 +431,12 @@ export type ServerEvent =
   | { type: 'ready' }
   | { type: 'match'; match: MatchSummary }
   | { type: 'unmatch'; matchId: string }
+  /** Biri seni beğendi. Kim olduğu bilerek yazılmaz. */
+  | { type: 'liked' }
+  /** İki kişilik masa açıldı ya da kapandı. */
+  | { type: 'pair'; matchId: string; roomId: string | null; from: string | null }
+  /** Hesabında bir şey değişti (kapatıldı, açıldı, onaylandı); profil yeniden okunur. */
+  | { type: 'me' }
   | { type: 'message'; message: Message }
   | { type: 'read'; matchId: string; upTo: number }
   | { type: 'room'; roomId: string }

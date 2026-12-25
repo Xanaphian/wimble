@@ -1,23 +1,23 @@
 import { DISTRICTS, labelOf, ROOM_TOPICS, type Seat } from '@wimble/shared';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshCw, User, UserX } from '@/ui/icons';
+import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshCw, User, UserX, Video, VideoOff } from '@/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
-import { Table } from '@/features/Table';
+import { Wall } from '@/features/Wall';
 import { useSafety } from '@/features/useSafety';
 import { api } from '@/lib/api';
-import { closesIn } from '@/lib/format';
+import { closesIn, countdown } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
-import { useRoom } from '@/lib/room';
+import { useNow } from '@/lib/useNow';
+import { roomName, useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
 import { Button, IconButton, RoundButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar } from '@/ui/Photo';
 import { goBack } from '@/ui/Screen';
-import { color, radius } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function useKeyboardOpen() {
@@ -32,33 +32,53 @@ function useKeyboardOpen() {
 export default function RoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
-  const { room, voice, speaking, mics, micBusy, setMic, leave, reconnectVoice, refresh } = useRoom();
+  const { room, voice, speaking, mics, micBusy, cams, camBusy, setMic, setCam, flipCam, leave, reconnectVoice, refresh } = useRoom();
   const { matches } = useInbox();
   const { sheet, toast } = useOverlay();
   const attempt = useAttempt();
   const safety = useSafety();
   const { top, bottom } = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const typing = useKeyboardOpen();
   const [draft, setDraft] = useState('');
   const leaving = useRef(false);
+  const warned = useRef(false);
 
-  if (!room || room.id !== id) return leaving.current ? null : <Redirect href="/odalar" />;
+  const now = useNow(1000);
+  const pair = useRef(false);
+  const gone = !room || room.id !== id;
+  // İki kişilik masa kapanınca sohbete dönülür.
+  const back = gone && pair.current && !leaving.current;
+  useEffect(() => { if (back) goBack(); }, [back]);
+  if (gone) return leaving.current || pair.current ? null : <Redirect href="/odalar" />;
+  pair.current = room.pair;
 
-  const isOwner = room.ownerId === me.id;
+  // İki kişilik masanın sahibi yoktur, ikisi eşittir.
+  const isOwner = room.ownerId === me.id && !room.pair;
+  const other = matches?.find((m) => m.table?.roomId === room.id)?.person.name ?? roomName(room, me.id);
+  const talk = room.talk;
   const muted = room.seats.find((s) => s.userId === me.id)?.muted ?? false;
   const micOn = mics.includes(me.id);
-  const size = Math.min(width - 28, 372, height * 0.44);
+  const camOn = !!cams[me.id];
+  const wall = typing ? 150 : Math.min(height * 0.5, 470);
+  const free = room.capacity - room.seats.length;
   const status = { off: 'Bağlanıyor', connecting: 'Bağlanıyor', reconnecting: 'Yeniden bağlanıyor', failed: 'Ses koptu', connected: null }[voice];
 
   const exit = async () => {
     leaving.current = true;
-    goBack();
+    goBack('/odalar');
     await leave();
   };
+  const toggleCam = () => {
+    if (camOn || warned.current) return void setCam(!camOn);
+    sheet({
+      title: 'Kameran açılsın mı?', text: 'Masadaki herkes seni görür. İstediğin an kapatabilirsin.',
+      actions: [{ label: 'Kameramı aç', icon: Video, onPress: () => { warned.current = true; void setCam(true); } }],
+    });
+  };
   const menu = () => sheet({
-    title: room.title,
-    text: `${labelOf(DISTRICTS, room.district)}, ${closesIn(room.closesAt)}`,
+    title: room.pair ? other : room.title,
+    text: room.pair ? 'Biriniz kalkınca masa kapanır.' : `${labelOf(DISTRICTS, room.district)}, ${closesIn(room.closesAt)}`,
     actions: [
       { label: 'Masadan kalk', icon: LogOut, onPress: exit },
       ...(isOwner ? [{
@@ -90,7 +110,7 @@ export default function RoomScreen() {
         }) }]),
         { label: 'Profili gör', icon: User, onPress: () => router.push(`/kisi/${seat.userId}?oda=${room.id}`) },
         ...(isOwner ? [
-          { label: seat.muted ? 'Konuşmasına izin ver' : 'Sustur', icon: seat.muted ? Mic : MicOff, onPress: () => act(() => api.muteMember(room.id, seat.userId, !seat.muted)) },
+          { label: seat.muted ? 'Konuşmasına izin ver' : cams[seat.userId] ? 'Sustur ve kamerasını kapat' : 'Sustur', icon: seat.muted ? Mic : MicOff, onPress: () => act(() => api.muteMember(room.id, seat.userId, !seat.muted)) },
           { label: 'Masadan çıkar', icon: UserX, onPress: () => sheet({ title: `${seat.name} masadan çıkarılsın mı?`, text: 'Bu odaya yeniden giremez.', actions: [{ label: 'Masadan çıkar', danger: true, onPress: () => act(() => api.removeMember(room.id, seat.userId)) }] }) },
         ] : []),
         ...safety({ id: seat.userId, name: seat.name }, () => void refresh(), room.id),
@@ -101,21 +121,18 @@ export default function RoomScreen() {
   const answer = (accept: boolean) => attempt(async () => { await api.answerRequest(room.id, request!.userId, accept); await refresh(); });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.night }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="light" />
-      <View style={[styles.header, { paddingTop: top + 6 }]}>
-        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint="#fff" onPress={goBack} />
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Txt v="label" c="#fff" numberOfLines={1}>{room.title}</Txt>
-          <Txt v="small" c={color.nightMuted}>{labelOf(ROOM_TOPICS, room.topic)}, {room.seats.length} kişi</Txt>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[styles.header, { paddingTop: top + 4 }]}>
+        <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={() => goBack('/odalar')} />
+        <View style={{ flex: 1 }}>
+          <Txt v="label" c={color.ink} numberOfLines={1}>{room.pair ? other : room.title}</Txt>
+          <Txt v="small" c={color.muted} numberOfLines={1}>{talk
+            ? status ?? (!talk.started ? 'Gelmesi bekleniyor' : talk.extended ? 'Süre sınırı kalktı' : `${countdown(room.closesAt, now)} kaldı`)
+            : `${status ?? (free ? `${free} yer boş` : 'Masa dolu')}, ${closesIn(room.closesAt)}`}</Txt>
         </View>
-        <IconButton icon={Ellipsis} label="Oda seçenekleri" tint="#fff" onPress={menu} />
+        <IconButton icon={Ellipsis} label="Oda seçenekleri" tint={color.ink} onPress={menu} />
       </View>
-
-      {!typing && (
-        <Table seats={room.seats} capacity={room.capacity} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} size={size} status={status}
-          onSeat={openSeat} onEmptySeat={() => toast(room.entry === 'open' ? 'Bu sandalye boş. Odayı listede gören herkes oturabilir.' : 'Bu sandalye boş. Girmek isteyenler önce oda sahibine sorar.')} />
-      )}
+      <Wall seats={room.pair ? room.seats.map((s) => ({ ...s, isOwner: false })) : room.seats} cams={cams} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} height={wall} oneRow={typing} onSeat={openSeat} onFlip={() => void flipCam()} />
 
       {request && (
         <View style={styles.request}>
@@ -124,30 +141,42 @@ export default function RoomScreen() {
             <Txt v="label" onPress={() => router.push(`/kisi/${request.userId}?oda=${room.id}`)}>{request.name}, {request.age}</Txt>
             <Txt v="small" c={color.muted}>Masaya oturmak istiyor{room.requests.length > 1 ? ` (+${room.requests.length - 1})` : ''}</Txt>
           </View>
-          <Button compact kind="light" title="Geç" onPress={() => answer(false)} />
+          <Button compact kind="quiet" title="Geç" onPress={() => answer(false)} />
           <Button compact title="Kabul et" onPress={() => answer(true)} />
+        </View>
+      )}
+
+      {talk && !talk.extended && !typing && (
+        <View style={styles.talk}>
+          <Txt c={color.muted} style={{ flex: 1 }}>
+            {!talk.started ? `${other} oturunca 10 dakika başlar.` : talk.wants ? `Bunu ${other} görmedi. O da isterse süre sınırı kalkar.` : 'Süre dolunca masa kapanır. İkiniz de isterseniz sürer.'}
+          </Txt>
+          {talk.started && !talk.wants && <Button compact title="Devam edelim" onPress={() => attempt(async () => { await api.continueTalk(room.id); await refresh(); })} />}
         </View>
       )}
 
       <FlatList
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 7 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 14, gap: 9 }}
         renderItem={({ item: m }) => (m.senderId
-          ? <Txt c="#fff"><Txt v="strong" c={m.senderId === me.id ? color.pistachio : '#F3A9BF'}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
-          : <Txt v="small" c={color.nightMuted}>{m.body}</Txt>)}
+          ? <Txt c={color.ink}><Txt v="strong" c={color.ink}>{m.senderId === me.id ? 'Sen' : m.senderName}</Txt>{'  '}{m.body}</Txt>
+          : <Txt v="small" c={color.muted}>{m.body}</Txt>)}
       />
 
       <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: typing ? 10 : bottom + 12, gap: 12 }}>
-        <Composer dark value={draft} onChange={setDraft} placeholder="Masaya yaz"
+        <Composer live value={draft} onChange={setDraft} placeholder={room.pair ? `${other} için yaz` : 'Masaya yaz'}
           onSend={async (text) => !!(await attempt(() => api.sendRoomMessage(room.id, text)))} />
         {!typing && (
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <RoundButton icon={LogOut} label="Masadan kalk" kind="night" size={56} onPress={exit} />
+            <RoundButton icon={LogOut} label="Masadan kalk" kind="quiet" size={56} onPress={exit} />
             {voice === 'failed'
-              ? <Button style={{ flex: 1 }} kind="light" icon={RefreshCw} title="Sese yeniden bağlan" onPress={reconnectVoice} />
+              ? <Button style={{ flex: 1 }} kind="quiet" icon={RefreshCw} title="Sese yeniden bağlan" onPress={reconnectVoice} />
               : muted
-                ? <Button style={{ flex: 1 }} kind="night" icon={MicOff} title="Oda sahibi seni susturdu" disabled onPress={() => {}} />
-                : <Button style={{ flex: 1 }} kind={micOn ? 'live' : 'light'} icon={micOn ? Mic : MicOff} title={micOn ? 'Mikrofonun açık' : 'Mikrofonu aç'} busy={micBusy} disabled={voice !== 'connected'} onPress={() => void setMic(!micOn)} />}
+                ? <Button style={{ flex: 1 }} kind="quiet" icon={MicOff} title="Oda sahibi seni susturdu" disabled onPress={() => {}} />
+                : <Button style={{ flex: 1 }} kind={micOn ? 'live' : 'primary'} icon={micOn ? Mic : MicOff} title={micOn ? 'Mikrofonun açık' : 'Mikrofonu aç'} busy={micBusy} disabled={voice !== 'connected'} onPress={() => void setMic(!micOn)} />}
+            {!muted && voice !== 'failed' && (
+              <RoundButton icon={camOn ? Video : VideoOff} label={camOn ? 'Kamerayı kapat' : 'Kamerayı aç'} kind={camOn ? 'live' : 'quiet'} size={56} selected={camOn} disabled={camBusy || voice !== 'connected'} onPress={toggleCam} />
+            )}
           </View>
         )}
       </View>
@@ -155,8 +184,9 @@ export default function RoomScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
+const styles = themed(() => StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10 },
   seatHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
+  talk: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 14 },
   request: { marginHorizontal: 14, marginVertical: 4, padding: 12, paddingBottom: 10, borderRadius: radius.m, backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 10 },
-});
+}));

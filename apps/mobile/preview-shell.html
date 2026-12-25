@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Wimble önizleme</title>
+<meta name="claude:search" content="Sesli masalarda tanışılan bir flört uygulamasının tıklanabilir önizlemesi. Profiller kaydırılır, odalara oturulur, eşleşilir ve mesajlaşılır. Kişiler uydurma, sesler canlandırmadır.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* iPhone 16 Pro ölçüleri: 402 x 874, üstte 62, altta 34 boşluk. */
+:root { color-scheme: light dark; --back: #07090d; --ink: #f4f6fb; --line: #ffffff2e; --key: #2b2d33; }
+:root[data-scheme=light] { --back: #d3daea; --ink: #18202f; --line: #18202f38; --key: #8d9099; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--back); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; transition: background-color .3s; }
+#phone { position: absolute; inset: 0; }
+#app { display: block; width: 100%; height: 100%; border: 0; }
+.shell { display: none; pointer-events: none; }
+.on #phone { inset: auto; left: 50%; top: 50%; width: 402px; height: 874px; transform: translate(-50%, -50%) scale(var(--fit, 1)); border-radius: 56px; background: #000; box-shadow: 0 0 0 3px #000, 0 0 0 10px #17181b, 0 0 0 13px #6a6c72, 0 0 0 14px #2c2d31, 0 34px 70px -10px #0007; }
+.on #app { border-radius: 56px; }
+.on .shell { display: block; position: absolute; }
+.key { width: 4px; border-radius: 2px; background: var(--key); }
+#bar { inset: 0 0 auto; height: 62px; color: #fff; transition: color .25s; }
+.on #bar { display: flex; justify-content: space-between; padding: 21px 32px 0 51px; }
+#bar.dark { color: #0b0d12; }
+#clock { font-weight: 600; font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums; }
+#bar svg { height: 13px; margin-top: 5px; display: block; }
+#island { left: 50%; top: 14px; width: 125px; height: 37px; margin-left: -62.5px; border-radius: 19px; background: #000; }
+#island::after { content: ''; position: absolute; right: 12px; top: 12.5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #25304d, #0a0c14 65%); }
+#home { left: 50%; bottom: 8px; width: 144px; height: 5px; margin-left: -72px; border-radius: 3px; background: #fff; transition: background-color .25s; }
+:root[data-scheme=light] #home { background: #0b0d12; }
+#keys { position: absolute; right: 20px; top: 20px; display: grid; gap: 10px; justify-items: end; }
+.toggle { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.toggle:hover { border-color: var(--ink); }
+.toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.toggle[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--back); }
+@media (max-width: 860px) { #keys { right: 8px; } .toggle { width: 44px; padding: 0; justify-content: center; } .toggle span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; } }
+/* Gerçek telefonda çerçeveye gerek yok. */
+@media (max-width: 600px) { #keys { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style></head><body>
+<div id="phone">
+  <!-- Safari, sandbox yazmayan iç çerçeveyi açmıyor. -->
+  <iframe id="app" title="Wimble" sandbox="allow-scripts allow-forms allow-same-origin" allow="camera *; microphone *; publickey-credentials-get; publickey-credentials-create"></iframe>
+  <i class="shell key" style="left:-17px;top:166px;height:32px"></i><i class="shell key" style="left:-17px;top:226px;height:62px"></i><i class="shell key" style="left:-17px;top:304px;height:62px"></i><i class="shell key" style="right:-17px;top:250px;height:100px"></i>
+  <div id="bar" class="shell" aria-hidden="true">
+    <span id="clock"></span>
+    <svg viewBox="0 0 78 13" fill="currentColor">
+      <rect x="0" y="8" width="3.2" height="4.5" rx="1"/><rect x="5" y="5.6" width="3.2" height="6.9" rx="1"/><rect x="10" y="3" width="3.2" height="9.5" rx="1"/><rect x="15" y=".5" width="3.2" height="12" rx="1"/>
+      <g fill="none" stroke="currentColor" stroke-width="2.1"><path d="M26 4.6a10.4 10.4 0 0 1 14.6 0"/><path d="M28.7 7.4a6.5 6.5 0 0 1 9.2 0"/></g><path d="M33.3 12.5l-2.4-2.5a3.4 3.4 0 0 1 4.8 0z"/>
+      <rect x="49.5" y=".5" width="24" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".4"/><rect x="51.5" y="2.5" width="17" height="8" rx="2"/><path d="M75 4.5v4c.9-.3 1.5-1.100 1.500-2s-.6-1.700-1.500-2z" opacity=".5"/>
+    </svg>
+  </div>
+  <div id="island" class="shell"></div>
+  <div id="home" class="shell"></div>
+</div>
+<div id="keys"><button id="toggle" class="toggle" type="button" aria-pressed="true"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="12" height="18" rx="3"/><path d="M5.500 4.200h3"/></svg><span>iPhone görünümü</span></button>
+<button id="glass" class="toggle" type="button" aria-pressed="true"><svg width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5c3.5 4.2 6 7.200 6 10.500a6 6 0 0 1-12 0c0-3.300 2.500-6.300 6-10.500z"/><path d="M5.500 12.500a2.600 2.600 0 0 0 2.500 2.500"/></svg><span>Cam düğmeler</span></button></div>
+<script>
+const app = document.getElementById('app'), toggle = document.getElementById('toggle'), bar = document.getElementById('bar'), clock = document.getElementById('clock'), glass = document.getElementById('glass');
+let wanted = true;
+const isOn = () => wanted && innerWidth > 600;
+function layout() {
+  const on = isOn();
+  document.body.className = on ? 'on' : '';
+  document.body.style.setProperty('--fit', Math.min(1.1, (innerHeight - 28) / 902));
+  toggle.setAttribute('aria-pressed', String(wanted));
+  app.contentWindow.postMessage({ phone: on }, '*');
+}
+function tick() {
+  clock.textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  setTimeout(tick, 60000 - Date.now() % 60000);
+}
+// Üst çubuğun ve alttaki çizginin rengini uygulama söyler.
+addEventListener('message', (e) => {
+  if (e.source !== app.contentWindow || !e.data) return;
+  bar.classList.toggle('dark', e.data.bar === 'dark');
+  if (e.data.glass) glass.setAttribute('aria-pressed', e.data.glass);
+  document.documentElement.dataset.scheme = e.data.scheme === 'light' ? 'light' : 'dark';
+});
+toggle.onclick = () => { wanted = !wanted; layout(); };
+glass.onclick = () => app.contentWindow.postMessage({ phone: isOn(), glass: glass.getAttribute('aria-pressed') !== 'true' }, '*');
+addEventListener('resize', layout);
+tick();
+app.srcdoc = (/*APP*/'').replace('<html', isOn() ? '<html data-phone' : '<html');
+layout();
+</script></body></html>

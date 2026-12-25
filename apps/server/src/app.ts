@@ -11,14 +11,18 @@ import { authRoutes, requireUser, userIdForToken, type SendCode } from './auth.t
 import { config, isProduction } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
+import { identityRoutes, passkeySetupRoutes, type ProviderKeys } from './identity.ts';
 import { hub } from './hub.ts';
-import { matchRoutes } from './matches.ts';
+import { adminRoutes } from './admin.ts';
+import { likeRoutes } from './likes.ts';
+import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
 import { roomRoutes, startRoomKeeper } from './rooms.ts';
-import { safetyRoutes } from './safety.ts';
+import { appealRoutes, safetyRoutes } from './safety.ts';
+import { claimRoutes, selfieRoutes } from './verify.ts';
 import { voiceWebhook } from './voice.ts';
 
-export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number }) {
+export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; testPurchases?: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number; keys?: ProviderKeys }) {
   const app = Fastify({ logger: options.logger ?? false });
 
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
@@ -43,6 +47,8 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
   await app.register(rateLimit, { max: options.rateLimit ?? 300, timeWindow: '1 minute' });
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+  // Tarayıcı formları (SMS'teki bağlantının sayfası) boş gövdeyle gelir.
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_request, _body, done) => done(null, null));
   await app.register(websocket, { options: { maxPayload: 4096 } });
 
   app.get('/health', async () => {
@@ -52,7 +58,7 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
 
   app.get<{ Params: { file: string } }>('/photos/:file', async (request, reply) => {
     const { file } = request.params;
-    if (!/^[\w-]+\.jpg$/.test(file)) throw new HttpError(404, 'Fotoğraf bulunamadı.');
+    if (!/^[\w-]+(\.h\d{1,3})?\.jpg$/.test(file)) throw new HttpError(404, 'Fotoğraf bulunamadı.');
     const path = join(config.uploadDir, file);
     if (!(await stat(path).catch(() => null))) throw new HttpError(404, 'Fotoğraf bulunamadı.');
     return reply.type('image/jpeg').header('cache-control', 'public, max-age=31536000, immutable').send(createReadStream(path));
@@ -84,11 +90,17 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   authRoutes(app, options);
+  identityRoutes(app, options);
   voiceWebhook(app);
+  claimRoutes(app);
+  adminRoutes(app);
 
   await app.register(async (secured) => {
     secured.addHook('preHandler', requireUser);
-    profileRoutes(secured);
+    profileRoutes(secured, options);
+    selfieRoutes(secured);
+    appealRoutes(secured);
+    passkeySetupRoutes(secured);
     await secured.register(async (complete) => {
       complete.addHook('preHandler', async (request) => {
         if (!(await one(pool, 'select 1 from users where id = $1 and onboarded', [request.userId]))) {
@@ -96,12 +108,19 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
         }
       });
       matchRoutes(complete);
+      likeRoutes(complete);
       roomRoutes(complete);
       safetyRoutes(complete);
     });
   });
 
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
-  app.addHook('onClose', async () => stopKeeper());
+  const forget = () => forgetOldMatches().catch((error) => app.log.error(error));
+  await forget();
+  const janitor = setInterval(forget, 3_600_000);
+  app.addHook('onClose', async () => {
+    clearInterval(janitor);
+    stopKeeper();
+  });
   return app;
 }

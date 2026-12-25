@@ -12,7 +12,7 @@ export function useSafety() {
       label: 'Şikâyet et', icon: Flag,
       onPress: () => sheet({
         title: `${person.name} hakkında ne oldu?`,
-        text: 'Şikâyetini kimin yaptığını söylemeyiz. Bu kişi seni artık göremez.',
+        text: 'Son yazışmalarınız incelemeye eklenir. Şikâyetini kimin yaptığını söylemeyiz, bu kişi seni artık göremez.',
         actions: REPORT_REASONS.map((r) => ({
           label: r.label,
           onPress: () => attempt(async () => {
@@ -29,7 +29,7 @@ export function useSafety() {
         title: `${person.name} engellensin mi?`,
         text: roomId
           ? 'Birbirinizi artık görmezsiniz ve aynı masada oturamazsınız. Oda senin değilse masadan sen kalkarsın.'
-          : 'Birbirinizi artık görmezsiniz. Varsa eşleşmeniz ve mesajlarınız silinir.',
+          : 'Birbirinizi artık görmezsiniz, varsa sohbetiniz biter. 30 gün boyunca Biten sohbetler’den yine şikâyet edebilirsin.',
         actions: [{
           label: 'Engelle', danger: true,
           onPress: () => attempt(async () => {

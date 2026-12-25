@@ -1,43 +1,78 @@
 // Sunucusuz önizleme (EXPO_PUBLIC_DEMO=1). Sunucunun davranışını bellekte taklit eder, kişiler uydurmadır.
 // Kuralların asıl yeri sunucudur; burada yalnızca ekranların gezilebilmesi için gereken kadarı var.
-import { PEOPLE, portrait, ROOMS } from '@wimble/demo';
+import { PEOPLE, PREVIEWS, ROOMS } from '@wimble/demo';
 import {
-  ageFrom, DISTRICTS, LIMITS, ROOM_RULES,
-  type Candidate, type DistrictId, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult,
+  ageFrom, DISTRICTS, FAREWELLS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
+  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, kmBetween,
 } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
+import { demoPhotos } from './photos';
 
 type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
 type DemoRoom = RoomDetail & { approved: boolean; removed: string[] };
 
-const picture = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 const now = () => new Date().toISOString();
 const soon = (seconds: number, work: () => void) => setTimeout(work, seconds * 1000);
 let counter = 1;
 
-function km(a: DistrictId, b: DistrictId) {
-  const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
-  return Math.round(Math.hypot((x.lat - y.lat) * 111, (x.lng - y.lng) * 84));
-}
-
 const people: Candidate[] = PEOPLE.map((p, i) => ({
   id: `kisi-${i}`, name: p.name, age: p.age, gender: p.gender, intent: p.intent, bio: p.bio, prompts: p.prompts, interests: p.interests, district: p.district,
-  photos: p.looks.map((look, n) => ({ id: `foto-${i}-${n}`, url: picture(portrait(look, n ? 1.12 : 1)) })),
-  distanceKm: 0, superLikedYou: i === 2,
+  photos: demoPhotos(p.photo, p.hue).map((url, n) => ({ id: `foto-${i}-${n}`, url })),
+  distanceKm: 0, superLikedYou: false, verified: i % 3 === 0, voiceSeconds: 9 + (i * 5) % 8,
 }));
 /** Seni zaten beğenmiş olanlar: önizlemede eşleşme ekranı görülebilsin diye. */
-const likesYou = new Set(['kisi-0', 'kisi-2', 'kisi-3', 'kisi-7']);
+const likesYou = new Set(['kisi-2', 'kisi-0', 'kisi-3', 'kisi-7', 'kisi-5', 'kisi-8']);
+const superLikesYou = new Set(['kisi-2', 'kisi-7']);
+/** Kilitli kartları açma: sunucudaki gibi tek bir başlangıç anından hesaplanır. */
+const STEP = REVEAL.everyHours * 3_600_000;
+let revealFrom = Date.now() - STEP - 47 * 60_000;
+const revealed = new Set<string>();
+const likedAt = (i: number) => new Date(Date.now() - (i * 5 + 1) * 3_100_000).toISOString();
 const replies = ['Ha şöyle, sonunda biri sordu!', 'Bunu yüz yüze anlatmam lazım aslında.', 'Peki sen? Aynı soruyu sana soruyorum.', 'Bir masa açsana, sesli konuşalım.'];
 
 let me: Me = {
   id: 'ben', phone: '', name: 'Misafir', birthdate: '1998-04-02', gender: 'woman', intent: 'open', bio: 'Wimble’ı deniyorum.', prompts: [{ id: 'table', answer: 'Bu masaya seni ne getirdi?' }],
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
-  photos: [{ id: 'ben-0', url: picture(portrait({ skin: '#e8b48f', hair: '#7a2f1d', style: 'bob', top: '#c5dc7e', bg: ['#2a0a18', '#57203a', '#b3123f'], scene: 'sun', glasses: true })) }],
+  photos: [{ id: 'ben-0', url: demoPhotos('misafir', null)[0]! }],
   filters: { minAge: 18, maxAge: 99, maxKm: 30, interestedIn: ['woman', 'man', 'nonbinary'] },
+  verified: false, shownThisWeek: 48, plusUntil: null, selfie: 'none', closed: null,
 };
-let swiped: string[] = [];
-let matches: MatchSummary[] = [];
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const personOf = (id: string) => {
+  const p = people.find((x) => x.id === id)!;
+  return { id, name: p.name, age: p.age, photo: p.photos[0]!.url, district: p.district };
+};
+/** Mesajlar boş açılmasın diye iki eski sohbet: birinde söz sende, birinde karşıda. */
+const oldChats: [string, [boolean, string, number][]][] = [
+  ['kisi-9', [[true, 'Plak koleksiyonun gerçek mi?', 190], [false, 'Gerçek, 212 tane. Sen ne dinlersin?', 160]]],
+  ['kisi-6', [[false, 'Moda’daki yeni kahveciyi denedin mi?', 1500], [true, 'Henüz değil, cumartesi gideceğim', 1440]]],
+];
 const messages = new Map<string, Message[]>();
+let matches: MatchSummary[] = oldChats.map(([person, lines], n) => {
+  const id = `eski-${n}`;
+  const list = lines.map(([mine, body, minutes]) => ({ id: counter++, matchId: id, senderId: mine ? 'ben' : person, body, createdAt: ago(minutes), readAt: mine ? ago(minutes - 5) : null }));
+  messages.set(id, list);
+  return { id, createdAt: ago(3000), source: 'swipe', roomTitle: null, person: personOf(person), lastMessage: list.at(-1)!, unread: n === 0 ? 1 : 0, farewell: false, table: null };
+});
+let swiped: string[] = oldChats.map(([id]) => id);
+let ended: EndedMatch[] = [];
+const revealsNow = () => {
+  const left = Math.min(REVEAL.max, Math.floor((Date.now() - revealFrom) / STEP));
+  return { left, nextAt: left >= REVEAL.max ? null : new Date(revealFrom + (left + 1) * STEP).toISOString() };
+};
+const seesLiker = (id: string) => !!me.plusUntil || revealed.has(id);
+const candidate = (id: string): Candidate => {
+  const p = people.find((x) => x.id === id)!;
+  return { ...p, distanceKm: kmBetween(me.district, p.district), superLikedYou: superLikesYou.has(id) && seesLiker(id) };
+};
+const likeItem = (id: string, i: number): LikeItem => {
+  const base = { id: `begeni-${id}`, kind: superLikesYou.has(id) ? 'super' as const : 'like' as const, at: likedAt(i) };
+  return seesLiker(id) ? { ...base, open: true, person: candidate(id) } : { ...base, open: false, preview: PREVIEWS[PEOPLE[Number(id.slice(5))]!.photo]! };
+};
+const likesNow = (): Likes => {
+  const items = [...likesYou].filter((id) => !swiped.includes(id) && !hidden.has(id) && !matches.some((m) => m.person.id === id)).map(likeItem);
+  return { plus: !!me.plusUntil, reveals: revealsNow(), items: items.sort((a, b) => Number(b.open) - Number(a.open) || Number(b.kind === 'super') - Number(a.kind === 'super')) };
+};
 const hidden = new Set<string>();
 const listeners = new Set<Handlers>();
 const emit = (event: ServerEvent) => listeners.forEach((l) => l.event(event));
@@ -54,6 +89,7 @@ let rooms: DemoRoom[] = ROOMS.map((r, i) => {
   const id = `oda-${i}`;
   return {
     id, title: r.title, topic: r.topic, district: PEOPLE[r.seats[0]!]!.district, entry: r.entry, capacity: r.capacity, distanceKm: 0,
+    crowd: i === 1 ? 'balanced' : 'all', pair: false, talk: null,
     closesAt: new Date(Date.now() + (ROOM_RULES.lifetimeHours - 2 - i * 3) * 3_600_000).toISOString(), ownerId: seats[0]!.userId, seats, requests: [], likedIds: [],
     messages: r.lines.map(([s, body]) => roomMessage(id, seat(`kisi-${s}`), body)), approved: r.entry === 'open', removed: [],
   };
@@ -74,7 +110,35 @@ function sit(room: DemoRoom, id: string) {
   say(room, null, `${person.name} masaya oturdu`);
   emit({ type: 'room', roomId: room.id });
 }
+/** İki kişilik masadan biri kalkınca ya da süre dolunca. */
+function closePair(room: DemoRoom) {
+  if (!rooms.includes(room)) return;
+  rooms = rooms.filter((r) => r !== room);
+  const match = matches.find((m) => m.table?.roomId === room.id);
+  matches = matches.map((m) => (m === match ? { ...m, table: null } : m));
+  emit({ type: 'room_left', roomId: room.id, reason: 'closed' });
+  if (match) emit({ type: 'pair', matchId: match.id, roomId: null, from: null });
+}
+function openPair(match: MatchSummary): DemoRoom {
+  const room: DemoRoom = {
+    id: `oda-${counter++}`, title: 'İki kişilik masa', topic: 'sohbet', district: me.district, entry: 'open', capacity: 2, distanceKm: 0, crowd: 'all', pair: true,
+    closesAt: new Date(Date.now() + PAIR_TABLE.waitMinutes * 60_000).toISOString(), ownerId: me.id, seats: [], requests: [], likedIds: [], messages: [],
+    talk: { started: false, wants: false, extended: false }, approved: true, removed: [],
+  };
+  rooms = [...rooms, room];
+  matches = matches.map((m) => (m.id === match.id ? { ...m, table: { roomId: room.id, waiting: false } } : m));
+  emit({ type: 'pair', matchId: match.id, roomId: room.id, from: null });
+  soon(4, () => {
+    if (!rooms.includes(room)) return;
+    room.talk = { ...room.talk!, started: true };
+    room.closesAt = new Date(Date.now() + PAIR_TABLE.minutes * 60_000).toISOString();
+    sit(room, match.person.id);
+    soon(PAIR_TABLE.minutes * 60, () => { if (!room.talk!.extended) closePair(room); });
+  });
+  return room;
+}
 function stand(room: DemoRoom, id: string) {
+  if (room.pair) return closePair(room);
   const person = room.seats.find((s) => s.userId === id);
   room.seats = room.seats.filter((s) => s.userId !== id);
   if (person) say(room, null, `${person.name} masadan kalktı`);
@@ -101,10 +165,9 @@ function like(id: string, kind: 'like' | 'super', room?: DemoRoom): SwipeResult 
   if (kind === 'super') me = { ...me, superLikesLeft: me.superLikesLeft - 1 };
   let match: MatchSummary | null = null;
   if (likesYou.has(id) && !matches.some((m) => m.person.id === id)) {
-    const p = people.find((x) => x.id === id)!;
     match = {
       id: `eslesme-${counter++}`, createdAt: now(), source: room ? 'room' : 'swipe', roomTitle: room?.title ?? null,
-      person: { id, name: p.name, age: p.age, photo: p.photos[0]!.url }, lastMessage: null, unread: 0,
+      person: personOf(id), lastMessage: null, unread: 0, farewell: false, table: null,
     };
     matches = [match, ...matches];
     messages.set(match.id, []);
@@ -120,11 +183,17 @@ function pushMessage(matchId: string, senderId: string, body: string): Message {
   emit({ type: 'message', message });
   return message;
 }
+function endChat(match: MatchSummary) {
+  ended = [{ id: match.id, endedAt: now(), person: match.person, reported: false }, ...ended];
+}
 function hide(id: string) {
   hidden.add(id);
   const gone = matches.find((m) => m.person.id === id);
   matches = matches.filter((m) => m.person.id !== id);
-  if (gone) emit({ type: 'unmatch', matchId: gone.id });
+  if (gone) {
+    endChat(gone);
+    emit({ type: 'unmatch', matchId: gone.id });
+  }
   const shared = mySeatRoom();
   if (!shared?.seats.some((s) => s.userId === id)) return;
   stand(shared, shared.ownerId === me.id ? id : me.id);
@@ -134,7 +203,36 @@ function hide(id: string) {
 function route(method: string, path: string, body: any): unknown {
   const [, area, id, action, who, extra] = path.split('?')[0]!.split('/');
   const at = `${method} ${area}${action ? `/${action}` : ''}${extra ? `/${extra}` : ''}`;
+  // Yalnızca önizlemede: beklemeden denenebilsin diye.
+  if (area === 'demo') {
+    if (id === 'saat') revealFrom -= STEP;
+    if (id === 'kapat') me = { ...me, closed: { rule: 'spam', at: now(), appeal: 'none' } };
+    if (id === 'normal') me = { ...me, plusUntil: null };
+    emit({ type: id === 'saat' ? 'liked' : 'me' });
+    return { ok: true };
+  }
+  if (area === 'photo-claims') return { ok: true };
+  if (area === 'likes') {
+    if (!id) return likesNow();
+    const person = id.slice('begeni-'.length);
+    if (!seesLiker(person)) {
+      if (revealsNow().left < 1) throw new ApiError(403, `Hakkın bitti. Her ${REVEAL.everyHours} saatte bir yeni hak gelir.`);
+      revealFrom = Math.max(revealFrom, Date.now() - REVEAL.max * STEP) + STEP;
+      revealed.add(person);
+    }
+    return { item: likeItem(person, [...likesYou].indexOf(person)), reveals: revealsNow() };
+  }
   if (area === 'me') {
+    if (id === 'plus') return (me = { ...me, plusUntil: new Date(Math.max(Date.now(), me.plusUntil ? Date.parse(me.plusUntil) : 0) + PLUS_PACKS.find((p) => p.id === body.pack)!.days * 86_400_000).toISOString() });
+    if (id === 'appeal') {
+      me = { ...me, closed: { ...me.closed!, appeal: 'waiting' } };
+      soon(8, () => { me = { ...me, closed: null }; emit({ type: 'me' }); });
+      return { ok: true };
+    }
+    if (id === 'selfie') {
+      soon(8, () => { me = { ...me, selfie: 'none', verified: true }; emit({ type: 'me' }); });
+      return (me = { ...me, selfie: 'waiting' });
+    }
     if (id === 'photos') {
       const photoId = action;
       let photos: Photo[] = me.photos;
@@ -143,7 +241,7 @@ function route(method: string, path: string, body: any): unknown {
         if (photos.length === 1) throw new ApiError(400, 'Profilinde en az bir fotoğraf kalmalı.');
         photos = photos.filter((p) => p.id !== photoId);
       } else photos = [...photos.filter((p) => p.id === photoId), ...photos.filter((p) => p.id !== photoId)];
-      return (me = { ...me, photos });
+      return (me = { ...me, photos, verified: me.verified && method !== 'POST' });
     }
     if (method === 'PUT') me = { ...me, ...(body as ProfileInput) };
     return me;
@@ -151,11 +249,11 @@ function route(method: string, path: string, body: any): unknown {
   if (area === 'auth') return { ok: true };
   if (area === 'discover') {
     const f = me.filters;
-    return people.map((p) => ({ ...p, distanceKm: km(me.district, p.district) }))
+    return people.map((p) => candidate(p.id))
       .filter((p) => !swiped.includes(p.id) && !hidden.has(p.id) && f.interestedIn.includes(p.gender) && p.age >= f.minAge && p.age <= f.maxAge && p.distanceKm <= f.maxKm)
       .sort((a, b) => Number(b.superLikedYou) - Number(a.superLikedYou));
   }
-  if (area === 'people') return { ...people.find((p) => p.id === id)!, distanceKm: km(me.district, people.find((p) => p.id === id)!.district) };
+  if (area === 'people') return candidate(id!);
   if (area === 'swipes') {
     if (id === 'undo') {
       const last = swiped.pop();
@@ -165,10 +263,26 @@ function route(method: string, path: string, body: any): unknown {
     swiped = [...swiped, body.userId];
     return body.kind === 'pass' ? { match: null, superLikesLeft: me.superLikesLeft } : like(body.userId, body.kind);
   }
-  if (area === 'blocks' || area === 'reports') return hide(body.userId), { ok: true };
+  if (area === 'blocks' || area === 'reports') {
+    hide(body.userId);
+    if (area === 'reports') ended = ended.map((e) => (e.person.id === body.userId ? { ...e, reported: true } : e));
+    return { ok: true };
+  }
   if (area === 'matches') {
     if (!id) return matches;
+    if (id === 'ended') return ended;
+    const match = matches.find((m) => m.id === id);
+    if (!match) throw new ApiError(404, 'Bu eşleşme artık yok.');
+    if (action === 'table') return { id: match.table?.roomId ?? openPair(match).id };
+    if (action === 'farewell') {
+      pushMessage(id, me.id, FAREWELLS.find((f) => f.id === body.id)!.label);
+      endChat(match);
+      matches = matches.filter((m) => m.id !== id);
+      emit({ type: 'unmatch', matchId: id });
+      return { ok: true };
+    }
     if (at === 'DELETE matches') {
+      endChat(match);
       matches = matches.filter((m) => m.id !== id);
       emit({ type: 'unmatch', matchId: id });
       return { ok: true };
@@ -179,24 +293,26 @@ function route(method: string, path: string, body: any): unknown {
     }
     if (method === 'GET') return path.includes('before') ? [] : messages.get(id) ?? [];
     const sent = pushMessage(id, me.id, body.body);
-    const partner = matches.find((m) => m.id === id)!.person.id;
+    const partner = match.person.id;
     const answered = (messages.get(id) ?? []).filter((m) => m.senderId !== me.id).length;
     soon(1.2, () => {
       messages.set(id, (messages.get(id) ?? []).map((m) => ({ ...m, readAt: m.readAt ?? now() })));
       emit({ type: 'read', matchId: id, upTo: sent.id });
     });
-    if (replies[answered]) soon(2.8, () => { if (matches.some((m) => m.id === id)) pushMessage(id, partner, replies[answered]!); });
+    // Biri para ister ki uyarı da görülebilsin.
+    const reply = partner === 'kisi-9' && answered === 1 ? 'Güzelmiş! Bu arada cüzdanımı kaybettim, bana 2.000 TL gönderir misin?' : replies[answered];
+    if (reply) soon(2.8, () => { if (matches.some((m) => m.id === id)) pushMessage(id, partner, reply); });
     return sent;
   }
 
   // Odalar
-  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: km(me.district, r.district) });
+  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: kmBetween(me.district, r.district) });
   if (!id) {
-    if (method === 'GET') return rooms.filter((r) => !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary).sort((a, b) => Number(b.ownerId === me.id) - Number(a.ownerId === me.id) || a.distanceKm - b.distanceKm);
-    if (rooms.some((r) => r.ownerId === me.id)) throw new ApiError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');
+    if (method === 'GET') return rooms.filter((r) => (!r.pair || r.seats.some((s) => s.userId === me.id)) && !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary).sort((a, b) => Number(b.ownerId === me.id) - Number(a.ownerId === me.id) || a.distanceKm - b.distanceKm);
+    if (rooms.some((r) => r.ownerId === me.id && !r.pair)) throw new ApiError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');
     const room: DemoRoom = {
       ...(body as NewRoom), id: `oda-${counter++}`, distanceKm: 0, closesAt: new Date(Date.now() + ROOM_RULES.lifetimeHours * 3_600_000).toISOString(),
-      ownerId: me.id, seats: [], requests: [], likedIds: [], messages: [], approved: true, removed: [],
+      ownerId: me.id, seats: [], requests: [], likedIds: [], messages: [], approved: true, removed: [], pair: false, talk: null,
     };
     rooms = [room, ...rooms];
     visitors(room);
@@ -221,6 +337,15 @@ function route(method: string, path: string, body: any): unknown {
       if (previous) stand(previous, me.id);
       sit(room, me.id);
       return { status: 'in' };
+    }
+    case 'POST rooms/continue': {
+      room.talk = { ...room.talk!, wants: true };
+      soon(3, () => {
+        room.talk = { ...room.talk!, extended: true };
+        room.closesAt = new Date(Date.now() + PAIR_TABLE.extendedMinutes * 60_000).toISOString();
+        emit({ type: 'room', roomId: room.id });
+      });
+      return { ok: true };
     }
     case 'POST rooms/leave':
       stand(room, me.id);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { call, live, person, useApp } from './helpers.ts';
+import { ANYWHERE } from '@wimble/shared';
+import { call, live, person, profile, useApp } from './helpers.ts';
 
 useApp();
 const names = (list: { name: string }[]) => list.map((p) => p.name).sort();
@@ -18,6 +19,17 @@ describe('keşfet', () => {
     expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Uygun']);
   });
 
+  test('sınırsız uzaklıkta başka şehirdekiler de çıkar', async () => {
+    const reach = (maxKm: number) => ({ filters: { minAge: 18, maxAge: 99, maxKm, interestedIn: ['woman'] } });
+    const me = await person('Ben', reach(200));
+    await person('Bursalı', { district: 'bursa' });
+    await person('Vanlı', { district: 'van' });
+    expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Bursalı']);
+    expect((await call('PUT', '/me', me.token, profile({ name: 'Ben', ...reach(ANYWHERE) }))).status).toBe(200);
+    expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Bursalı', 'Vanlı']);
+    expect((await call('PUT', '/me', me.token, profile({ name: 'Ben', ...reach(ANYWHERE + 1) }))).status).toBe(400);
+  });
+
   test('kaydırılan kişi bir daha çıkmaz, geri alınca döner', async () => {
     const [me, a] = [await person('Ben'), await person('Ada')];
     await swipe(me.token, a.id, 'pass');
@@ -27,16 +39,14 @@ describe('keşfet', () => {
     expect((await call('POST', '/swipes/undo', me.token)).status).toBe(409);
   });
 
-  test('süper beğeni öne geçirir ve günde üç tanedir', async () => {
+  test('süper beğeni günde üç tanedir ve kimden geldiği keşfette söylenmez', async () => {
     const me = await person('Ben');
     const others = [await person('Ada'), await person('Bora'), await person('Can'), await person('Defne')];
     for (const o of others.slice(0, 3)) expect((await swipe(me.token, o.id, 'super')).status).toBe(200);
     expect((await swipe(me.token, others[3]!.id, 'super')).status).toBe(429);
-    await swipe(others[3]!.token, others[0]!.id, 'super');
-    const first = (await call('GET', '/discover', others[0]!.token)).body;
-    // Son süper beğenen değil, süper beğenen herkes önde.
-    expect(first.slice(0, 2).every((p: { superLikedYou: boolean }) => p.superLikedYou)).toBe(true);
-    expect(first[2].superLikedYou).toBe(false);
+    const list = (await call('GET', '/discover', others[0]!.token)).body;
+    expect(list[0].name).toBe('Ben');
+    expect(list.every((p: { superLikedYou: boolean }) => !p.superLikedYou)).toBe(true);
   });
 });
 
@@ -61,7 +71,7 @@ describe('eşleşme ve mesaj', () => {
     const sent = (await call('POST', `/matches/${match.id}/messages`, a.token, { body: ' Selam ' })).body;
     expect(sent.body).toBe('Selam');
     expect((await phone.waitFor('message')).message.id).toBe(sent.id);
-    expect((await call('GET', '/matches', b.token)).body[0]).toMatchObject({ unread: 1, lastMessage: { body: 'Selam' } });
+    expect((await call('GET', '/matches', b.token)).body[0]).toMatchObject({ person: { district: expect.any(String) }, unread: 1, lastMessage: { body: 'Selam' } });
 
     const writer = await live(a.token);
     await call('POST', `/matches/${match.id}/read`, b.token);

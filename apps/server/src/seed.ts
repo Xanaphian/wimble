@@ -1,12 +1,12 @@
-// Yerel deneme verisi: çizilmiş portreli kişiler ve açık odalar. Yalnızca geliştirmede çalışır.
+// Yerel deneme verisi: uydurma kişiler ve açık odalar. Yalnızca geliştirmede çalışır.
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PEOPLE, portrait, ROOMS } from '@wimble/demo';
+import { PEOPLE, ROOMS } from '@wimble/demo';
 import { DISTRICTS, ROOM_RULES } from '@wimble/shared';
-import sharp from 'sharp';
 import { config, isProduction } from './config.ts';
 import { migrate, one, pool } from './db.ts';
+import { photoFile } from './tone.ts';
 
 if (isProduction) throw new Error('Deneme verisi yayındaki veritabanına yazılamaz.');
 
@@ -15,6 +15,7 @@ await mkdir(config.uploadDir, { recursive: true });
 // Deneme numaraları +90500000xxxx aralığındadır; yalnızca onlar yenilenir.
 await pool.query(`delete from users where phone like '+90500000%'`);
 
+const photos = new URL('../../../packages/demo/photos/', import.meta.url);
 const ids: string[] = [];
 for (const [i, p] of PEOPLE.entries()) {
   const place = DISTRICTS.find((d) => d.id === p.district)!;
@@ -25,9 +26,9 @@ for (const [i, p] of PEOPLE.entries()) {
      values ($1, true, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
     [`+90500000${String(i).padStart(4, '0')}`, p.name, `${birthYear}-12-31`, p.gender, p.intent, p.bio, JSON.stringify(p.prompts), p.interests, p.district, place.lat, place.lng]);
   ids.push(user!.id);
-  for (const [n, look] of p.looks.entries()) {
-    const file = `${randomUUID()}.jpg`;
-    await sharp(Buffer.from(portrait(look, n === 0 ? 1 : 1.12))).resize(1080, 1440).jpeg({ quality: 86 }).toFile(join(config.uploadDir, file));
+  for (const n of [1, 2]) {
+    const file = photoFile(randomUUID(), p.hue);
+    await copyFile(new URL(`${p.photo}-${n}.jpg`, photos), join(config.uploadDir, file));
     await pool.query('insert into photos (user_id, file, position) values ($1, $2, $3)', [user!.id, file, n]);
   }
 }

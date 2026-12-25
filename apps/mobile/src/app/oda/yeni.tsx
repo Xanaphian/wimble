@@ -1,18 +1,21 @@
-import { DISTRICTS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
+import { CROWDS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
 import { DoorOpen, KeyRound } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { PlacePicker } from '@/features/PlacePicker';
 import { MiniTable } from '@/features/Table';
 import { api, type NewRoom } from '@/lib/api';
 import { useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
-import { Button } from '@/ui/Button';
+import { useGlass } from '@/lib/appearance';
+import { Glass } from '@/ui/Glass';
+import { Button, tinted } from '@/ui/Button';
 import { Chips, Field, Section, Stepper } from '@/ui/forms';
 import { haptic } from '@/ui/haptics';
 import { useAttempt } from '@/ui/Overlay';
 import { FormScreen } from '@/ui/Screen';
-import { color, radius } from '@/ui/theme';
+import { color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const IDEAS: Record<RoomTopic, string> = {
@@ -29,7 +32,9 @@ export default function NewRoomScreen() {
   const attempt = useAttempt();
   const { enter } = useRoom();
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity });
+  const cam = useGlass();
+  const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity, crowd: 'all' });
+  const crowds = CROWDS.filter((c) => c.id !== 'women' || me.gender === 'woman');
   const set = (patch: Partial<NewRoom>) => setForm((f) => ({ ...f, ...patch }));
   const mySeat = { userId: me.id, name: me.name, age: 0, photo: me.photos[0]?.url ?? null, isOwner: true, muted: false };
 
@@ -57,8 +62,9 @@ export default function NewRoomScreen() {
           {ENTRIES.map(({ id, icon: Icon, title, text }) => {
             const on = form.entry === id;
             return (
-              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.cherry, backgroundColor: color.cherrySoft }]}>
-                <Icon size={26} color={on ? color.cherry : color.muted} strokeWidth={2.3} />
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.accent, backgroundColor: color.raised }, cam && { backgroundColor: 'transparent', borderColor: 'transparent' }]}>
+                {cam && <Glass radius={radius.m} tint={on ? tinted(color) : undefined} />}
+                <Icon size={26} color={on ? color.accent : color.muted} strokeWidth={2.3} />
                 <Txt v="label">{title}</Txt>
                 <Txt v="small" c={color.muted}>{text}</Txt>
               </Pressable>
@@ -66,13 +72,16 @@ export default function NewRoomScreen() {
           })}
         </View>
       </Section>
-      <Section title="Hangi semt?" note="Yakındakiler odanı önce görür.">
-        <Chips options={DISTRICTS} value={[form.district]} max={1} onChange={([district]) => district && set({ district })} />
+      <Section title="Kimler otursun?" note={CROWDS.find((c) => c.id === form.crowd)!.text}>
+        <Chips options={crowds} value={[form.crowd]} max={1} onChange={([crowd]) => crowd && set({ crowd })} />
+      </Section>
+      <Section title="Nerede?" note="Yakındakiler odanı önce görür.">
+        <PlacePicker value={form.district} onChange={(district) => set({ district })} />
       </Section>
     </FormScreen>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   entry: { flex: 1, gap: 6, padding: 16, borderRadius: radius.m, borderWidth: 2, borderColor: color.line, backgroundColor: color.card },
-});
+}));

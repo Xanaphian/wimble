@@ -1,47 +1,73 @@
 import { type BottomTabBarProps, Tabs } from 'expo-router/js-tabs';
-import { Armchair, Flame, MessageCircle, User, type LucideIcon } from '@/ui/icons';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { Armchair, Heart, MessageCircle, User, type LucideIcon } from '@/ui/icons';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomBar } from '@/features/RoomBar';
+import { DeckTone, type Deck } from '@/features/deckTone';
+import { useGlass } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
 import { haptic } from '@/ui/haptics';
-import { color, radius } from '@/ui/theme';
+import { tinted } from '@/ui/Button';
+import { Glass } from '@/ui/Glass';
+import { alpha, color, gutter, type Tone } from '@/ui/theme';
+import { Fade, ToneProvider, useToneFill } from '@/ui/tone';
+import { DeckIcon } from '@/ui/DeckIcon';
+import { RedHeart } from '@/ui/RedHeart';
 import { Txt } from '@/ui/Txt';
 
-const TABS: Record<string, { label: string; icon: LucideIcon }> = {
-  index: { label: 'Keşfet', icon: Flame },
+type TabIcon = LucideIcon | typeof DeckIcon;
+const TABS: Record<string, { label: string; icon: TabIcon }> = {
+  index: { label: 'Keşfet', icon: DeckIcon },
+  begenenler: { label: 'Beğenenler', icon: Heart },
   odalar: { label: 'Odalar', icon: Armchair },
   mesajlar: { label: 'Mesajlar', icon: MessageCircle },
   profil: { label: 'Profil', icon: User },
 };
 
-function Tab({ label, icon: Icon, on, badge, onPress }: { label: string; icon: LucideIcon; on: boolean; badge: number; onPress: () => void }) {
-  const pill = useAnimatedStyle(() => ({ opacity: withSpring(on ? 1 : 0), transform: [{ scaleX: withSpring(on ? 1 : 0.5, { damping: 14, stiffness: 220 }) }] }), [on]);
+function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; icon: TabIcon; on: boolean; badge: number; tone: Tone; onPress: () => void }) {
+  const cam = useGlass();
+  const c = cam ? tone.ink : on ? tone.onChosen : tone.muted;
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={styles.tab}>
-      <View style={styles.iconBox}>
-        <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: radius.pill, backgroundColor: color.cherrySoft }, pill]} />
-        <View style={{ zIndex: 1 }}><Icon size={24} color={on ? color.cherry : color.muted} strokeWidth={on ? 2.6 : 2.2} /></View>
-        {badge > 0 && <View style={styles.badge}><Txt v="tiny" c="#fff" style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} yeni` : label} onPress={onPress} style={[styles.tab, on && { flex: 2.5, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
+      {cam && on && <Glass radius={22} tint={tinted(tone)} />}
+      <View>
+        {on && Icon === Heart ? <RedHeart size={23} /> : <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />}
+        {badge > 0 && !on && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
       </View>
-      <Txt v="tiny" c={on ? color.cherry : color.muted}>{label}</Txt>
+      {on && <Txt v="small" c={c} numberOfLines={1}>{label}</Txt>}
     </Pressable>
   );
 }
 
-function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+function Fill({ from, clear, style, children }: { from: 'ground' | 'raised'; clear: boolean; style?: ViewStyle; children: ReactNode }) {
+  const fill = useToneFill((t) => t[from], clear);
+  return <Animated.View style={[style, fill]}>{children}</Animated.View>;
+}
+
+function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { deck: Deck | null }) {
   const { bottom } = useSafeAreaInsets();
-  const { unread } = useInbox();
+  const { unread, likes } = useInbox();
+  const badges: Record<string, number> = { mesajlar: unread, begenenler: likes?.items.length ?? 0 };
+  // Keşfet'te menü, kartın zeminiyle tek parça görünsün diye o kişinin tonunu alır.
+  const here = state.routes[state.index]?.name === 'index' ? deck : null;
+  const tone = here?.tone ?? color;
+  const cam = useGlass();
   return (
-    <View style={{ backgroundColor: color.card }}>
+    <ToneProvider tone={tone} blend={here?.blend}>
+    <Fill from="ground" clear={cam} style={cam ? styles.floating : undefined}>
+      {cam && !here && <Fade height={150} color={color.ground} />}
       <RoomBar />
-      <View style={[styles.bar, { paddingBottom: Math.max(bottom, 10) }]} accessibilityRole="tablist">
+      <View style={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: Math.max(bottom - 8, 10) }}>
+      <Fill from="raised" clear={cam} style={styles.pill}>
+      {cam && <Glass frost radius={27} tint={alpha(tone.card, here ? 0.16 : 0.42)} />}
+      <View style={{ flexDirection: 'row' }} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
           const tab = TABS[route.name];
           if (!tab) return null;
           return (
-            <Tab key={route.key} {...tab} on={state.index === i} badge={route.name === 'mesajlar' ? unread : 0}
+            <Tab key={route.key} {...tab} tone={tone} on={state.index === i} badge={badges[route.name] ?? 0}
               onPress={() => {
                 haptic.select();
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -50,24 +76,31 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           );
         })}
       </View>
-    </View>
+      </Fill>
+      </View>
+    </Fill>
+    </ToneProvider>
   );
 }
 
 export default function TabsLayout() {
+  const [deck, setDeck] = useState<Deck | null>(null);
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}>
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="odalar" />
-      <Tabs.Screen name="mesajlar" />
-      <Tabs.Screen name="profil" />
-    </Tabs>
+    <DeckTone.Provider value={setDeck}>
+      <Tabs tabBar={(props) => <TabBar {...props} deck={deck} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}>
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="begenenler" />
+        <Tabs.Screen name="odalar" />
+        <Tabs.Screen name="mesajlar" />
+        <Tabs.Screen name="profil" />
+      </Tabs>
+    </DeckTone.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', paddingTop: 8, borderTopWidth: 1, borderColor: color.line },
-  tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 48 },
-  iconBox: { width: 60, height: 32, alignItems: 'center', justifyContent: 'center' },
-  badge: { zIndex: 2, position: 'absolute', top: -2, right: 10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.cherry, alignItems: 'center', justifyContent: 'center' },
+  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  pill: { borderRadius: 27, padding: 5 },
+  tab: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  badge: { position: 'absolute', top: -6, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
 });

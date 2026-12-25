@@ -2,21 +2,22 @@
   "expo": {
     "name": "Wimble",
     "slug": "wimble",
-    "scheme": "wimble",
+    "scheme": ["wimble", "app.wimble"],
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#FDF6F8",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0C111B",
     "ios": {
       "bundleIdentifier": "app.wimble",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "infoPlist": { "UIBackgroundModes": ["audio"] }
     },
     "android": {
       "package": "app.wimble",
       "adaptiveIcon": {
-        "backgroundColor": "#B3123F",
+        "backgroundColor": "#0C111B",
         "foregroundImage": "./assets/android-icon-foreground.png"
       }
     },
@@ -24,11 +25,13 @@
     "plugins": [
       ["expo-router", { "asyncRoutes": false }],
       "expo-font",
+      "expo-web-browser",
+      "expo-apple-authentication",
       "expo-secure-store",
-      ["expo-splash-screen", { "backgroundColor": "#B3123F", "image": "./assets/splash-icon.png", "imageWidth": 180 }],
-      ["expo-image-picker", { "photosPermission": "Profiline fotoğraf ekleyebilmen için.", "cameraPermission": false, "microphonePermission": "Sesli odalarda konuşabilmen için." }],
+      ["expo-splash-screen", { "backgroundColor": "#0C111B", "image": "./assets/splash-icon.png", "imageWidth": 180 }],
+      ["expo-image-picker", { "photosPermission": "Profiline fotoğraf ekleyebilmen için.", "cameraPermission": "Odalarda istersen kameranı açabilmen için.", "microphonePermission": "Sesli odalarda konuşabilmen için." }],
       "@livekit/react-native-expo-plugin",
-      ["@config-plugins/react-native-webrtc", { "microphonePermission": "Sesli odalarda konuşabilmen için.", "cameraPermission": "Wimble kameranı kullanmaz." }]
+      ["@config-plugins/react-native-webrtc", { "microphonePermission": "Sesli odalarda konuşabilmen için.", "cameraPermission": "Odalarda istersen kameranı açabilmen için." }]
     ],
     "experiments": { "typedRoutes": true }
   }

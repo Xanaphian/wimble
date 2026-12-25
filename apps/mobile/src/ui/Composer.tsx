@@ -2,13 +2,15 @@ import { LIMITS } from '@wimble/shared';
 import { ArrowUp } from '@/ui/icons';
 import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
+import { useTone } from './tone';
 import { RoundButton } from './Button';
-import { color, type } from './theme';
+import { alpha, type } from './theme';
 
 /** Mesaj kutusu. Gönderim başarısızsa yazı kutuda kalır. */
-export function Composer({ onSend, dark, placeholder, value, onChange, ref }: {
-  onSend: (text: string) => Promise<boolean>; dark?: boolean; placeholder: string; value: string; onChange: (v: string) => void; ref?: Ref<TextInputInstance>;
+export function Composer({ onSend, live, placeholder, value, onChange, ref }: {
+  onSend: (text: string) => Promise<boolean>; live?: boolean; placeholder: string; value: string; onChange: (v: string) => void; ref?: Ref<TextInputInstance>;
 }) {
+  const tone = useTone();
   const [busy, setBusy] = useState(false);
   const send = async () => {
     const text = value.trim();
@@ -21,7 +23,7 @@ export function Composer({ onSend, dark, placeholder, value, onChange, ref }: {
     <View style={styles.row}>
       <TextInput
         ref={ref} value={value} onChangeText={onChange} multiline rows={1} maxLength={LIMITS.message} placeholder={placeholder} accessibilityLabel={placeholder}
-        placeholderTextColor={dark ? color.nightMuted : '#A98796'} selectionColor={dark ? color.pistachio : color.cherry}
+        placeholderTextColor={tone.muted} selectionColor={tone.accent}
         onKeyPress={(e) => {
           const key = e.nativeEvent as unknown as KeyboardEvent;
           if (Platform.OS === 'web' && key.key === 'Enter' && !key.shiftKey) {
@@ -29,9 +31,9 @@ export function Composer({ onSend, dark, placeholder, value, onChange, ref }: {
             void send();
           }
         }}
-        style={[styles.input, dark ? { backgroundColor: color.nightRaised, color: '#fff' } : { backgroundColor: color.card, borderColor: color.line, borderWidth: 2 }]}
+        style={[styles.input, { backgroundColor: alpha(tone.raised, 0.8), color: tone.ink, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14)' }]}
       />
-      <RoundButton icon={ArrowUp} label="Gönder" size={46} kind={dark ? 'live' : 'primary'} disabled={!value.trim() || busy} onPress={send} />
+      <RoundButton icon={ArrowUp} label="Gönder" size={46} kind={live ? 'live' : 'primary'} disabled={!value.trim() || busy} onPress={send} />
     </View>
   );
 }

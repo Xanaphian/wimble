@@ -63,7 +63,7 @@ export default function Onboarding() {
       ),
     },
     { title: 'Fotoğrafların', note: 'En az bir tane. Yüzünün net göründüğü bir fotoğrafla başla.', ready: me.photos.length > 0, body: <PhotoGrid /> },
-    { title: 'Hangi semttesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti görür.', ready: true, body: <DistrictPicker {...props} /> },
+    { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti ya da şehri görür.', ready: true, body: <DistrictPicker {...props} /> },
     { title: 'Neleri seversin?', note: `En fazla ${LIMITS.maxInterests} tane.`, ready: true, body: <InterestPicker {...props} /> },
     {
       title: 'Söze sen başla', note: 'Buradaki cevaplar ilk mesajı kolaylaştırır.', ready: form.prompts.every((p) => p.answer.trim()),
@@ -87,7 +87,7 @@ export default function Onboarding() {
         footer={
           <View style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`${steps.length} adımdan ${step + 1}.`}>
-              {steps.map((s, i) => <View key={s.title} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? color.cherry : color.line }} />)}
+              {steps.map((s, i) => <View key={s.title} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? color.accent : color.line }} />)}
             </View>
             <Button title={last ? 'Wimble’a gir' : 'Devam et'} onPress={next} disabled={!current.ready} busy={busy} />
           </View>

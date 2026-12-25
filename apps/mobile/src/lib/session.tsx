@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api, openLive, session } from './api';
 import { tokenStore } from './storage';
 
-type Status = 'loading' | 'offline' | 'out' | 'new' | 'in';
+type Status = 'loading' | 'offline' | 'out' | 'new' | 'closed' | 'in';
 type Listener = (event: ServerEvent) => void;
 
 type Session = {
@@ -74,11 +74,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const live = !!token && !!me?.onboarded;
   useEffect(() => {
     if (!live || !token) return;
-    return openLive(token, { event: (e) => listeners.current.forEach((l) => l(e)), status: () => {} });
+    return openLive(token, {
+      event: (e) => {
+        // Hesap kapatıldı ya da geri açıldı; hangisi olduğu profilden okunur.
+        if (e.type === 'me') void api.me().then(setMe, () => {});
+        listeners.current.forEach((l) => l(e));
+      },
+      status: () => {},
+    });
   }, [live, token]);
 
   const value = useMemo<Session>(() => ({
-    status: status !== 'ready' ? status : !me ? 'out' : me.onboarded ? 'in' : 'new',
+    status: status !== 'ready' ? status : !me ? 'out' : me.closed ? 'closed' : me.onboarded ? 'in' : 'new',
     me,
     setMe,
     signIn: async (next) => {

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import {
-  ageFrom, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS,
-  type Candidate, type Gender, type Intent, type Me, type Photo, type PromptAnswer, type PublicProfile, type DistrictId,
+  ageFrom, ANYWHERE, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
+  type Candidate, type Gender, type Intent, type Me, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
 } from '@wimble/shared';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -12,7 +12,9 @@ import { config } from './config.ts';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { dropSelfie } from './verify.ts';
 import { closeOwnRoom, leaveCurrentRoom } from './rooms.ts';
+import { fingerprint, photoFile, photoHue } from './tone.ts';
 
 const ids = <T extends string>(list: readonly { id: T }[]) => z.enum(list.map((x) => x.id) as [T, ...T[]]);
 
@@ -28,16 +30,17 @@ const profileSchema = z.object({
   filters: z.object({
     minAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
-    maxKm: z.number().int().min(1).max(200),
+    maxKm: z.number().int().min(1).max(ANYWHERE),
     interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.'),
   }).refine((f) => f.minAge <= f.maxAge, 'Yaş aralığını kontrol et.'),
 });
 
 type UserRow = {
-  id: string; phone: string; name: string; birthdate: string | null; gender: Gender; intent: Intent; bio: string;
+  id: string; phone: string | null; name: string; birthdate: string | null; gender: Gender; intent: Intent; bio: string;
   prompts: PromptAnswer[]; interests: string[]; district: DistrictId; onboarded: boolean;
   min_age: number; max_age: number; max_km: number; interested_in: Gender[];
   photos: { id: string; file: string }[];
+  verified_at: Date | null; plus_until: Date | null; closed_at: Date | null; closed_reason: ReportReason | null;
 };
 type CandidateRow = UserRow & { km: number; super_liked_you: boolean };
 
@@ -51,6 +54,7 @@ function toPublic(row: UserRow): PublicProfile {
   return {
     id: row.id, name: row.name, age: ageFrom(row.birthdate!), gender: row.gender, intent: row.intent, bio: row.bio,
     prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
+    verified: !!row.verified_at,
   };
 }
 const toCandidate = (row: CandidateRow): Candidate => ({
@@ -64,18 +68,30 @@ export async function superLikesLeft(db: Db, userId: string): Promise<number> {
 }
 
 export async function loadMe(userId: string): Promise<Me> {
-  const row = (await one<UserRow>(pool, `select u.*, ${PHOTOS} from users u where id = $1`, [userId]))!;
+  type Row = UserRow & { shown: number; selfie: Me['selfie']; appeal: 'none' | 'waiting' | 'rejected' };
+  // Kaydıran herkes profili görmüştür; ayrıca kimin baktığını tutmaya gerek kalmaz.
+  const row = (await one<Row>(
+    pool,
+    `select u.*, ${PHOTOS},
+       (select count(*) from swipes s where s.to_id = u.id and s.source = 'swipe' and s.created_at > now() - interval '7 days') as shown,
+       coalesce((select case when rejected_at is null then 'waiting' else 'rejected' end from selfies s where s.user_id = u.id), 'none') as selfie,
+       coalesce((select case when decided_at is null then 'waiting' else 'rejected' end from appeals a
+                 where a.user_id = u.id and a.created_at > u.closed_at order by a.created_at desc limit 1), 'none') as appeal
+     from users u where id = $1`, [userId]))!;
   return {
     id: row.id, phone: row.phone, name: row.name, birthdate: row.birthdate, gender: row.gender, intent: row.intent,
     bio: row.bio, prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
     onboarded: row.onboarded,
     filters: { minAge: row.min_age, maxAge: row.max_age, maxKm: row.max_km, interestedIn: row.interested_in },
     superLikesLeft: await superLikesLeft(pool, userId),
+    verified: !!row.verified_at, shownThisWeek: row.shown, selfie: row.selfie,
+    plusUntil: row.plus_until && row.plus_until > new Date() ? row.plus_until.toISOString() : null,
+    closed: row.closed_at && { rule: row.closed_reason ?? 'other', at: row.closed_at.toISOString(), appeal: row.appeal },
   };
 }
 
 const candidateColumns = `u.*, ${PHOTOS}, km_between(me.lat, me.lng, u.lat, u.lng) as km,
-  exists (select 1 from swipes s where s.from_id = u.id and s.to_id = me.id and s.kind = 'super') as super_liked_you`;
+  exists (select 1 from swipes s where s.from_id = u.id and s.to_id = me.id and s.kind = 'super') and sees_liker(me.id, u.id) as super_liked_you`;
 
 export async function loadCandidate(viewerId: string, userId: string): Promise<Candidate | null> {
   const row = await one<CandidateRow>(
@@ -84,7 +100,17 @@ export async function loadCandidate(viewerId: string, userId: string): Promise<C
   return row && toCandidate(row);
 }
 
-export function profileRoutes(app: FastifyInstance) {
+export function profileRoutes(app: FastifyInstance, options: { testPurchases?: boolean }) {
+  /** Tek seferlik paket. Süre biter, hiçbir şey kendiliğinden yenilenmez. */
+  app.post('/me/plus', async (request) => {
+    const { pack } = z.object({ pack: z.enum(PLUS_PACKS.map((p) => p.id) as [PlusPackId, ...PlusPackId[]]) }).parse(request.body);
+    // Ödeme sağlayıcısı bağlanınca satın alma burada doğrulanacak. O güne kadar yalnızca geliştirmede açılır.
+    if (!options.testPurchases) throw new HttpError(503, 'Ödeme henüz açılmadı.');
+    await pool.query('update users set plus_until = greatest(plus_until, now()) + make_interval(days => $2) where id = $1',
+      [request.userId, PLUS_PACKS.find((p) => p.id === pack)!.days]);
+    return loadMe(request.userId);
+  });
+
   app.get('/me', (request) => loadMe(request.userId));
 
   app.put('/me', async (request) => {
@@ -111,7 +137,9 @@ export function profileRoutes(app: FastifyInstance) {
     await leaveCurrentRoom(request.userId);
     const files = await rows<{ file: string }>(pool, 'select file from photos where user_id = $1', [request.userId]);
     const partners = await rows<{ id: string; other: string }>(
-      pool, 'select id, case when a = $1 then b else a end as other from matches where a = $1 or b = $1', [request.userId]);
+      pool, 'select id, case when a = $1 then b else a end as other from matches where (a = $1 or b = $1) and ended_at is null', [request.userId]);
+    await dropSelfie(request.userId);
+    await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
     for (const m of partners) hub.send(m.other, { type: 'unmatch', matchId: m.id });
     hub.disconnect(request.userId);
@@ -122,21 +150,27 @@ export function profileRoutes(app: FastifyInstance) {
   app.post('/me/photos', async (request) => {
     const upload = await request.file();
     if (!upload) throw new HttpError(400, 'Fotoğraf seçilmedi.');
-    const file = `${randomUUID()}.jpg`;
     const data = await upload.toBuffer();
     await mkdir(config.uploadDir, { recursive: true });
+    let file: string;
+    let print: string;
     try {
       // Yeniden kodlama, konum gibi gömülü bilgileri (EXIF) da siler.
-      await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
-        .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toFile(join(config.uploadDir, file));
+      const image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
+        .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
+      file = photoFile(randomUUID(), await photoHue(image));
+      print = await fingerprint(image);
+      await writeFile(join(config.uploadDir, file), image);
     } catch {
       throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
     }
     const saved = await transaction(async (db) => {
       await db.query('select 1 from users where id = $1 for update', [request.userId]);
-      return one(db, `insert into photos (user_id, file, position)
-        select $1, $2, coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
-      [request.userId, file, LIMITS.maxPhotos]);
+      // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
+      await db.query('update users set verified_at = null where id = $1', [request.userId]);
+      return one(db, `insert into photos (user_id, file, fingerprint, position)
+        select $1, $2, $4::bit(64), coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
+      [request.userId, file, LIMITS.maxPhotos, print]);
     });
     if (!saved) {
       await unlink(join(config.uploadDir, file));
@@ -170,7 +204,8 @@ export function profileRoutes(app: FastifyInstance) {
       pool,
       `select * from (
          select ${candidateColumns},
-           exists (select 1 from swipes s where s.from_id = u.id and s.to_id = me.id and s.kind <> 'pass') as liked_you
+           coalesce((select case s.kind when 'super' then interval '3 days' when 'like' then interval '1 day' end
+             from swipes s where s.from_id = u.id and s.to_id = me.id), interval '0') as head_start
          from users u, users me
          where me.id = $1 and u.onboarded and u.id <> me.id
            and u.gender = any(me.interested_in) and me.gender = any(u.interested_in)
@@ -180,7 +215,8 @@ export function profileRoutes(app: FastifyInstance) {
            and not exists (select 1 from swipes s where s.from_id = me.id and s.to_id = u.id)
            and not is_blocked(me.id, u.id)
        ) c
-       order by super_liked_you desc, liked_you desc, last_active_at desc
+       -- Beğenen daha önce görünür ama en üste kilitlenmez; yoksa sıradan kimin beğendiği anlaşılırdı.
+       order by super_liked_you desc, last_active_at + head_start desc
        limit 20`,
       [request.userId]);
     return list.map(toCandidate);
@@ -191,7 +227,8 @@ export function profileRoutes(app: FastifyInstance) {
     // Profil yalnızca keşifte çıkabilecek, eşleşilmiş ya da aynı masadaki kişiye açılır.
     const allowed = person && (await one(
       pool,
-      `select 1 where exists (select 1 from matches where (a = $1 and b = $2) or (a = $2 and b = $1))
+      `select 1 where exists (select 1 from matches where ((a = $1 and b = $2) or (a = $2 and b = $1)) and ended_at is null)
+         or exists (select 1 from swipes where from_id = $2 and to_id = $1 and kind <> 'pass' and source = 'swipe' and sees_liker($1, $2))
          or exists (select 1 from room_members x join room_members y using (room_id)
                     where x.user_id = $1 and y.user_id = $2 and x.status = 'in' and y.status in ('in', 'pending'))`,
       [request.userId, request.params.id]));

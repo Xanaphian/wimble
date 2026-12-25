@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import {
-  ageFrom, DISTRICTS, LIMITS, ROOM_RULES, ROOM_TOPICS,
-  type DistrictId, type JoinResult, type RoomDetail, type RoomEntry, type RoomMessage, type RoomSummary, type RoomTopic, type Seat,
+  ageFrom, CROWDS, DISTRICTS, LIMITS, PAIR_TABLE, ROOM_RULES, ROOM_TOPICS,
+  type Crowd, type DistrictId, type Gender, type JoinResult, type RoomDetail, type RoomEntry, type RoomMessage, type RoomSummary, type RoomTopic, type Seat,
 } from '@wimble/shared';
 import { z } from 'zod';
 import { one, pool, rows, transaction, type Db } from './db.ts';
@@ -14,6 +14,7 @@ import { voice, voiceGrant } from './voice.ts';
 type RoomRow = {
   id: string; owner_id: string; title: string; topic: RoomTopic; district: DistrictId; entry: RoomEntry;
   capacity: number; closes_at: Date; km: number;
+  crowd: Crowd; match_id: string | null; started_at: Date | null; wants: string[];
 };
 type SeatRow = { room_id: string; user_id: string; status: string; name: string; birthdate: string; file: string | null; muted: boolean; is_owner: boolean };
 type RoomMessageRow = { id: number; room_id: string; sender_id: string | null; sender_name: string; body: string; created_at: Date };
@@ -43,6 +44,7 @@ async function membersOf(roomIds: string[], statuses: string[]): Promise<Map<str
 const toSummary = (r: RoomRow, seats: SeatRow[]): RoomSummary => ({
   id: r.id, title: r.title, topic: r.topic, district: r.district, entry: r.entry, capacity: r.capacity,
   closesAt: r.closes_at.toISOString(), ownerId: r.owner_id, distanceKm: Math.round(r.km), seats: seats.map(toSeat),
+  crowd: r.crowd, pair: r.match_id !== null,
 });
 
 const occupantIds = async (roomId: string) =>
@@ -73,12 +75,15 @@ async function seatOf(roomId: string, userId: string) {
 }
 
 async function requireOwner(roomId: string, userId: string) {
-  if (!(await one(pool, `select 1 from rooms where id = $1 and owner_id = $2 and ${OPEN}`, [roomId, userId]))) {
+  if (!(await one(pool, `select 1 from rooms where id = $1 and owner_id = $2 and match_id is null and ${OPEN}`, [roomId, userId]))) {
     throw new HttpError(403, 'Bunu yalnızca oda sahibi yapabilir.');
   }
 }
 
 async function leaveRoom(roomId: string, userId: string, reason: 'left' | 'removed') {
+  // İki kişilik masadan biri kalkınca görüşme biter.
+  if (await one(pool, `select 1 from rooms r join room_members rm on rm.room_id = r.id
+    where r.id = $1 and r.match_id is not null and rm.user_id = $2 and rm.status = 'in'`, [roomId, userId])) return closeRoom(roomId);
   const gone = await one<{ name: string }>(
     pool,
     `update room_members rm set status = $3, approved = approved and $3 = 'left' from users u
@@ -97,7 +102,7 @@ export async function leaveCurrentRoom(userId: string) {
 }
 
 async function closeRoom(roomId: string) {
-  const closed = await one(pool, 'update rooms set closed_at = now() where id = $1 and closed_at is null returning id', [roomId]);
+  const closed = await one<{ match_id: string | null }>(pool, 'update rooms set closed_at = now() where id = $1 and closed_at is null returning match_id', [roomId]);
   if (!closed) return;
   const members = await rows<{ user_id: string }>(
     pool,
@@ -106,11 +111,45 @@ async function closeRoom(roomId: string) {
      select user_id from before`, [roomId]);
   hub.send(members.map((m) => m.user_id), { type: 'room_left', roomId, reason: 'closed' });
   await voice.close(roomId);
+  if (closed.match_id) {
+    const pair = await one<{ a: string; b: string }>(pool, 'select a, b from matches where id = $1', [closed.match_id]);
+    if (pair) hub.send([pair.a, pair.b], { type: 'pair', matchId: closed.match_id, roomId: null, from: null });
+  }
+}
+
+export async function closePairTable(matchId: string) {
+  const table = await one<{ id: string }>(pool, 'select id from rooms where match_id = $1 and closed_at is null', [matchId]);
+  if (table) await closeRoom(table.id);
+}
+
+/** Eşleşen iki kişinin masası: ikisi de oturunca süre başlar, süre dolunca kendiliğinden kapanır. */
+export async function openPairTable(matchId: string, userId: string, partnerId: string): Promise<string> {
+  const find = async () => (await one<{ id: string }>(pool, `select id from rooms where match_id = $1 and ${OPEN}`, [matchId]))?.id;
+  const open = await find();
+  if (open) return open;
+  await closePairTable(matchId);
+  const today = await one<{ n: number }>(pool, `select count(*) as n from rooms where match_id = $1 and created_at > now() - interval '1 day'`, [matchId]);
+  if (today!.n >= PAIR_TABLE.perDay) throw new HttpError(429, 'Bugün yeterince masa kurdunuz. Yarın yeniden dene.');
+  let table;
+  try {
+    table = await one<{ id: string; name: string }>(
+      pool,
+      `insert into rooms (owner_id, match_id, title, topic, district, lat, lng, entry, capacity, closes_at)
+       select id, $2, 'İki kişilik masa', 'sohbet', district, lat, lng, 'open', 2, now() + make_interval(mins => $3) from users where id = $1
+       returning id, (select name from users where id = $1) as name`, [userId, matchId, PAIR_TABLE.waitMinutes]);
+  } catch (error) {
+    const theirs = isUniqueViolation(error, 'rooms_one_open_per_match') ? await find() : null;
+    if (!theirs) throw error;
+    return theirs;
+  }
+  await joinRoom(table!.id, userId);
+  hub.send(partnerId, { type: 'pair', matchId, roomId: table!.id, from: table!.name });
+  hub.send(userId, { type: 'pair', matchId, roomId: table!.id, from: null });
+  return table!.id;
 }
 
 export async function closeOwnRoom(userId: string) {
-  const own = await one<{ id: string }>(pool, 'select id from rooms where owner_id = $1 and closed_at is null', [userId]);
-  if (own) await closeRoom(own.id);
+  for (const own of await rows<{ id: string }>(pool, 'select id from rooms where owner_id = $1 and closed_at is null', [userId])) await closeRoom(own.id);
 }
 
 /** Engelleme sonrası: iki kişi aynı masada kalamaz. Oda sahibi engellediyse karşı taraf, değilse engelleyen kalkar. */
@@ -134,19 +173,41 @@ async function assertNoBlocks(db: Db, roomId: string, userId: string) {
   if (blocked) throw new HttpError(403, 'Bu odaya şu an girilemiyor.');
 }
 
+/** Yalnızca kadınlar ya da dengeli oda kuralı. Onay istenirken de, otururken de bakılır. */
+async function assertCrowd(db: Db, roomId: string, room: { capacity: number; crowd: Crowd; owner_id: string }, userId: string) {
+  if (room.crowd === 'all') return;
+  const { gender } = (await one<{ gender: Gender }>(db, 'select gender from users where id = $1', [userId]))!;
+  if (room.crowd === 'women') {
+    if (gender !== 'woman') throw new HttpError(403, 'Bu odaya şu an girilemiyor.');
+    return;
+  }
+  if (gender === 'nonbinary') return;
+  // Oda sahibinin sandalyesi kendisi masada değilken de sayılır.
+  const same = await one<{ n: number }>(
+    db,
+    `select count(*) as n from users u where u.gender = $3 and u.id <> $4 and (u.id = $2
+       or exists (select 1 from room_members rm where rm.room_id = $1 and rm.user_id = u.id and rm.status = 'in'))`,
+    [roomId, room.owner_id, gender, userId]);
+  if (same!.n >= Math.ceil(room.capacity / 2)) {
+    throw new HttpError(409, `Dengeli oda: ${gender === 'woman' ? 'kadınlara' : 'erkeklere'} ayrılan sandalyeler dolu. Biri kalkınca yeniden dene.`);
+  }
+}
+
 export async function joinRoom(roomId: string, userId: string): Promise<JoinResult> {
   const already = await one(pool, `select 1 from room_members where room_id = $1 and user_id = $2 and status = 'in'`, [roomId, userId]);
   if (already) return { status: 'in' };
 
   const decide = (db: Db) => (async (): Promise<{ status: 'in' | 'pending'; ownerId: string }> => {
-    const room = await one<{ owner_id: string; capacity: number; entry: RoomEntry }>(
-      db, `select owner_id, capacity, entry from rooms where id = $1 and ${OPEN} for update`, [roomId]);
+    const room = await one<{ owner_id: string; capacity: number; entry: RoomEntry; crowd: Crowd; match_id: string | null }>(
+      db, `select owner_id, capacity, entry, crowd, match_id from rooms where id = $1 and ${OPEN} for update`, [roomId]);
     if (!room) throw new HttpError(404, GONE);
     const isOwner = room.owner_id === userId;
+    if (room.match_id && !(await one(db, 'select 1 from matches where id = $1 and (a = $2 or b = $2) and ended_at is null', [room.match_id, userId]))) throw new HttpError(404, GONE);
     const member = await one<{ status: string; approved: boolean }>(
       db, 'select status, approved from room_members where room_id = $1 and user_id = $2', [roomId, userId]);
     if (member?.status === 'removed' || member?.status === 'denied') throw new HttpError(403, 'Bu odaya şu an girilemiyor.');
     await assertNoBlocks(db, roomId, userId);
+    if (!isOwner) await assertCrowd(db, roomId, room, userId);
 
     if (room.entry === 'approval' && !isOwner && !member?.approved) {
       await db.query(
@@ -162,6 +223,11 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
     await db.query(
       `insert into room_members (room_id, user_id, status, approved) values ($1, $2, 'in', true)
        on conflict (room_id, user_id) do update set status = 'in', joined_at = now()`, [roomId, userId]);
+    if (room.match_id) {
+      await db.query(
+        `update rooms set started_at = now(), closes_at = now() + make_interval(mins => $2)
+         where id = $1 and started_at is null and (select count(*) from room_members where room_id = $1 and status = 'in') = 2`, [roomId, PAIR_TABLE.minutes]);
+    }
     return { status: 'in', ownerId: room.owner_id };
   })();
 
@@ -179,10 +245,14 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
     return { status: 'pending' };
   }
   if (previous) {
-    hub.send(userId, { type: 'room_left', roomId: previous.room_id, reason: 'left' });
-    await voice.remove(previous.room_id, userId);
-    await post(previous.room_id, null, `${previous.name} masadan kalktı`);
-    await announce(previous.room_id);
+    if (await one(pool, 'select 1 from rooms where id = $1 and match_id is not null', [previous.room_id])) {
+      await closeRoom(previous.room_id);
+    } else {
+      hub.send(userId, { type: 'room_left', roomId: previous.room_id, reason: 'left' });
+      await voice.remove(previous.room_id, userId);
+      await post(previous.room_id, null, `${previous.name} masadan kalktı`);
+      await announce(previous.room_id);
+    }
   }
   const user = await one<{ name: string }>(pool, 'select name from users where id = $1', [userId]);
   await post(roomId, null, `${user!.name} masaya oturdu`);
@@ -206,6 +276,8 @@ async function loadRoom(roomId: string, userId: string): Promise<RoomDetail> {
     requests: members.filter((m) => m.status === 'pending').map(toSeat),
     messages: messages.reverse().map(toMessage),
     likedIds: liked.map((l) => l.to_id),
+    // Karşı tarafın "devam" dediği yalnızca ikisi de derse belli olur.
+    talk: room.match_id ? { started: !!room.started_at, wants: room.wants.includes(userId), extended: room.wants.length > 1 } : null,
   };
 }
 
@@ -218,6 +290,8 @@ export function roomRoutes(app: FastifyInstance) {
       pool,
       `select r.*, km_between(me.lat, me.lng, r.lat, r.lng) as km from rooms r, users me
        where me.id = $1 and r.${OPEN.replace('and ', 'and r.')} and not is_blocked(me.id, r.owner_id)
+         and (r.match_id is null or exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status = 'in'))
+         and (r.crowd <> 'women' or me.gender = 'woman' or r.owner_id = me.id)
          and not exists (select 1 from room_members rm where rm.room_id = r.id and rm.status = 'in' and is_blocked(rm.user_id, me.id))
          and not exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status in ('removed', 'denied'))
        order by (r.owner_id = me.id) desc, km, r.created_at desc limit 100`,
@@ -233,15 +307,19 @@ export function roomRoutes(app: FastifyInstance) {
       district: z.enum(DISTRICTS.map((d) => d.id) as [DistrictId, ...DistrictId[]]),
       entry: z.enum(['open', 'approval']),
       capacity: z.number().int().min(ROOM_RULES.minCapacity).max(ROOM_RULES.maxCapacity),
+      crowd: z.enum(CROWDS.map((c) => c.id) as [Crowd, ...Crowd[]]).default('all'),
     }).parse(request.body);
+    if (input.crowd === 'women' && !(await one(pool, `select 1 from users where id = $1 and gender = 'woman'`, [request.userId]))) {
+      throw new HttpError(403, 'Yalnızca kadınlara açık odayı bir kadın açabilir.');
+    }
     const place = DISTRICTS.find((d) => d.id === input.district)!;
     let room;
     try {
       room = await one<{ id: string }>(
         pool,
-        `insert into rooms (owner_id, title, topic, district, lat, lng, entry, capacity, closes_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(hours => $9)) returning id`,
-        [request.userId, input.title, input.topic, input.district, place.lat, place.lng, input.entry, input.capacity, ROOM_RULES.lifetimeHours]);
+        `insert into rooms (owner_id, title, topic, district, lat, lng, entry, capacity, closes_at, crowd)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(hours => $9), $10) returning id`,
+        [request.userId, input.title, input.topic, input.district, place.lat, place.lng, input.entry, input.capacity, ROOM_RULES.lifetimeHours, input.crowd]);
     } catch (error) {
       if (isUniqueViolation(error, 'rooms_one_open_per_owner')) throw new HttpError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');
       throw error;
@@ -260,6 +338,20 @@ export function roomRoutes(app: FastifyInstance) {
              where r.id = rm.room_id and rm.room_id = $1 and rm.user_id = $2 and rm.status = 'pending' returning r.owner_id`,
       [request.params.id, request.userId]);
     if (cancelled) hub.send(cancelled.owner_id, { type: 'room', roomId: request.params.id });
+    return { ok: true };
+  });
+
+  /** İki kişilik masada "devam edelim". İkisi de derse süre uzar. */
+  app.post<Id>('/rooms/:id/continue', async (request) => {
+    await seatOf(request.params.id, request.userId);
+    const table = await one<{ wants: string[] }>(
+      pool,
+      `update rooms set wants = case when $2 = any(wants) then wants else wants || $2::uuid end,
+         closes_at = case when cardinality(wants) = 1 and not $2 = any(wants) then now() + make_interval(mins => $3) else closes_at end
+       where id = $1 and match_id is not null and started_at is not null returning wants`,
+      [request.params.id, request.userId, PAIR_TABLE.extendedMinutes]);
+    if (!table) throw new HttpError(409, 'Karşı taraf henüz oturmadı.');
+    if (table.wants.length > 1) await announce(request.params.id);
     return { ok: true };
   });
 
@@ -352,7 +444,7 @@ export async function startRoomKeeper(onError: (error: unknown) => void): Promis
     for (const r of await rows<{ id: string }>(pool, 'select id from rooms where closed_at is null and closes_at <= now()')) await closeRoom(r.id);
   };
   await closeExpired();
-  const sweep = setInterval(() => closeExpired().catch(onError), 30_000);
+  const sweep = setInterval(() => closeExpired().catch(onError), 5_000);
   return () => {
     clearInterval(sweep);
     for (const t of timers.values()) clearTimeout(t);

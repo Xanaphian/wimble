@@ -3,13 +3,16 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ambient } from './Ambient';
 import { IconButton } from './Button';
 import { color, gutter } from './theme';
+import { Fade, TopFade } from './tone';
 import { Txt } from './Txt';
 
-export function goBack() {
+/** Dönülecek ekran yoksa verilen sekme açılır. */
+export function goBack(home: '/' | '/odalar' = '/') {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace(home);
 }
 
 /** Sekme ekranlarının başlığı. */
@@ -17,30 +20,39 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   const { top } = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: top + 8, paddingHorizontal: gutter, paddingBottom: 10, minHeight: top + 70, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <Txt v="title" style={{ flex: 1 }}>{title}</Txt>
+      <Txt v="title" style={{ flex: 1, fontSize: 38, lineHeight: 44, letterSpacing: -1.6 }}>{title}</Txt>
       {right}
     </View>
   );
 }
 
 /** Üstte geri düğmesi, altta sabit eylem alanı olan form ekranı. */
-export function FormScreen({ title, note, children, footer, close, onBack }: {
-  title: string; note?: string; children: ReactNode; footer?: ReactNode; close?: boolean; onBack?: () => void;
+export function FormScreen({ title, note, children, footer, close, onBack, bare }: {
+  title: string; note?: string; children: ReactNode; footer?: ReactNode; close?: boolean; onBack?: () => void; /** Gidilecek başka ekran yoksa geri düğmesi olmaz. */ bare?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: top + 6, paddingHorizontal: 10 }}>
-        <IconButton icon={close ? X : ArrowLeft} label={close ? 'Kapat' : 'Geri'} onPress={onBack ?? goBack} />
-      </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: gutter, paddingTop: 6, paddingBottom: 32, gap: 28 }}>
-        <View style={{ gap: 6 }}>
-          <Txt v="title">{title}</Txt>
+      <Ambient />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: gutter, paddingTop: top + (bare ? 34 : 62), paddingBottom: footer ? bottom + 104 : bottom + 32, gap: 18 }}>
+        <View style={{ gap: 6, paddingBottom: 6 }}>
+          <Txt v="title" style={{ fontSize: 36, lineHeight: 42, letterSpacing: -1.4 }}>{title}</Txt>
           {note && <Txt c={color.muted}>{note}</Txt>}
         </View>
         {children}
       </ScrollView>
-      {footer && <View style={{ paddingHorizontal: gutter, paddingTop: 10, paddingBottom: bottom + 14 }}>{footer}</View>}
+      <TopFade height={top + (bare ? 24 : 92)} color={color.ground} />
+      {!bare && (
+        <View style={{ position: 'absolute', top: top + 6, left: 14 }}>
+          <IconButton icon={close ? X : ArrowLeft} label={close ? 'Kapat' : 'Geri'} onPress={onBack ?? goBack} />
+        </View>
+      )}
+      {footer && (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: bottom + 14 }} pointerEvents="box-none">
+          <Fade height={bottom + 150} color={color.ground} />
+          {footer}
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
