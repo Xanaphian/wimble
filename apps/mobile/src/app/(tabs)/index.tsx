@@ -1,4 +1,5 @@
-import type { Candidate, SwipeKind } from '@wimble/shared';
+import type { Candidate, SwipeKind, Widen } from '@wimble/shared';
+import { ANYWHERE } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
 import { RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reani
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeckTone, useLift } from '@/features/deckTone';
+import { toInput } from '@/features/profileForm';
 import { ProfileView } from '@/features/ProfileView';
 import { Flow, Pull, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
 import { useSafety } from '@/features/useSafety';
@@ -61,6 +63,17 @@ export default function Discover() {
   useOnFocus(load);
 
   const first = deck?.[0];
+  const empty = deck?.length === 0;
+  const [widen, setWiden] = useState<Widen | null>(null);
+  useEffect(() => { if (empty) api.widen().then(setWiden, () => setWiden(null)); }, [empty, me.filters]);
+  const applyWiden = async (next: Widen) => {
+    try {
+      setMe(await api.saveProfile({ ...toInput(me), filters: next.filters }));
+      await load();
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
   // Yeni kişi üste gelince ekranı kaplayan renk öbür yandan akıp gider.
   useEffect(() => {
     flinging.current = false;
@@ -127,8 +140,8 @@ export default function Discover() {
       {!deck && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {error && !first && <Empty title="Liste açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}
       {deck && !first && !error && (
-        <Empty title="Şimdilik herkesi gördün" text="Aralığı genişlet ya da bir masaya otur. Odalarda filtre yok, sohbet var."
-          action={<View style={{ gap: 12 }}><Button title="Açık odalara bak" onPress={() => router.navigate('/odalar')} /><Button title="Aralığı genişlet" kind="quiet" onPress={toFilters} /></View>} />
+        <Empty title="Şimdilik herkesi gördün" text={widen ? `${widen.what === 'age' ? 'Yaş aralığını biraz açarsan' : widen.filters.maxKm >= ANYWHERE ? 'Uzaklığı sınırsız yaparsan' : `Uzaklığı ${widen.filters.maxKm} km yaparsan`} ${widen.people} kişi daha var.` : 'Aralığı genişlet ya da bir masaya otur. Odalarda filtre yok, sohbet var.'}
+          action={<View style={{ gap: 12 }}>{widen && <Button title={widen.what === 'age' ? `${widen.filters.minAge}–${widen.filters.maxAge} yaş yap` : widen.filters.maxKm >= ANYWHERE ? 'Sınırsız yap' : `${widen.filters.maxKm} km yap`} onPress={() => void applyWiden(widen)} />}<Button title="Açık odalara bak" kind={widen ? 'quiet' : undefined} onPress={() => router.navigate('/odalar')} />{!widen && <Button title="Aralığı genişlet" kind="quiet" onPress={toFilters} />}</View>} />
       )}
       {first && (
         <ToneProvider tone={tone} blend={blend}>

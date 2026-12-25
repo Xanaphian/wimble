@@ -17,6 +17,7 @@
     "@fastify/websocket": "^11.3.8",
     "@simplewebauthn/server": "^14.2.1",
     "@wimble/demo": "*",
+    "@wimble/rank": "*",
     "@wimble/shared": "*",
     "fastify": "^5.12.10",
     "jose": "^6.3.1",

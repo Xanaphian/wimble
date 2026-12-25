@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { rankRooms, type Sitter } from '@wimble/rank';
 import {
   ageFrom, CROWDS, DISTRICTS, LIMITS, PAIR_TABLE, ROOM_RULES, ROOM_TOPICS,
   type Crowd, type DistrictId, type Gender, type JoinResult, type RoomDetail, type RoomEntry, type RoomMessage, type RoomSummary, type RoomTopic, type Seat,
@@ -9,11 +10,12 @@ import { HttpError, isUniqueViolation } from './errors.ts';
 import { hub } from './hub.ts';
 import { recordSwipe } from './matches.ts';
 import { photoUrl } from './profiles.ts';
+import { loadMinds, loadModel } from './ranking.ts';
 import { voice, voiceGrant } from './voice.ts';
 
 type RoomRow = {
   id: string; owner_id: string; title: string; topic: RoomTopic; district: DistrictId; entry: RoomEntry;
-  capacity: number; closes_at: Date; km: number;
+  capacity: number; closes_at: Date; created_at: Date; km: number;
   crowd: Crowd; match_id: string | null; started_at: Date | null; wants: string[];
 };
 type SeatRow = { room_id: string; user_id: string; status: string; name: string; birthdate: string; file: string | null; muted: boolean; is_owner: boolean };
@@ -223,6 +225,13 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
     await db.query(
       `insert into room_members (room_id, user_id, status, approved) values ($1, $2, 'in', true)
        on conflict (room_id, user_id) do update set status = 'in', joined_at = now()`, [roomId, userId]);
+    if (!room.match_id) {
+      // Aynı masada oturduğun kişi Keşfet'te öne gelir.
+      await db.query(
+        `insert into tablemates (a, b, room_id) select least(user_id, $2), greatest(user_id, $2), room_id from room_members
+         where room_id = $1 and status = 'in' and user_id <> $2
+         on conflict (a, b) do update set room_id = excluded.room_id, met_at = now()`, [roomId, userId]);
+    }
     if (room.match_id) {
       await db.query(
         `update rooms set started_at = now(), closes_at = now() + make_interval(mins => $2)
@@ -281,6 +290,35 @@ async function loadRoom(roomId: string, userId: string): Promise<RoomDetail> {
   };
 }
 
+/** Odaları kişiye göre sıralar: konu, masadakilerle uyum, canlılık, boş yer, uzaklık. */
+async function inOrder(userId: string, list: RoomRow[], seats: Map<string, SeatRow[]>): Promise<RoomRow[]> {
+  if (list.length < 2) return list;
+  type Extra = { id: string; gender: Gender; interested_in: Gender[]; min_age: number; max_age: number; km: number; met: boolean };
+  const ids = [...new Set([userId, ...[...seats.values()].flat().map((s) => s.user_id)])];
+  const [minds, model, extras, visits, clock] = await Promise.all([
+    loadMinds(ids), loadModel(),
+    rows<Extra>(
+      pool,
+      `select u.id, u.gender, u.interested_in, u.min_age, u.max_age, km_between(me.lat, me.lng, u.lat, u.lng) as km,
+         exists (select 1 from tablemates t where t.a = least(me.id, u.id) and t.b = greatest(me.id, u.id)) as met
+       from users u, users me where me.id = $1 and u.id = any($2)`, [userId, ids]),
+    rows<{ topic: RoomTopic; n: number }>(
+      pool,
+      `select r.topic, count(*) as n from room_members rm join rooms r on r.id = rm.room_id
+       where rm.user_id = $1 and rm.status in ('in', 'left') and rm.approved and r.match_id is null and rm.joined_at > now() - interval '60 days' group by r.topic`, [userId]),
+    one<{ hour: number }>(pool, `select extract(hour from now() at time zone 'Europe/Istanbul')::int as hour`),
+  ]);
+  const people = new Map(extras.map((e): [string, Sitter] => [e.id, {
+    ...minds.get(e.id)!, gender: e.gender, interestedIn: e.interested_in, minAge: e.min_age, maxAge: e.max_age, km: e.km, met: e.met,
+  }]));
+  const views = list.map((r) => ({
+    row: r, id: r.id, ownerId: r.owner_id, topic: r.topic, capacity: r.capacity, km: r.km,
+    minutesLeft: (r.closes_at.getTime() - Date.now()) / 60_000, minutesOld: (Date.now() - r.created_at.getTime()) / 60_000,
+    people: (seats.get(r.id) ?? []).flatMap((s) => people.get(s.user_id) ?? []),
+  }));
+  return rankRooms(people.get(userId)!, views, { visits: Object.fromEntries(visits.map((v) => [v.topic, v.n])), hour: clock!.hour, ...model }).map((v) => v.row);
+}
+
 export function roomRoutes(app: FastifyInstance) {
   type Id = { Params: { id: string } };
   type Member = { Params: { id: string; userId: string } };
@@ -297,7 +335,7 @@ export function roomRoutes(app: FastifyInstance) {
        order by (r.owner_id = me.id) desc, km, r.created_at desc limit 100`,
       [request.userId]);
     const seats = await membersOf(list.map((r) => r.id), ['in']);
-    return list.map((r) => toSummary(r, seats.get(r.id) ?? []));
+    return (await inOrder(request.userId, list, seats)).map((r) => toSummary(r, seats.get(r.id) ?? []));
   });
 
   app.post('/rooms', async (request) => {

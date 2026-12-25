@@ -54,6 +54,7 @@ function Screens() {
       </Stack.Protected>
       <Stack.Screen name="kosullar" />
       <Stack.Screen name="gizlilik" />
+      <Stack.Screen name="siralama" />
       <Stack.Screen name="fotografim" />
     </Stack>
   );

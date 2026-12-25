@@ -12,6 +12,7 @@ import { config } from './config.ts';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { deckOf, widenFor } from './ranking.ts';
 import { dropSelfie } from './verify.ts';
 import { closeOwnRoom, leaveCurrentRoom } from './rooms.ts';
 import { fingerprint, photoFile, photoHue } from './tone.ts';
@@ -198,29 +199,17 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     return loadMe(request.userId);
   });
 
-  app.get('/discover', async (request) => {
+  app.get('/discover', async (request): Promise<Candidate[]> => {
     await pool.query('update users set last_active_at = now() where id = $1', [request.userId]);
+    const deck = await deckOf(request.userId);
     const list = await rows<CandidateRow>(
-      pool,
-      `select * from (
-         select ${candidateColumns},
-           coalesce((select case s.kind when 'super' then interval '3 days' when 'like' then interval '1 day' end
-             from swipes s where s.from_id = u.id and s.to_id = me.id), interval '0') as head_start
-         from users u, users me
-         where me.id = $1 and u.onboarded and u.id <> me.id
-           and u.gender = any(me.interested_in) and me.gender = any(u.interested_in)
-           and extract(year from age(u.birthdate)) between me.min_age and me.max_age
-           and extract(year from age(me.birthdate)) between u.min_age and u.max_age
-           and km_between(me.lat, me.lng, u.lat, u.lng) <= me.max_km
-           and not exists (select 1 from swipes s where s.from_id = me.id and s.to_id = u.id)
-           and not is_blocked(me.id, u.id)
-       ) c
-       -- Beğenen daha önce görünür ama en üste kilitlenmez; yoksa sıradan kimin beğendiği anlaşılırdı.
-       order by super_liked_you desc, last_active_at + head_start desc
-       limit 20`,
-      [request.userId]);
-    return list.map(toCandidate);
+      pool, `select ${candidateColumns} from users u, users me where me.id = $1 and u.id = any($2)`, [request.userId, deck.map((d) => d.id)]);
+    const byId = new Map(list.map((r) => [r.id, r]));
+    return deck.flatMap(({ id, why }) => (byId.has(id) ? [{ ...toCandidate(byId.get(id)!), why }] : []));
   });
+
+  /** Liste bitince: hangi filtre biraz açılırsa kaç kişi çıkar. */
+  app.get('/discover/widen', async (request) => ({ widen: await widenFor(request.userId) }));
 
   app.get<{ Params: { id: string } }>('/people/:id', async (request) => {
     const person = await loadCandidate(request.userId, request.params.id);
