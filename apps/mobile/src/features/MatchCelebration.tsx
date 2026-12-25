@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
 import { useSession } from '@/lib/session';
+import { Ambient } from '@/ui/Ambient';
 import { Button, TextButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
 import { useOverlay } from '@/ui/Overlay';
@@ -42,6 +43,7 @@ export function MatchCelebration() {
   return (
     <ToneProvider tone={tone}>
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, styles.back, { backgroundColor: tone.ground, paddingBottom: bottom + 20 }]} accessibilityViewIsModal>
+      <Ambient />
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.photos}>
         <Animated.View style={left}><Photo url={me.photos[0]?.url ?? null} name={me.name} style={[styles.photo, { width: size, height: size * 1.25 }]} /></Animated.View>

@@ -13,8 +13,8 @@ const Context = createContext<{ tone: Tone; blend?: Blend } | null>(null);
 export const ToneProvider = ({ tone, blend, children }: { tone: Tone; blend?: Blend; children: ReactNode }) => <Context.Provider value={{ tone, blend }}>{children}</Context.Provider>;
 export const useTone = (): Tone => useContext(Context)?.tone ?? color;
 
-/** Tonun bir rengini zemine boyar; kart sürüklenirken renk parmakla birlikte değişir. */
-export function useToneFill(pick: (tone: Tone) => string) {
+/** Tonun bir rengini zemine boyar; kart sürüklenirken renk parmakla birlikte değişir. `clear` iken saydamdır: stil büsbütün kaldırılırsa son renk düğmede kalır. */
+export function useToneFill(pick: (tone: Tone) => string, clear = false) {
   const context = useContext(Context);
   const from = pick(context?.tone ?? color);
   const blend = context?.blend;
@@ -23,9 +23,10 @@ export function useToneFill(pick: (tone: Tone) => string) {
   const owner = blend?.owner;
   const drag = blend?.drag;
   return useAnimatedStyle(() => {
+    if (clear) return { backgroundColor: 'rgba(0,0,0,0)' };
     const p = owner && drag && owner.get() === id ? Math.min(1, Math.abs(drag.get())) : 0;
     return { backgroundColor: p === 0 ? from : interpolateColor(p, [0, 1], [from, to]) };
-  }, [from, to, id, owner, drag]);
+  }, [from, to, id, owner, drag, clear]);
 }
 
 const SHADOW = Array.from({ length: 9 }, (_, i) => ({ at: i / 8, opacity: 0.62 * (1 - i / 8) ** 2 }));
@@ -41,7 +42,7 @@ export function Curve({ width, height, depth, shadow, tone, glass, style }: { wi
   const outer = r + shadow;
   const line = `M0 ${edge} A${r} ${r} 0 0 1 ${width} ${edge}`;
   const dome = `${line} V${height} H0 Z`;
-  const solid = !glass ? 1 : !canBlur ? 0.86 : isLight() ? 0.8 : 0.62;
+  const solid = !glass ? 1 : !canBlur ? 0.86 : isLight() ? 0.74 : 0.5;
   return (
     <>
     {glass && <DomeBlur top={shadow} r={r} width={width} height={height} />}

@@ -3,12 +3,15 @@ import { router } from 'expo-router';
 import { DoorOpen, Lock, Plus } from '@/ui/icons';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useLift } from '@/features/deckTone';
 import { MiniTable } from '@/features/Table';
+import { useGlass } from '@/lib/appearance';
 import { api } from '@/lib/api';
 import { closesIn, distance } from '@/lib/format';
 import { useRoom } from '@/lib/room';
 import { useLive, useMe } from '@/lib/session';
 import { useResource } from '@/lib/useResource';
+import { Ambient } from '@/ui/Ambient';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/forms';
 import { useOverlay } from '@/ui/Overlay';
@@ -28,20 +31,23 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
   const names = room.seats.slice(0, 3).map((s) => s.name).join(', ');
   const label = here ? 'Masaya dön' : mine ? 'Odana otur' : waiting ? 'Onay bekleniyor' : full ? 'Masa dolu' : room.entry === 'approval' ? 'Girmek iste' : 'Masaya otur';
   const tone = toneOf(room.seats[0]?.photo);
+  // Camda fotoğraflar kartın dibine kadar iner, kubbe yazının boyuna göre uzar.
+  const cam = useGlass() && room.seats.length > 0;
+  const [body, setBody] = useState(150);
   return (
     <ToneProvider tone={tone}>
       <View style={[styles.card, { backgroundColor: tone.card }]}>
         {room.seats.length > 0 && (
-          <View style={styles.strip}>
+          <View style={[styles.strip, cam && { height: 190 + body }]}>
             {room.seats.slice(0, 4).map((s, i) => <Photo key={s.userId} url={s.photo} name={s.name} style={{ flex: i === 0 ? 1.7 : 1 }} />)}
-            <Curve width={width} height={62} depth={28} shadow={26} tone={{ ...tone, ground: tone.card }} />
+            <Curve width={width} height={(cam ? body : 0) + 62} glass={cam} depth={28} shadow={26} tone={{ ...tone, ground: tone.card }} />
           </View>
         )}
-        <View style={[styles.body, !room.seats.length && { paddingTop: 20 }]}>
-          <Txt v="small" c={tone.accent}>{labelOf(ROOM_TOPICS, room.topic)}</Txt>
+        <View onLayout={(e) => setBody(Math.round(e.nativeEvent.layout.height))} style={[styles.body, cam && { marginTop: -body }, !room.seats.length && { paddingTop: 20 }]}>
+          <Txt v="small" c={cam ? tone.ink : tone.accent}>{labelOf(ROOM_TOPICS, room.topic)}</Txt>
           <Txt v="heading" center style={{ fontSize: 24, lineHeight: 29 }}>{room.title}</Txt>
-          <Txt v="small" c={tone.muted} center>{room.seats.length ? `${names}${room.seats.length > 3 ? ` ve ${room.seats.length - 3} kişi daha` : ''}` : 'Masa şu an boş'}</Txt>
-          <Txt v="small" c={tone.muted} center>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}, {room.seats.length}/{room.capacity} dolu, {closesIn(room.closesAt)}</Txt>
+          <Txt v="small" c={cam ? tone.ink : tone.muted} center>{room.seats.length ? `${names}${room.seats.length > 3 ? ` ve ${room.seats.length - 3} kişi daha` : ''}` : 'Masa şu an boş'}</Txt>
+          <Txt v="small" c={cam ? tone.ink : tone.muted} center>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}, {room.seats.length}/{room.capacity} dolu, {closesIn(room.closesAt)}</Txt>
           <Button title={label} icon={!here && !mine && room.entry === 'approval' ? Lock : undefined} kind="live" disabled={full || waiting} busy={busy} onPress={onEnter} style={{ alignSelf: 'stretch', marginTop: 10 }} />
         </View>
       </View>
@@ -51,6 +57,7 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
 
 export default function Rooms() {
   const me = useMe();
+  const lift = useLift();
   const { toast } = useOverlay();
   const { enter } = useRoom();
   const { data, error, refresh } = useResource(api.rooms, ['room', 'room_left', 'room_accepted']);
@@ -81,6 +88,7 @@ export default function Rooms() {
 
   return (
     <View style={{ flex: 1 }}>
+      <Ambient />
       <TabHeader title="Odalar" right={!ownRoom && !!data?.length && <Button compact title="Oda aç" icon={Plus} kind="live" onPress={() => router.push('/oda/yeni')} />} />
       {!data && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {!data && error && <Empty title="Odalar açılamadı" text={error} action={<Button title="Yeniden dene" onPress={refresh} />} />}
@@ -91,7 +99,7 @@ export default function Rooms() {
       )}
       {!!data?.length && (
         <FlatList
-          data={list} keyExtractor={(r) => r.id} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24, gap: 14 }}
+          data={list} keyExtractor={(r) => r.id} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 + lift, gap: 14 }}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.accent} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}
           ListHeaderComponent={topics.length > 1 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter }} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingVertical: 4 }}>

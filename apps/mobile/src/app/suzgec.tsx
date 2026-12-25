@@ -7,14 +7,15 @@ import { CityMap } from '@/features/CityMap';
 import { useGlass } from '@/lib/appearance';
 import { api } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
-import { Button, IconButton } from '@/ui/Button';
+import { Ambient } from '@/ui/Ambient';
+import { Button, IconButton, tinted } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
 import { haptic } from '@/ui/haptics';
 import { Check, X } from '@/ui/icons';
 import { useAttempt } from '@/ui/Overlay';
 import { goBack } from '@/ui/Screen';
 import { Slider } from '@/ui/Slider';
-import { alpha, color, font, gutter, relief, themed } from '@/ui/theme';
+import { color, font, gutter, relief, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const Row = ({ title, value }: { title: string; value: string }) => (
@@ -52,7 +53,8 @@ export default function FiltersScreen() {
         <Txt v="title" center style={styles.sentence}>
           {who ? <><Txt style={styles.soft}>{maxKm} km içinde, {ages}{'\n'}</Txt>{who}</> : 'Kimi görmek istediğini seç'}
         </Txt>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: bottom + 92 }]}>
+          <Ambient />
           <View style={styles.tiles}>
             {GENDERS.map((g) => {
               const on = interestedIn.includes(g.id);
@@ -60,9 +62,9 @@ export default function FiltersScreen() {
                 <Pressable key={g.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={g.plural}
                   onPress={() => { haptic.select(); set({ interestedIn: on ? interestedIn.filter((i) => i !== g.id) : [...interestedIn, g.id] }); }}
                   style={({ pressed }) => [styles.tile, on ? styles.tileOn : styles.tileOff, { transform: [{ scale: pressed ? 0.96 : 1 }] }, cam && { backgroundColor: 'transparent', boxShadow: 'none' }]}>
-                  {cam && <Glass radius={22} tint={on ? alpha(color.accent, 0.8) : undefined} />}
-                  <View style={[styles.tick, on && { backgroundColor: color.onAccent, borderColor: color.onAccent }]}>{on && <Check size={13} color={color.accent} strokeWidth={4} />}</View>
-                  <Txt v="strong" c={on ? color.onAccent : color.ink} numberOfLines={1} style={{ fontSize: 14.5, letterSpacing: -0.3 }}>{g.plural.replace(' kişiler', '')}</Txt>
+                  {cam && <Glass radius={22} tint={on ? tinted(color) : undefined} />}
+                  <View style={[styles.tick, on && (cam ? { backgroundColor: color.accent, borderColor: color.accent } : { backgroundColor: color.onAccent, borderColor: color.onAccent })]}>{on && <Check size={13} color={cam ? color.onAccent : color.accent} strokeWidth={4} />}</View>
+                  <Txt v="strong" c={on && !cam ? color.onAccent : color.ink} numberOfLines={1} style={{ fontSize: 14.5, letterSpacing: -0.3 }}>{g.plural.replace(' kişiler', '')}</Txt>
                 </Pressable>
               );
             })}
@@ -78,7 +80,7 @@ export default function FiltersScreen() {
           <Txt v="small" c={color.muted}>Odalarda filtre yok, herkese açık.</Txt>
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottom + 14 }]}><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>
+      <View style={[styles.footer, !cam && { backgroundColor: color.card }, { paddingBottom: bottom + 14 }]}><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>
       <View style={{ position: 'absolute', left: 14, top: top + 8 }}><IconButton icon={X} label="Kapat" ground={color.raised} onPress={goBack} /></View>
     </View>
   );
@@ -87,12 +89,12 @@ export default function FiltersScreen() {
 const styles = themed(() => StyleSheet.create({
   sentence: { fontSize: 24, lineHeight: 31, minHeight: 62, letterSpacing: -0.7, paddingHorizontal: gutter, marginTop: 4, marginBottom: 20 },
   soft: { fontFamily: font.body, fontSize: 24, lineHeight: 31, letterSpacing: -0.7, color: color.muted },
-  sheet: { flexGrow: 1, backgroundColor: color.card, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: gutter, paddingTop: 22, gap: 18, boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18), 0 -12px 28px rgba(0,0,0,0.2)' },
+  sheet: { flexGrow: 1, overflow: 'hidden', backgroundColor: color.card, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: gutter, paddingTop: 22, gap: 18, boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18), 0 -12px 28px rgba(0,0,0,0.2)' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   tiles: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, height: 82, borderRadius: 22, padding: 11, justifyContent: 'space-between' },
   tileOn: { backgroundColor: color.accent, ...relief },
   tileOff: { backgroundColor: color.ground, boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.26)' },
   tick: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
-  footer: { backgroundColor: color.card, paddingHorizontal: gutter, paddingTop: 10 },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingTop: 10 },
 }));

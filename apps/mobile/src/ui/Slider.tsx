@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useGlass } from '@/lib/appearance';
+import { Glass } from './Glass';
 import { haptic } from './haptics';
-import { color, relief, themed } from './theme';
+import { alpha, color, relief, themed } from './theme';
 
 const SIZE = 32;
 
@@ -11,6 +13,7 @@ export function Slider({ label, value, min, max, step = 1, gap = 0, format = Str
   /** Her tutamağın ekran okuyucudaki adı. */ label: string[]; value: number[]; min: number; max: number; step?: number;
   /** İki tutamak arasında kalacak en az fark. */ gap?: number; format?: (n: number) => string; onChange: (value: number[]) => void;
 }) {
+  const cam = useGlass();
   const [width, setWidth] = useState(0);
   const start = useRef(0);
   const run = Math.max(1, width - SIZE);
@@ -46,9 +49,10 @@ export function Slider({ label, value, min, max, step = 1, gap = 0, format = Str
               aria-valuemin={min} aria-valuemax={max} aria-valuenow={n} aria-valuetext={format(n)}
               accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
               onAccessibilityAction={(e) => set(i, n + (e.nativeEvent.actionName === 'increment' ? step : -step))}
-              style={[styles.thumb, { left: x(n) }]}
+              style={[styles.thumb, { left: x(n) }, cam && { backgroundColor: 'transparent', boxShadow: 'none' }]}
               {...keys}
             >
+              {cam && <Glass radius={SIZE / 2} tint={alpha(color.card, 0.45)} />}
               <View style={styles.dot} />
             </View>
           </GestureDetector>

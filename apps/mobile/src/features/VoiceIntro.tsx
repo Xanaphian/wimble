@@ -43,7 +43,7 @@ export function VoiceIntro({ name, seconds, onOpen }: { name: string; seconds?: 
         {!!seconds && time > 0 && <Circle cx={38} cy={38} r={33} fill="none" stroke={tone.accent} strokeWidth={2.5} strokeLinecap="round" strokeDasharray={[(time / seconds) * RING, RING]} />}
       </Svg>
       <View style={[styles.face, { backgroundColor: cam ? 'transparent' : tone.accent }]}>
-        {cam && <Glass radius={28} tint={alpha(tone.accent, 0.82)} />}
+        {cam && <Glass radius={28} tint={alpha(tone.accent, 0.72)} />}
         <Icon size={25} color={tone.onAccent} fill={seconds ? tone.onAccent : 'none'} strokeWidth={seconds ? 1.5 : 2.6} />
       </View>
     </Pressable>

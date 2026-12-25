@@ -7,7 +7,9 @@ import { MiniTable } from '@/features/Table';
 import { api, type NewRoom } from '@/lib/api';
 import { useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
-import { Button } from '@/ui/Button';
+import { useGlass } from '@/lib/appearance';
+import { Glass } from '@/ui/Glass';
+import { Button, tinted } from '@/ui/Button';
 import { Chips, Field, Section, Stepper } from '@/ui/forms';
 import { haptic } from '@/ui/haptics';
 import { useAttempt } from '@/ui/Overlay';
@@ -29,6 +31,7 @@ export default function NewRoomScreen() {
   const attempt = useAttempt();
   const { enter } = useRoom();
   const [busy, setBusy] = useState(false);
+  const cam = useGlass();
   const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity });
   const set = (patch: Partial<NewRoom>) => setForm((f) => ({ ...f, ...patch }));
   const mySeat = { userId: me.id, name: me.name, age: 0, photo: me.photos[0]?.url ?? null, isOwner: true, muted: false };
@@ -57,7 +60,8 @@ export default function NewRoomScreen() {
           {ENTRIES.map(({ id, icon: Icon, title, text }) => {
             const on = form.entry === id;
             return (
-              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.accent, backgroundColor: color.raised }]}>
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.accent, backgroundColor: color.raised }, cam && { backgroundColor: 'transparent', borderColor: 'transparent' }]}>
+                {cam && <Glass radius={radius.m} tint={on ? tinted(color) : undefined} />}
                 <Icon size={26} color={on ? color.accent : color.muted} strokeWidth={2.3} />
                 <Txt v="label">{title}</Txt>
                 <Txt v="small" c={color.muted}>{text}</Txt>

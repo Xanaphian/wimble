@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ambient } from './Ambient';
 import { IconButton } from './Button';
 import { color, gutter } from './theme';
 import { Txt } from './Txt';
@@ -30,6 +31,7 @@ export function FormScreen({ title, note, children, footer, close, onBack }: {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Ambient />
       <View style={{ paddingTop: top + 6, paddingHorizontal: 10 }}>
         <IconButton icon={close ? X : ArrowLeft} label={close ? 'Kapat' : 'Geri'} onPress={onBack ?? goBack} />
       </View>

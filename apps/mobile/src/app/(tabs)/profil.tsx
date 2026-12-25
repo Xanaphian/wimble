@@ -6,12 +6,14 @@ import { isDemo } from '@/lib/api';
 import { THEMES, useAppearance } from '@/lib/appearance';
 import { useMe, useSession } from '@/lib/session';
 import { passkeySupported, setUpPasskey } from '@/lib/signIn';
+import { useLift } from '@/features/deckTone';
+import { Ambient } from '@/ui/Ambient';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
 import { TabHeader } from '@/ui/Screen';
-import { color, gutter, radius, themed } from '@/ui/theme';
+import { alpha, color, gutter, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function Row({ icon: Icon, label, onPress, danger }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean }) {
@@ -29,12 +31,14 @@ export default function Profile() {
   const { signOut, deleteAccount } = useSession();
   const { sheet, toast } = useOverlay();
   const attempt = useAttempt();
+  const lift = useLift();
   const { theme, setTheme, glass, setGlass } = useAppearance();
   return (
     <View style={{ flex: 1 }}>
+      <Ambient />
       <TabHeader title="Profil" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 28, gap: 22 }}>
-        <View style={styles.card}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 28 + lift, gap: 22 }}>
+        <View style={[styles.card, glass && styles.sheer]}>
           <Photo url={me.photos[0]?.url ?? null} name={me.name} style={styles.photo} />
           <View style={{ flex: 1, justifyContent: 'space-between', gap: 12 }}>
             <View style={{ gap: 2 }}>
@@ -44,13 +48,13 @@ export default function Profile() {
             <Button compact title="Düzenle" icon={Pencil} onPress={() => router.push('/duzenle')} />
           </View>
         </View>
-        <View style={[styles.card, { flexDirection: 'column', gap: 12, padding: 18 }]}>
+        <View style={[styles.card, glass && styles.sheer, { flexDirection: 'column', gap: 12, padding: 18 }]}>
           <Txt v="strong">Görünüm</Txt>
           <Chips options={THEMES} value={[theme]} max={1} onChange={([next]) => next && setTheme(next)} />
           <Txt v="strong">Düğmeler</Txt>
           <Chips options={[{ id: 'duz', label: 'Düz' }, { id: 'cam', label: 'Cam (deneme)' }]} value={[glass ? 'cam' : 'duz']} max={1} onChange={([next]) => setGlass(next === 'cam')} />
         </View>
-        <View style={styles.list}>
+        <View style={[styles.list, glass && styles.sheer]}>
           <Row icon={Eye} label="Başkaları seni nasıl görüyor?" onPress={() => router.push(`/kisi/${me.id}`)} />
           <Row icon={SlidersHorizontal} label="Kimi göreceğin" onPress={() => router.push('/suzgec')} />
           {!isDemo && passkeySupported() && (
@@ -70,6 +74,7 @@ export default function Profile() {
 const styles = themed(() => StyleSheet.create({
   card: { flexDirection: 'row', gap: 18, backgroundColor: color.card, borderRadius: radius.l, padding: 14 },
   photo: { width: 124, height: 162, borderRadius: radius.m },
+  sheer: { backgroundColor: alpha(color.card, 0.5), boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22)' },
   list: { backgroundColor: color.card, borderRadius: radius.l, overflow: 'hidden' },
   row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
 }));

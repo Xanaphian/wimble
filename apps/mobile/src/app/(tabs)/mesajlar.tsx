@@ -4,6 +4,8 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } 
 import { shortTime } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useMe } from '@/lib/session';
+import { useLift } from '@/features/deckTone';
+import { Ambient } from '@/ui/Ambient';
 import { Button } from '@/ui/Button';
 import { Avatar, Photo } from '@/ui/Photo';
 import { Empty, TabHeader } from '@/ui/Screen';
@@ -14,18 +16,20 @@ const open = (m: MatchSummary) => router.push(`/sohbet/${m.id}`);
 
 export default function Chats() {
   const me = useMe();
+  const lift = useLift();
   const { matches, error, refresh } = useInbox();
   const fresh = matches?.filter((m) => !m.lastMessage) ?? [];
   const chats = matches?.filter((m) => m.lastMessage) ?? [];
   return (
     <View style={{ flex: 1 }}>
+      <Ambient />
       <TabHeader title="Mesajlar" />
       {!matches && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {!matches && error && <Empty title="Mesajlar açılamadı" text={error} action={<Button title="Yeniden dene" onPress={refresh} />} />}
       {matches?.length === 0 && <Empty title="Henüz eşleşmen yok" text="Biriyle karşılıklı beğenince sohbetiniz burada açılır." action={<Button title="Keşfet’e dön" onPress={() => router.navigate('/')} />} />}
       {!!matches?.length && (
         <FlatList
-          data={chats} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingBottom: 24 }}
+          data={chats} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingBottom: 24 + lift }}
           ListHeaderComponent={fresh.length ? (
             <View style={{ gap: 12, paddingBottom: 18 }}>
               <Txt v="heading" style={{ paddingHorizontal: gutter }}>Yeni eşleşmeler</Txt>

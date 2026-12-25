@@ -129,7 +129,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
         {actions && (
           <View style={[styles.actions, { paddingBottom: Math.max(bottom - 6, 12) }]} pointerEvents="box-none">
             <Fade height={(cam ? 92 : 118) + bottom} color={tone.ground} />
-            <View style={[styles.dock, cam ? { boxShadow: 'none' } : { backgroundColor: tone.raised }]}>{cam && <Glass radius={33} tint={alpha(tone.card, 0.6)} />}{actions}</View>
+            <View style={[styles.dock, cam ? { boxShadow: 'none' } : { backgroundColor: tone.raised }]}>{cam && <Glass frost radius={33} tint={alpha(tone.card, 0.3)} />}{actions}</View>
           </View>
         )}
       </View>

@@ -6,16 +6,15 @@ import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { barHeight, DeckTone } from '@/features/deckTone';
+import { DeckTone, useLift } from '@/features/deckTone';
 import { ProfileView } from '@/features/ProfileView';
 import { Flow, Pull, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
 import { useSafety } from '@/features/useSafety';
-import { useGlass } from '@/lib/appearance';
 import { api, errorText } from '@/lib/api';
-import { useRoom } from '@/lib/room';
 import { useMe, useSession } from '@/lib/session';
 import { useOnFocus } from '@/lib/useOnFocus';
 import { useResource } from '@/lib/useResource';
+import { Ambient } from '@/ui/Ambient';
 import { Button, glass, IconButton, RoundButton } from '@/ui/Button';
 import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
@@ -31,9 +30,8 @@ export default function Discover() {
   const { setMe } = useSession();
   const { toast, sheet } = useOverlay();
   const safety = useSafety();
-  const { top, bottom } = useSafeAreaInsets();
-  const inRoom = !!useRoom().room;
-  const lift = useGlass() ? barHeight(bottom, inRoom) : 0;
+  const { top } = useSafeAreaInsets();
+  const lift = useLift();
   const focused = useIsFocused();
   const [deck, setDeck] = useState<Candidate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +122,7 @@ export default function Discover() {
 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      {!first && <Ambient />}
       {!first && <TabHeader title="Keşfet" right={<IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" onPress={toFilters} />} />}
       {!deck && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {error && !first && <Empty title="Liste açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}

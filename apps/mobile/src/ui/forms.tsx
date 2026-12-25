@@ -2,7 +2,9 @@ import { Minus, Plus } from '@/ui/icons';
 import type { ReactNode } from 'react';
 import { useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, type TextInputInstance, View, type TextInputProps } from 'react-native';
-import { IconButton } from './Button';
+import { useGlass } from '@/lib/appearance';
+import { IconButton, tinted } from './Button';
+import { Glass } from './Glass';
 import { haptic } from './haptics';
 import { color, radius, type, themed } from './theme';
 import { Txt } from './Txt';
@@ -33,13 +35,15 @@ export function Field({ label, hint, counter, style, ref, ...rest }: TextInputPr
 }
 
 export function Chip({ label, on, onPress, disabled }: { label: string; on: boolean; onPress: () => void; disabled?: boolean }) {
+  const cam = useGlass();
   return (
     <Pressable
       accessibilityRole="button" accessibilityState={{ selected: on, disabled }} disabled={disabled}
       onPress={() => { haptic.select(); onPress(); }}
-      style={({ pressed }) => [styles.chip, on && styles.chipOn, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+      style={({ pressed }) => [styles.chip, on && styles.chipOn, cam && styles.chipGlass, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
-      <Txt v="strong" c={on ? color.onAccent : color.ink} style={{ fontSize: 15, lineHeight: 20 }}>{label}</Txt>
+      {cam && <Glass radius={22} tint={on ? tinted(color) : undefined} />}
+      <Txt v="strong" c={on && !cam ? color.onAccent : color.ink} style={{ fontSize: 15, lineHeight: 20 }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -97,5 +101,6 @@ const styles = themed(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card, justifyContent: 'center' },
   chipOn: { backgroundColor: color.ink, borderColor: color.ink },
+  chipGlass: { backgroundColor: 'transparent', borderColor: 'transparent' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

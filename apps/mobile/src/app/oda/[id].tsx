@@ -11,6 +11,7 @@ import { closesIn } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
+import { Ambient } from '@/ui/Ambient';
 import { Button, IconButton, RoundButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
@@ -101,6 +102,7 @@ export default function RoomScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Ambient />
       <View style={[styles.header, { paddingTop: top + 6 }]}>
         <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={goBack} />
         <View style={{ flex: 1, alignItems: 'center' }}>

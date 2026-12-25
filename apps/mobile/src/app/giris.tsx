@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useGlass } from '@/lib/appearance';
 import { api, isDemo } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { signInWithApple, signInWithGoogle, signInWithPasskey } from '@/lib/signIn';
+import { Ambient } from '@/ui/Ambient';
 import { Button, TextButton } from '@/ui/Button';
 import { Field } from '@/ui/forms';
 import { Phone, ScanFace } from '@/ui/icons';
@@ -70,12 +72,15 @@ export default function Welcome() {
   });
   const verify = (value: string) => run(async () => signIn((await api.verifyCode(phone, value)).token));
 
+  const cam = useGlass();
   if (step === 'welcome') {
     return (
-      <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.welcome, { paddingBottom: bottom + 18 }]}>
+      <View style={{ flex: 1, backgroundColor: color.ground }}>
+      <Ambient />
+      <ScrollView contentContainerStyle={[styles.welcome, { paddingBottom: bottom + 18 }]}>
         <View style={[styles.stage, { paddingTop: top + 24 }]}>
           <Mark size={190} />
-          <Curve width={width} height={76} depth={52} shadow={24} tone={{ ...toneOf(null), card: color.ground, rim: color.card }} />
+          <Curve width={width} height={76} depth={52} shadow={24} glass={cam} tone={{ ...toneOf(null), card: color.ground, rim: color.card }} />
         </View>
         <View style={{ gap: 8 }}>
           <Txt v="hero" center style={{ fontSize: 60, lineHeight: 64, letterSpacing: -2.5 }}>Wimble</Txt>
@@ -93,6 +98,7 @@ export default function Welcome() {
           </Txt>
         </View>
       </ScrollView>
+      </View>
     );
   }
   if (step === 'phone') {

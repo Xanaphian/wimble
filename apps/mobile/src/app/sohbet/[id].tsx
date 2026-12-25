@@ -10,6 +10,7 @@ import { api, errorText } from '@/lib/api';
 import { clock } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useLive, useMe } from '@/lib/session';
+import { Ambient } from '@/ui/Ambient';
 import { Button, IconButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
@@ -94,6 +95,7 @@ export default function Chat() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Ambient />
       <View style={[styles.header, { paddingTop: top + 6 }]}>
         <IconButton icon={ArrowLeft} label="Geri" onPress={goBack} />
         {match && (

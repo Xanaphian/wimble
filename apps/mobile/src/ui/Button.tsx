@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useGlass } from '@/lib/appearance';
 import { Glass } from './Glass';
 import { haptic } from './haptics';
-import { alpha, color, type Tone, themed } from './theme';
+import { alpha, color, isLight, type Tone, themed } from './theme';
 import { useTone, useToneFill } from './tone';
 import { Txt } from './Txt';
 
@@ -24,8 +24,8 @@ function Pressed({ kind, clear, disabled, onPress, label, selected, children, st
   const down = useSharedValue(0);
   const cam = useGlass();
   const tone = useTone();
-  const fill = useToneFill((t) => look[kind](t).face);
-  const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 - down.get() * 0.045 }] }));
+  const fill = useToneFill((t) => look[kind](t).face, cam);
+  const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 + down.get() * (cam ? 0.05 : -0.045) }] }));
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,7 +41,7 @@ function Pressed({ kind, clear, disabled, onPress, label, selected, children, st
       onPress={onPress}
       style={[{ height, opacity: disabled ? 0.45 : 1 }, style]}
     >
-      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, cam ? null : fill, press]}>{cam && <Glass radius={height / 2} tint={clear ? undefined : alpha(look[kind](tone).face, 0.93)} />}{children}</Animated.View>
+      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, fill, press]}>{cam && <Glass radius={height / 2} tint={clear ? undefined : tinted(tone)} />}{children}</Animated.View>
     </Pressable>
   );
 }
@@ -52,7 +52,7 @@ export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor
 }) {
   // Kalpli düğmenin rengi kalptedir, camı renksiz kalır.
   const clear = kind === 'quiet' || !!iconColor;
-  const { text } = look[useGlass() && clear ? 'quiet' : kind](useTone());
+  const { text } = look[useGlass() ? 'quiet' : kind](useTone());
   return (
     <Pressed kind={kind} clear={clear} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
@@ -69,7 +69,7 @@ export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor
 export function RoundButton({ icon: Icon, label, onPress, kind = 'quiet', size = 60, filled, disabled, selected }: {
   icon: LucideIcon; label: string; onPress: () => void; kind?: ButtonKind; size?: number; filled?: boolean; disabled?: boolean; selected?: boolean;
 }) {
-  const { text } = look[kind](useTone());
+  const { text } = look[useGlass() ? 'quiet' : kind](useTone());
   return (
     <Pressed kind={kind} clear={kind === 'quiet'} height={size} onPress={onPress} label={label} disabled={disabled} selected={selected} style={{ width: size }}>
       <Icon size={size * 0.42} color={text} fill={filled ? text : 'none'} strokeWidth={2.6} />
@@ -80,14 +80,17 @@ export function RoundButton({ icon: Icon, label, onPress, kind = 'quiet', size =
 /** Fotoğrafın üstünde duran düğme ve etiketlerin zemini. */
 export const glass = 'rgba(12,14,18,0.56)';
 
+/** Asıl düğmenin camı: vurgu renginden hafif boya. */
+export const tinted = (tone: Tone) => alpha(tone.accent, isLight() ? 0.3 : 0.36);
+
 /** Cam görünümde fotoğrafın üstünde duranlar; beyaz yazı açık fotoğrafta da okunsun diye hafif koyu. */
 export const glassOverPhoto = 'rgba(12,14,18,0.34)';
 
 /** Kenarsız, sessiz düğme: geri, kapat, menü. */
-export function IconButton({ icon: Icon, label, onPress, tint = color.ink, ground, badge }: {
-  icon: LucideIcon; label: string; onPress: () => void; tint?: string; ground?: string; badge?: number;
+export function IconButton({ icon: Icon, label, onPress, tint = color.ink, ground, badge, active }: {
+  icon: LucideIcon; label: string; onPress: () => void; tint?: string; ground?: string; badge?: number; /** Açık duran düğme, örneğin mikrofon. */ active?: boolean;
 }) {
-  const cam = useGlass() && !!ground;
+  const cam = useGlass();
   return (
     <Pressable
       accessibilityRole="button"
@@ -98,8 +101,8 @@ export function IconButton({ icon: Icon, label, onPress, tint = color.ink, groun
       }}
       style={({ pressed }) => [styles.icon, { backgroundColor: cam ? 'transparent' : ground ?? 'transparent', transform: [{ scale: pressed ? 0.9 : 1 }] }]}
     >
-      {cam && <Glass radius={22} tint={ground === glass ? glassOverPhoto : tint === color.onAccent ? alpha(ground, 0.8) : undefined} />}
-      <Icon size={23} color={tint} strokeWidth={2.3} />
+      {cam && <Glass radius={22} tint={ground === glass ? glassOverPhoto : ground && tint !== '#fff' && active ? tinted(color) : undefined} />}
+      <Icon size={23} color={cam && active ? color.ink : tint} strokeWidth={2.3} />
       {!!badge && <View style={styles.badge}><Txt v="tiny" c={color.onAccent}>{badge}</Txt></View>}
     </Pressable>
   );

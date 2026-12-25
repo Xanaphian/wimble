@@ -9,9 +9,10 @@ import { DeckTone, type Deck } from '@/features/deckTone';
 import { useGlass } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
 import { haptic } from '@/ui/haptics';
+import { tinted } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
 import { alpha, color, gutter, type Tone } from '@/ui/theme';
-import { ToneProvider, useToneFill } from '@/ui/tone';
+import { Fade, ToneProvider, useToneFill } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 const TABS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -26,7 +27,7 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
   const c = cam ? tone.ink : on ? tone.onChosen : tone.muted;
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
-      {cam && on && <Glass radius={22} tint={alpha(tone.rim, 0.5)} />}
+      {cam && on && <Glass radius={22} tint={tinted(tone)} />}
       <View>
         <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
         {badge > 0 && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
@@ -37,8 +38,8 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
 }
 
 function Fill({ from, clear, style, children }: { from: 'ground' | 'raised'; clear: boolean; style?: ViewStyle; children: ReactNode }) {
-  const fill = useToneFill((t) => t[from]);
-  return <Animated.View style={[style, !clear && fill]}>{children}</Animated.View>;
+  const fill = useToneFill((t) => t[from], clear);
+  return <Animated.View style={[style, fill]}>{children}</Animated.View>;
 }
 
 function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { deck: Deck | null }) {
@@ -48,14 +49,14 @@ function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { d
   const here = state.routes[state.index]?.name === 'index' ? deck : null;
   const tone = here?.tone ?? color;
   const cam = useGlass();
-  const floating = cam && !!here;
   return (
     <ToneProvider tone={tone} blend={here?.blend}>
-    <Fill from="ground" clear={floating} style={floating ? styles.floating : undefined}>
+    <Fill from="ground" clear={cam} style={cam ? styles.floating : undefined}>
+      {cam && !here && <Fade height={150} color={color.ground} />}
       <RoomBar />
       <View style={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: Math.max(bottom - 8, 10) }}>
       <Fill from="raised" clear={cam} style={styles.pill}>
-      {cam && <Glass radius={27} />}
+      {cam && <Glass frost radius={27} tint={alpha(tone.card, here ? 0.16 : 0.42)} />}
       <View style={{ flexDirection: 'row' }} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
           const tab = TABS[route.name];
