@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Eye, Lock, Star } from '@/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLift } from '@/features/deckTone';
@@ -18,32 +18,32 @@ import { haptic } from '@/ui/haptics';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
 import { Empty, TabHeader } from '@/ui/Screen';
+import { Shelf } from '@/ui/Shelf';
 import { color, gutter } from '@/ui/theme';
 import { Fade, TopFade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
-const GAP = 3;
-
 /** Kilitliyken sunucudan gelen minik bulanık resim, açılınca altındaki fotoğraf ortaya çıkar. */
-function Tile({ item, width, busy, onPress }: { item: LikeItem; width: number; busy: boolean; onPress: () => void }) {
+function Tile({ item, width, height, busy, onPress }: { item: LikeItem; width: number; height: number; busy: boolean; onPress: () => void }) {
   const [blurred] = useState(item.open ? null : item.preview);
+  const big = width > 170;
   const what = item.kind === 'super' ? 'Süper beğendi' : 'Beğendi';
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ width, height: width * 1.36, overflow: 'hidden', backgroundColor: color.raised, opacity: pressed ? 0.88 : 1 })}
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ width, height, borderRadius: big ? 26 : 20, overflow: 'hidden', backgroundColor: color.raised, opacity: pressed ? 0.88 : 1 })}
       accessibilityLabel={item.open ? `${item.person.name}, ${item.person.age}. ${what}. Profili aç` : `Kilitli kişi. ${what}, ${shortTime(item.at)}. Açmak için dokun`}>
       {item.open && <Photo url={item.person.photos[0]?.url ?? null} name={item.person.name} style={StyleSheet.absoluteFill} />}
       {!item.open && (
         <Animated.View exiting={FadeOut.duration(900)} style={StyleSheet.absoluteFill}>
           {blurred && <Image source={{ uri: blurred }} blurRadius={14} contentFit="cover" style={styles.blurred} accessibilityElementsHidden />}
-          <View style={[StyleSheet.absoluteFill, styles.center]}>{busy ? <ActivityIndicator color="#fff" /> : <Lock size={30} color="#fff" strokeWidth={2.2} />}</View>
+          <View style={[StyleSheet.absoluteFill, styles.center]}>{busy ? <ActivityIndicator color="#fff" /> : <Lock size={big ? 34 : 24} color="#fff" strokeWidth={2.2} />}</View>
         </Animated.View>
       )}
-      <Fade height={84} color="#0b0f1a" />
-      <View style={styles.text}>
-        {item.open && <Txt v="heading" c="#fff" numberOfLines={1}>{item.person.name}, {item.person.age}</Txt>}
+      <Fade height={big ? 96 : 66} color="#0b0f1a" />
+      <View style={[styles.text, big && { left: 16, bottom: 15 }]}>
+        {item.open && <Txt v={big ? 'heading' : 'label'} c="#fff" numberOfLines={1}>{item.person.name}, {item.person.age}</Txt>}
         <View style={styles.line}>
-          {item.kind === 'super' && <Star size={14} color="#fff" fill="#fff" />}
-          <Txt v="small" c="#fff" numberOfLines={1}>{what}{item.kind === 'super' && width < 185 ? '' : `, ${shortTime(item.at)}`}</Txt>
+          {big && item.kind === 'super' && <Star size={14} color="#fff" fill="#fff" />}
+          <Txt v="small" c="#fff" numberOfLines={1} style={!big && { fontSize: 13, lineHeight: 17 }}>{big ? `${what}, ` : ''}{shortTime(item.at)}</Txt>
         </View>
       </View>
     </Pressable>
@@ -68,8 +68,11 @@ export default function LikesScreen() {
   useEffect(() => { if (due) void refreshLikes(); }, [due, refreshLikes]);
 
   const locked = likes?.items.filter((i) => !i.open).length ?? 0;
-  const columns = Math.min(window.width, 480) >= 340 ? 2 : 1;
-  const width = (Math.min(window.width, 480) - GAP * (columns - 1)) / columns;
+  const supers = likes?.items.filter((i) => i.kind === 'super') ?? [];
+  const others = likes?.items.filter((i) => i.kind === 'like') ?? [];
+  // İki raf ekrana birlikte sığsın diye boyları pencereden hesaplanır.
+  const tall = Math.max(210, Math.min(330, (window.height - top - lift - 280) * 0.66));
+  const low = Math.max(140, Math.min(190, tall * 0.56));
 
   const reveal = async (item: LikeItem) => {
     setBusy(item.id);
@@ -92,6 +95,10 @@ export default function LikesScreen() {
     }
     sheet({ title: 'Şu an hakkın yok', text: nextAt ? `Sıradaki hakkın ${timeUntil(nextAt, now)} sonra gelir.` : undefined, actions: [plus] });
   };
+
+  const tile = (item: LikeItem, height: number) => <Tile key={item.id} item={item} width={Math.round(height * 0.75)} height={height} busy={busy === item.id} onPress={() => press(item)} />;
+  // Beğeni çoğalınca küçük raf iki sıra olur.
+  const pairs = others.length > 6 ? others.filter((_, i) => i % 2 === 0).map((item, i) => [item, others[i * 2 + 1]] as const) : null;
 
   const header = (
     <View style={{ paddingBottom: 18 }}>
@@ -116,12 +123,24 @@ export default function LikesScreen() {
       {likes?.items.length === 0 && <Empty title="Şimdilik yeni beğeni yok" text="Biri seni beğenince burada görünür." action={<Button title="Keşfet’e dön" onPress={() => router.navigate('/')} />} />}
       {!!likes?.items.length && (
         <>
-          <FlatList
-            data={likes.items} keyExtractor={(i) => i.id} key={columns} numColumns={columns} ListHeaderComponent={header}
-            columnWrapperStyle={columns > 1 ? { gap: GAP } : undefined} contentContainerStyle={{ gap: GAP, paddingBottom: 24 + lift }}
-            refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.accent} onRefresh={async () => { setRefreshing(true); await refreshLikes(); setRefreshing(false); }} />}
-            renderItem={({ item }) => <Tile item={item} width={width} busy={busy === item.id} onPress={() => press(item)} />}
-          />
+          <ScrollView contentContainerStyle={{ paddingBottom: 24 + lift }}
+            refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.accent} onRefresh={async () => { setRefreshing(true); await refreshLikes(); setRefreshing(false); }} />}>
+            {header}
+            {supers.length > 0 && (
+              <>
+                <View style={styles.title}><Star size={20} color={color.ink} fill={color.ink} /><Txt v="heading">Süper beğenenler</Txt></View>
+                <Shelf gap={12}>{supers.map((i) => tile(i, tall))}</Shelf>
+              </>
+            )}
+            {others.length > 0 && (
+              <>
+                {supers.length > 0 && <View style={[styles.title, { paddingTop: 22 }]}><Txt v="heading">Beğenenler</Txt></View>}
+                <Shelf gap={10}>
+                  {pairs ? pairs.map(([a, b]) => <View key={a.id} style={{ gap: 10 }}>{tile(a, low)}{b && tile(b, low)}</View>) : others.map((i) => tile(i, supers.length ? low : tall))}
+                </Shelf>
+              </>
+            )}
+          </ScrollView>
           <TopFade height={top + 14} color={color.ground} />
         </>
       )}
@@ -131,6 +150,7 @@ export default function LikesScreen() {
 
 const styles = StyleSheet.create({
   rights: { paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingBottom: 12 },
   center: { alignItems: 'center', justifyContent: 'center' },
   // Bulanıklığın kenarı içeri sızmasın diye resim karodan taşar.
   blurred: { position: 'absolute', left: -24, right: -24, top: -24, bottom: -24 },

@@ -38,6 +38,8 @@ const makeTone = {
     accent: oklch(0.865, 0.065 * k, hue),
     /** Beğenince ekranı kaplayan renk. */
     flow: oklch(0.865, 0.065 * k, hue),
+    /** Akan rengin derin yanı. */
+    flowDeep: oklch(0.72, 0.115 * k, hue),
     onAccent: oklch(0.21, 0.04 * k, hue),
     /** Alt menüde açık olan sekme. */
     chosen: oklch(0.975, 0.006, hue),
@@ -56,6 +58,7 @@ const makeTone = {
     ink: oklch(0.22, 0.026 * k, hue),
     accent: oklch(0.51, 0.16 * k, hue),
     flow: oklch(0.86, 0.1 * k, hue),
+    flowDeep: oklch(0.75, 0.12 * k, hue),
     onAccent: oklch(0.99, 0.003, hue),
     chosen: '#FFFFFF',
     onChosen: oklch(0.22, 0.026 * k, hue),

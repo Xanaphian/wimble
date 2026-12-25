@@ -28,7 +28,7 @@ const faceAt = (km: number) => Math.round(46 - 22 * Math.min(1, Math.log(km / MI
 const ANGLE = 0.72;
 
 /** Haritanın düzlemi: 41 kuzey, 29 doğudan kilometre olarak uzaklık. `scripts/harita/ciz.py` ile aynı. */
-const flat = (lat: number, lng: number) => ({ x: (lng - 29) * 111.32 * Math.cos((41 * Math.PI) / 180), y: -(lat - 41) * 111.32 });
+export const flat = (lat: number, lng: number) => ({ x: (lng - 29) * 111.32 * Math.cos((41 * Math.PI) / 180), y: -(lat - 41) * 111.32 });
 
 type Place = { label: string; lat: number; lng: number; sea?: boolean; /** Görünmeye başladığı uzaklık. */ from: number; small?: boolean };
 const PLACES: Place[] = [
@@ -48,13 +48,13 @@ const FAR: Place[] = [
   ...DISTRICTS.filter((d) => !inIstanbul(d.id) && !BIG.includes(d.id)).map((d) => ({ ...d, from: 0, small: true })),
 ];
 
-const palette = {
+export const palette = {
   dark: { land: '#232c40', water: '#0b1c3b', green: '#20393c', small: '#323d56', mid: '#414e6c', main: '#7182ad', halo: '#111827', sea: '#7088b8' },
   light: { land: '#f1f2f5', water: '#bcd3f1', green: '#d3e7d6', small: '#ffffff', mid: '#ffffff', main: '#a9b9dc', halo: '#ffffff', sea: '#5572a6' },
 };
 
 /** Yollar ve kıyılar. Yakında ayrıntılı, uzakta sade çizim kullanılır. */
-const Ground = memo(function Ground({ near, small, scale, c }: { near: boolean; small: boolean; scale: number; c: typeof palette.dark }) {
+export const Ground = memo(function Ground({ near, small, scale, c }: { near: boolean; small: boolean; scale: number; c: typeof palette.dark }) {
   const set = near ? shapes.near : shapes.far;
   const px = set.unit / scale;
   const road = { fill: 'none', strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
@@ -70,7 +70,7 @@ const Ground = memo(function Ground({ near, small, scale, c }: { near: boolean; 
 });
 
 /** İstanbul'un dışı ve 100 kilometreden uzağı: kıyı, göl, sınır ve ana yollar. */
-const Far = memo(function Far({ world, scale, c }: { world: boolean; scale: number; c: typeof palette.dark }) {
+export const Far = memo(function Far({ world, scale, c }: { world: boolean; scale: number; c: typeof palette.dark }) {
   const set = world ? wide.world : wide.country;
   const px = set.unit / scale;
   return (

@@ -205,6 +205,13 @@ const CITIES = [
  * kişinin kendi konumu hiçbir zaman alınmaz.
  */
 export const DISTRICTS = [...ISTANBUL, ...CITIES] as const;
+/** İki yerin merkezleri arasındaki uzaklık, kilometre. */
+export function kmBetween(a: DistrictId, b: DistrictId) {
+  const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
+  const rad = Math.PI / 180;
+  const h = Math.sin(((x.lat - y.lat) * rad) / 2) ** 2 + Math.cos(x.lat * rad) * Math.cos(y.lat * rad) * Math.sin(((x.lng - y.lng) * rad) / 2) ** 2;
+  return Math.round(12_742 * Math.asin(Math.sqrt(h)));
+}
 export const inIstanbul = (id: DistrictId) => ISTANBUL.some((d) => d.id === id);
 
 /** Uzaklık filtresinin durakları. Sonuncusu sınırsızdır: dünyadaki en uzak iki noktanın arasından büyüktür. */
@@ -365,7 +372,7 @@ export type MatchSummary = {
   createdAt: string;
   source: 'swipe' | 'room';
   roomTitle: string | null;
-  person: { id: string; name: string; age: number; photo: string | null };
+  person: { id: string; name: string; age: number; photo: string | null; district: DistrictId };
   lastMessage: Message | null;
   unread: number;
   /** Karşı taraf vedalaştı; sohbet okunur ama yazılmaz. */

@@ -3,7 +3,7 @@
 import { PEOPLE, PREVIEWS, ROOMS } from '@wimble/demo';
 import {
   ageFrom, DISTRICTS, FAREWELLS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
-  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult,
+  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, kmBetween,
 } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
 import { demoPhotos } from './photos';
@@ -14,13 +14,6 @@ type DemoRoom = RoomDetail & { approved: boolean; removed: string[] };
 const now = () => new Date().toISOString();
 const soon = (seconds: number, work: () => void) => setTimeout(work, seconds * 1000);
 let counter = 1;
-
-function km(a: DistrictId, b: DistrictId) {
-  const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
-  const rad = Math.PI / 180;
-  const h = Math.sin(((x.lat - y.lat) * rad) / 2) ** 2 + Math.cos(x.lat * rad) * Math.cos(y.lat * rad) * Math.sin(((x.lng - y.lng) * rad) / 2) ** 2;
-  return Math.round(12_742 * Math.asin(Math.sqrt(h)));
-}
 
 const people: Candidate[] = PEOPLE.map((p, i) => ({
   id: `kisi-${i}`, name: p.name, age: p.age, gender: p.gender, intent: p.intent, bio: p.bio, prompts: p.prompts, interests: p.interests, district: p.district,
@@ -47,7 +40,7 @@ let me: Me = {
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const personOf = (id: string) => {
   const p = people.find((x) => x.id === id)!;
-  return { id, name: p.name, age: p.age, photo: p.photos[0]!.url };
+  return { id, name: p.name, age: p.age, photo: p.photos[0]!.url, district: p.district };
 };
 /** Mesajlar boş açılmasın diye iki eski sohbet: birinde söz sende, birinde karşıda. */
 const oldChats: [string, [boolean, string, number][]][] = [
@@ -70,7 +63,7 @@ const revealsNow = () => {
 const seesLiker = (id: string) => !!me.plusUntil || revealed.has(id);
 const candidate = (id: string): Candidate => {
   const p = people.find((x) => x.id === id)!;
-  return { ...p, distanceKm: km(me.district, p.district), superLikedYou: superLikesYou.has(id) && seesLiker(id) };
+  return { ...p, distanceKm: kmBetween(me.district, p.district), superLikedYou: superLikesYou.has(id) && seesLiker(id) };
 };
 const likeItem = (id: string, i: number): LikeItem => {
   const base = { id: `begeni-${id}`, kind: superLikesYou.has(id) ? 'super' as const : 'like' as const, at: likedAt(i) };
@@ -313,7 +306,7 @@ function route(method: string, path: string, body: any): unknown {
   }
 
   // Odalar
-  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: km(me.district, r.district) });
+  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: kmBetween(me.district, r.district) });
   if (!id) {
     if (method === 'GET') return rooms.filter((r) => (!r.pair || r.seats.some((s) => s.userId === me.id)) && !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary).sort((a, b) => Number(b.ownerId === me.id) - Number(a.ownerId === me.id) || a.distanceKm - b.distanceKm);
     if (rooms.some((r) => r.ownerId === me.id && !r.pair)) throw new ApiError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');

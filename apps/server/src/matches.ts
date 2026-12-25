@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { ageFrom, EVIDENCE_DAYS, FAREWELLS, LIMITS, type EndedMatch, type FarewellId, type MatchSummary, type Message, type SwipeKind, type SwipeResult } from '@wimble/shared';
+import { ageFrom, EVIDENCE_DAYS, FAREWELLS, LIMITS, type DistrictId, type EndedMatch, type FarewellId, type MatchSummary, type Message, type SwipeKind, type SwipeResult } from '@wimble/shared';
 import { z } from 'zod';
 import { one, pool, rows, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -16,13 +16,13 @@ const toMessage = (m: MessageRow): Message => ({
 export async function loadMatches(viewerId: string, matchId: string | null = null): Promise<MatchSummary[]> {
   type Row = {
     id: string; created_at: Date; source: 'swipe' | 'room'; room_title: string | null;
-    person_id: string; name: string; birthdate: string; file: string | null; unread: number;
+    person_id: string; name: string; birthdate: string; file: string | null; district: DistrictId; unread: number;
     farewell: boolean; table_id: string | null; table_waiting: boolean;
     last: (Omit<MessageRow, 'created_at' | 'read_at'> & { created_at: string; read_at: string | null }) | null;
   };
   const list = await rows<Row>(
     pool,
-    `select m.id, m.created_at, m.source, r.title as room_title, u.id as person_id, u.name, u.birthdate,
+    `select m.id, m.created_at, m.source, r.title as room_title, u.id as person_id, u.name, u.birthdate, u.district,
        (select file from photos p where p.user_id = u.id order by position limit 1) as file,
        (select count(*) from messages x where x.match_id = m.id and x.sender_id <> $1 and x.read_at is null) as unread,
        (select row_to_json(x) from messages x where x.match_id = m.id order by x.id desc limit 1) as last,
@@ -38,7 +38,7 @@ export async function loadMatches(viewerId: string, matchId: string | null = nul
   return list
     .map((r): MatchSummary => ({
       id: r.id, createdAt: r.created_at.toISOString(), source: r.source, roomTitle: r.room_title,
-      person: { id: r.person_id, name: r.name, age: ageFrom(r.birthdate), photo: r.file && photoUrl(r.file) },
+      person: { id: r.person_id, name: r.name, age: ageFrom(r.birthdate), photo: r.file && photoUrl(r.file), district: r.district },
       lastMessage: r.last && toMessage({ ...r.last, created_at: new Date(r.last.created_at), read_at: r.last.read_at ? new Date(r.last.read_at) : null }),
       unread: r.unread, farewell: r.farewell,
       table: r.table_id ? { roomId: r.table_id, waiting: r.table_waiting } : null,

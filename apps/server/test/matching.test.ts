@@ -71,7 +71,7 @@ describe('eşleşme ve mesaj', () => {
     const sent = (await call('POST', `/matches/${match.id}/messages`, a.token, { body: ' Selam ' })).body;
     expect(sent.body).toBe('Selam');
     expect((await phone.waitFor('message')).message.id).toBe(sent.id);
-    expect((await call('GET', '/matches', b.token)).body[0]).toMatchObject({ unread: 1, lastMessage: { body: 'Selam' } });
+    expect((await call('GET', '/matches', b.token)).body[0]).toMatchObject({ person: { district: expect.any(String) }, unread: 1, lastMessage: { body: 'Selam' } });
 
     const writer = await live(a.token);
     await call('POST', `/matches/${match.id}/read`, b.token);

@@ -27,3 +27,11 @@ export function countdown(iso: string, now: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 export const longDate = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+
+/** "Moda’da", "Beşiktaş’ta", "İzmir’de" */
+export function placeIn(label: string): string {
+  const back = /[aıouâ]/i.test(label.toLocaleLowerCase('tr').match(/[aıoueiöüâ]/g)?.at(-1) ?? 'e');
+  return `${label}’${/[fstkçşhp]$/i.test(label) ? 't' : 'd'}${back ? 'a' : 'e'}`;
+}
+/** "Moda’dasınız", "İzmir’desiniz" */
+export const bothIn = (label: string) => `${placeIn(label)}${placeIn(label).endsWith('a') ? 'sınız' : 'siniz'}`;

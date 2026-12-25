@@ -66,7 +66,7 @@ export default function Discover() {
     flinging.current = false;
     if (drag.get() !== 0) {
       drain.set(0.001);
-      drain.set(withTiming(1, { duration: 420, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+      drain.set(withTiming(1, { duration: 560, easing: Easing.inOut(Easing.cubic) }, (finished) => {
         if (finished) { drag.set(0); drain.set(0); finger.set(0); }
         scheduleOnRN(setSettled, first?.id);
       }));
