@@ -9,7 +9,7 @@ Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. 
 | `packages/shared` | Ortak kurallar, listeler ve API tipleri |
 | `packages/demo` | Uydurma kişiler, yapay zekâ üretimi yüzler ve odalar |
 
-Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts` içindeki `ROOM_RULES`.
+Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts` içindeki `ROOM_RULES`. Beğenenleri açma hakkı `REVEAL`, iki kişilik masa `PAIR_TABLE`, paketler `PLUS_PACKS`.
 
 ## Çalıştırma
 
@@ -51,4 +51,7 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 - `apps/server/src/main.ts` içindeki `sendCode` gerçek bir SMS sağlayıcısına bağlanmalı. Bağlanana kadar sunucu `NODE_ENV=production` ile açılmaz.
 - LiveKit webhook adresi `https://<sunucu>/livekit/webhook` olmalı; masadan çıkarılan birinin sese geri dönmesini bu engeller.
 - Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
-- Şikâyetler `reports` tablosunda birikir; yönetim paneli, bildirimler ve selfie doğrulama henüz yok.
+- **Yönetim sayfası:** şikâyet, itiraz, selfie ve fotoğraf başvurularına `https://<sunucu>/yonetim` adresinden bakılır. Yayında `ADMIN_KEY` ile uzun, rastgele bir anahtar verilmeli; verilmezse sayfa kapalıdır. Fotoğraf başvurusunun sonucu başvurana elle yazılır, e-posta gönderimi yok.
+- **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.
+- **Ödeme:** `POST /me/plus` yayında 503 döner. App Store ve Google Play'in yenilenmeyen satın alması bağlanınca doğrulama orada yapılacak, fiyatlar da orada belirlenecek.
+- Bildirimler (push) henüz yok.

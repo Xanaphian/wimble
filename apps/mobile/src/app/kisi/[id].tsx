@@ -1,20 +1,21 @@
 import { ageFrom, type Candidate } from '@wimble/shared';
 import { useLocalSearchParams } from 'expo-router';
-import { X } from '@/ui/icons';
+import { Heart, X } from '@/ui/icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileView } from '@/features/ProfileView';
 import { useSafety } from '@/features/useSafety';
 import { api, errorText } from '@/lib/api';
+import { useInbox } from '@/lib/inbox';
 import { useMe } from '@/lib/session';
-import { IconButton } from '@/ui/Button';
-import { useOverlay } from '@/ui/Overlay';
+import { Button, IconButton, RoundButton } from '@/ui/Button';
+import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Empty, goBack } from '@/ui/Screen';
 import { color } from '@/ui/theme';
 
 export default function Person() {
-  const { id, oda } = useLocalSearchParams<{ id: string; oda?: string }>();
+  const { id, oda, yanit } = useLocalSearchParams<{ id: string; oda?: string; yanit?: string }>();
   const me = useMe();
   const { sheet } = useOverlay();
   const safety = useSafety();
@@ -25,10 +26,24 @@ export default function Person() {
   useEffect(() => {
     if (!isMe) api.person(id).then(setPerson, (e) => setError(errorText(e)));
   }, [id, isMe]);
+  const { refreshLikes } = useInbox();
+  const attempt = useAttempt();
+  const [busy, setBusy] = useState(false);
+  // Seni beğenen birine buradan yanıt verilir.
+  const answer = async (kind: 'like' | 'pass') => {
+    if (busy) return;
+    setBusy(true);
+    const done = await attempt(() => api.swipe(id, kind));
+    setBusy(false);
+    if (!done) return;
+    void refreshLikes();
+    goBack();
+  };
   if (person) {
     return (
       <ProfileView person={person} km={isMe ? undefined : person.distanceKm} onClose={() => goBack()}
-        onMore={isMe ? undefined : () => sheet({ title: person.name, actions: safety(person, goBack, oda) })} />
+        onMore={isMe ? undefined : () => sheet({ title: person.name, actions: safety(person, goBack, oda) })}
+        actions={yanit ? <><RoundButton icon={X} label="Geç" size={54} onPress={() => void answer('pass')} /><Button title="Sen de beğen" icon={Heart} iconColor={color.heart} height={54} busy={busy} style={{ flex: 1 }} onPress={() => void answer('like')} /></> : undefined} />
     );
   }
   return (

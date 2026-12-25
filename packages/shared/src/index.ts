@@ -174,7 +174,7 @@ const RISKS: [Risk, RegExp][] = [
   ['iban', /(?<![\p{L}\d])TR[\s.-]*\d(?:[\s.-]*\d){23}(?!\d)|(?<!\d)\d{4}(?:[\s-]?\d{4}){3}(?!\d)/iu],
   ['money', word('papara|ininal|havale|eft(?!\\p{L})|iban|kripto|bitcoin|btc(?!\\p{L})|usdt|forex')],
   ['money', /(?<!\p{L})(?:para|borç|\d[\d.]*\s?(?:₺|tl|lira|euro|€|\$|dolar))(?!\p{L}{4}).{0,40}(?<!\p{L})(?:gönder|yolla|at(?:ar|ıver|sana|abilir)|ver(?:ir|sene|ebilir)|yatır|lazım|ihtiyac|iste)/iu],
-  ['app', word('whats?app|wp(?=\\P{L}|$|['’]?(?:den|ye|dan))|telegram|signal(?!\\p{L})|instagram|insta(?!l|n)|snap(?:chat)?(?!\\p{L})|discord|viber')],
+  ['app', word("whats?app|wp(?=\\P{L}|$|den|ye|dan)|telegram|signal(?!\\p{L})|instagram|insta(?!l|n)|snap(?:chat)?(?!\\p{L})|discord|viber")],
   ['app', /(?<!\d)(?:\+?90[\s-]?|0)?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/],
   ['link', /https?:\/\/|www\.|(?<![\p{L}\d@])[a-z\d-]{2,}\.(?:com|net|org|co|io|me|ly|link|site|xyz|shop|app|online|info|tr)(?![\p{L}\d])/iu],
 ];
@@ -340,7 +340,8 @@ export type ServerEvent =
   | { type: 'liked' }
   /** İki kişilik masa açıldı ya da kapandı. */
   | { type: 'pair'; matchId: string; roomId: string | null; from: string | null }
-  | { type: 'closed' }
+  /** Hesabında bir şey değişti (kapatıldı, açıldı, onaylandı); profil yeniden okunur. */
+  | { type: 'me' }
   | { type: 'message'; message: Message }
   | { type: 'read'; matchId: string; upTo: number }
   | { type: 'room'; roomId: string }

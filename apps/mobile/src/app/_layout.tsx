@@ -36,6 +36,9 @@ function Screens() {
       <Stack.Protected guard={status === 'new'}>
         <Stack.Screen name="tanisma" />
       </Stack.Protected>
+      <Stack.Protected guard={status === 'closed'}>
+        <Stack.Screen name="kapali" />
+      </Stack.Protected>
       <Stack.Protected guard={status === 'in'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="oda/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: color.ground } }} />
@@ -44,9 +47,14 @@ function Screens() {
         <Stack.Screen name="kisi/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="suzgec" options={{ presentation: 'modal' }} />
         <Stack.Screen name="duzenle" />
+        <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bulusma/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="biten" />
+        <Stack.Screen name="selfie" />
       </Stack.Protected>
       <Stack.Screen name="kosullar" />
       <Stack.Screen name="gizlilik" />
+      <Stack.Screen name="fotografim" />
     </Stack>
   );
 }

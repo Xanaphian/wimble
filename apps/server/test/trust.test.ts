@@ -50,7 +50,7 @@ test('kapatılan hesap nedenini görür, itiraz eder, geri açılır', async () 
   expect((await admin('isler', undefined, 'yanlış'.normalize('NFD').replace(/[^a-z]/g, ''))).status).toBe(401);
   const report = (await admin('isler')).body.reports[0];
   await admin(`sikayet/${report.id}`, { close: true, rule: 'spam' });
-  await phone.waitFor('closed');
+  await phone.waitFor('me');
   expect((await call('GET', '/me', b.token)).body.closed).toMatchObject({ rule: 'spam', appeal: 'none' });
   for (const [method, url] of [['GET', '/discover'], ['GET', '/likes'], ['PUT', '/me']] as const) expect((await call(method, url, b.token, method === 'PUT' ? {} : undefined)).status).toBe(403);
   const other = await person('Can');

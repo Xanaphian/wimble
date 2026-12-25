@@ -1,4 +1,4 @@
-import { DISTRICTS, labelOf, ROOM_TOPICS, type RoomSummary, type RoomTopic } from '@wimble/shared';
+import { CROWDS, DISTRICTS, labelOf, ROOM_TOPICS, type RoomSummary, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
 import { Clapperboard, Coffee, DoorOpen, Gamepad, Heart, Lock, Moon, Music, Plane, Plus, Utensils, type LucideIcon } from '@/ui/icons';
 import { useMemo, useState } from 'react';
@@ -55,7 +55,7 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
         <View style={{ gap: 14 }}>
           <View style={{ gap: 5 }}>
             <Txt v="title" c="#fff" style={{ fontSize: 33, lineHeight: 36 }}>{room.title}</Txt>
-            <Txt v="label" c={night.muted} style={{ fontSize: 15 }}>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}</Txt>
+            <Txt v="label" c={night.muted} style={{ fontSize: 15 }}>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}{room.crowd === 'all' ? '' : `. ${labelOf(CROWDS, room.crowd)}`}</Txt>
           </View>
           <View style={styles.between}>
             <View style={styles.stack} accessible accessibilityLabel={`${room.capacity} sandalyeden ${room.seats.length} dolu`}>
@@ -77,7 +77,7 @@ export default function Rooms() {
   const { top } = useSafeAreaInsets();
   const { toast } = useOverlay();
   const { enter } = useRoom();
-  const { data, error, refresh } = useResource(api.rooms, ['room', 'room_left', 'room_accepted']);
+  const { data: all, error, refresh } = useResource(api.rooms, ['room', 'room_left', 'room_accepted']);
   const [topic, setTopic] = useState<RoomTopic | null>(null);
   const [waiting, setWaiting] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,6 +86,8 @@ export default function Rooms() {
   // Yanıt gelince düğme yeniden kullanılabilir.
   useLive((e) => { if (e.type === 'room_accepted' || e.type === 'room_left') setWaiting((w) => w.filter((id) => id !== e.roomId)); });
 
+  // Eşleşmenle kurduğun iki kişilik masa burada değil, sohbette durur.
+  const data = all?.filter((r) => !r.pair) ?? null;
   const topics = ROOM_TOPICS.filter((t) => data?.some((r) => r.topic === t.id));
   const active = topics.some((t) => t.id === topic) ? topic : null;
   const list = data?.filter((r) => !active || r.topic === active) ?? [];

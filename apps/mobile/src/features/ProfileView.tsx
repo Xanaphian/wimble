@@ -1,5 +1,5 @@
 import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile } from '@wimble/shared';
-import { Check, Ellipsis, X } from '@/ui/icons';
+import { BadgeCheck, Check, Ellipsis, X } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -78,7 +78,8 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
             <Photo url={cover?.url ?? null} name={person.name} style={{ height }} />
             <TopShade height={top + 64} />
             <Fade height={Math.round(height * 0.5)} color={tone.ground} />
-            <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.name}>{person.name} <Txt v="hero" c={tone.ink} style={styles.age}>{person.age}</Txt></Txt>
+            <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={[styles.name, person.verified && { bottom: 66 }]}>{person.name} <Txt v="hero" c={tone.ink} style={styles.age}>{person.age}</Txt></Txt>
+            {person.verified && <View style={styles.verified}><BadgeCheck size={18} color={tone.accent} strokeWidth={2.4} /><Txt v="small" c={tone.ink}>Selfie ile doğrulandı</Txt></View>}
           </View>
           <View style={styles.content}>
             <View style={[styles.facts, { backgroundColor: tone.raised }]}>
@@ -139,6 +140,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
 
 const styles = StyleSheet.create({
   name: { position: 'absolute', left: gutter, right: gutter, bottom: 46, fontSize: 58, lineHeight: 64, letterSpacing: -2.4 },
+  verified: { position: 'absolute', left: gutter, bottom: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   age: { fontFamily: font.body, fontSize: 58, lineHeight: 64, letterSpacing: -2.4 },
   content: { paddingHorizontal: gutter, gap: 28, marginTop: -36 },
   facts: { flexDirection: 'row', borderRadius: 24, paddingVertical: 14, ...relief },

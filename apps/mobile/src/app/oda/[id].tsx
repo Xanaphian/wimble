@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Wall } from '@/features/Wall';
 import { useSafety } from '@/features/useSafety';
 import { api } from '@/lib/api';
-import { closesIn } from '@/lib/format';
+import { closesIn, countdown } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
-import { useRoom } from '@/lib/room';
+import { useNow } from '@/lib/useNow';
+import { roomName, useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
 import { Button, IconButton, RoundButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
@@ -43,9 +44,19 @@ export default function RoomScreen() {
   const leaving = useRef(false);
   const warned = useRef(false);
 
-  if (!room || room.id !== id) return leaving.current ? null : <Redirect href="/odalar" />;
+  const now = useNow(1000);
+  const pair = useRef(false);
+  const gone = !room || room.id !== id;
+  // İki kişilik masa kapanınca sohbete dönülür.
+  const back = gone && pair.current && !leaving.current;
+  useEffect(() => { if (back) goBack(); }, [back]);
+  if (gone) return leaving.current || pair.current ? null : <Redirect href="/odalar" />;
+  pair.current = room.pair;
 
-  const isOwner = room.ownerId === me.id;
+  // İki kişilik masanın sahibi yoktur, ikisi eşittir.
+  const isOwner = room.ownerId === me.id && !room.pair;
+  const other = matches?.find((m) => m.table?.roomId === room.id)?.person.name ?? roomName(room, me.id);
+  const talk = room.talk;
   const muted = room.seats.find((s) => s.userId === me.id)?.muted ?? false;
   const micOn = mics.includes(me.id);
   const camOn = !!cams[me.id];
@@ -66,8 +77,8 @@ export default function RoomScreen() {
     });
   };
   const menu = () => sheet({
-    title: room.title,
-    text: `${labelOf(DISTRICTS, room.district)}, ${closesIn(room.closesAt)}`,
+    title: room.pair ? other : room.title,
+    text: room.pair ? 'Biriniz kalkınca masa kapanır.' : `${labelOf(DISTRICTS, room.district)}, ${closesIn(room.closesAt)}`,
     actions: [
       { label: 'Masadan kalk', icon: LogOut, onPress: exit },
       ...(isOwner ? [{
@@ -114,12 +125,14 @@ export default function RoomScreen() {
       <View style={[styles.header, { paddingTop: top + 4 }]}>
         <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={() => goBack('/odalar')} />
         <View style={{ flex: 1 }}>
-          <Txt v="label" c={color.ink} numberOfLines={1}>{room.title}</Txt>
-          <Txt v="small" c={color.muted} numberOfLines={1}>{status ?? (free ? `${free} yer boş` : 'Masa dolu')}, {closesIn(room.closesAt)}</Txt>
+          <Txt v="label" c={color.ink} numberOfLines={1}>{room.pair ? other : room.title}</Txt>
+          <Txt v="small" c={color.muted} numberOfLines={1}>{talk
+            ? status ?? (!talk.started ? 'Gelmesi bekleniyor' : talk.extended ? 'Süre sınırı kalktı' : `${countdown(room.closesAt, now)} kaldı`)
+            : `${status ?? (free ? `${free} yer boş` : 'Masa dolu')}, ${closesIn(room.closesAt)}`}</Txt>
         </View>
         <IconButton icon={Ellipsis} label="Oda seçenekleri" tint={color.ink} onPress={menu} />
       </View>
-      <Wall seats={room.seats} cams={cams} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} height={wall} oneRow={typing} onSeat={openSeat} onFlip={() => void flipCam()} />
+      <Wall seats={room.pair ? room.seats.map((s) => ({ ...s, isOwner: false })) : room.seats} cams={cams} myId={me.id} speaking={speaking} mics={mics} likedIds={room.likedIds} height={wall} oneRow={typing} onSeat={openSeat} onFlip={() => void flipCam()} />
 
       {request && (
         <View style={styles.request}>
@@ -133,6 +146,15 @@ export default function RoomScreen() {
         </View>
       )}
 
+      {talk && !talk.extended && !typing && (
+        <View style={styles.talk}>
+          <Txt c={color.muted} style={{ flex: 1 }}>
+            {!talk.started ? `${other} oturunca 10 dakika başlar.` : talk.wants ? `Bunu ${other} görmedi. O da isterse süre sınırı kalkar.` : 'Süre dolunca masa kapanır. İkiniz de isterseniz sürer.'}
+          </Txt>
+          {talk.started && !talk.wants && <Button compact title="Devam edelim" onPress={() => attempt(async () => { await api.continueTalk(room.id); await refresh(); })} />}
+        </View>
+      )}
+
       <FlatList
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 14, gap: 9 }}
@@ -142,7 +164,7 @@ export default function RoomScreen() {
       />
 
       <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: typing ? 10 : bottom + 12, gap: 12 }}>
-        <Composer live value={draft} onChange={setDraft} placeholder="Masaya yaz"
+        <Composer live value={draft} onChange={setDraft} placeholder={room.pair ? `${other} için yaz` : 'Masaya yaz'}
           onSend={async (text) => !!(await attempt(() => api.sendRoomMessage(room.id, text)))} />
         {!typing && (
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -165,5 +187,6 @@ export default function RoomScreen() {
 const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10 },
   seatHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
+  talk: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 14 },
   request: { marginHorizontal: 14, marginVertical: 4, padding: 12, paddingBottom: 10, borderRadius: radius.m, backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 10 },
 }));

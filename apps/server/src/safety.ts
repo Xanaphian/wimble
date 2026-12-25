@@ -40,11 +40,11 @@ export async function closeAccount(userId: string, rule: ReportReason): Promise<
   await pool.query('update users set closed_at = now(), closed_reason = $2 where id = $1', [userId, rule]);
   await closeOwnRoom(userId);
   await leaveCurrentRoom(userId);
-  hub.send(userId, { type: 'closed' });
+  hub.send(userId, { type: 'me' });
 }
 export async function reopenAccount(userId: string): Promise<void> {
   await pool.query('update users set closed_at = null, closed_reason = null where id = $1', [userId]);
-  hub.send(userId, { type: 'closed' });
+  hub.send(userId, { type: 'me' });
 }
 
 /** Hesabı kapatılmış kişi de ulaşabilsin diye ayrı durur. */

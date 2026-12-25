@@ -1,4 +1,4 @@
-import type { RoomDetail } from '@wimble/shared';
+import type { RoomDetail, RoomSummary } from '@wimble/shared';
 import { router } from 'expo-router';
 import { AppState, Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -25,6 +25,10 @@ type RoomSession = {
   reconnectVoice: () => void;
   refresh: () => Promise<void>;
 };
+/** İki kişilik masanın adı karşıdaki kişidir. */
+export const roomName = (room: RoomSummary, myId: string) =>
+  room.pair ? room.seats.find((s) => s.userId !== myId)?.name ?? room.title : room.title;
+
 const Context = createContext<RoomSession | null>(null);
 export function useRoom() {
   const value = useContext(Context);
@@ -50,6 +54,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const [cams, setCams] = useState<Record<string, Cam>>({});
   const [camBusy, setCamBusy] = useState(false);
   const currentId = useRef<string | null>(null);
+  const pair = useRef(false);
   const connection = useRef<VoiceConnection | null>(null);
   // Her bağlanma denemesi numaralıdır; geç biten eski deneme yenisini bozamaz.
   const attempt = useRef(0);
@@ -65,6 +70,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   }, []);
   const clear = useCallback(() => {
     currentId.current = null;
+    pair.current = false;
     setRoom(null);
     stopVoice();
   }, [stopVoice]);
@@ -86,7 +92,9 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (roomId: string) => {
     const next = await api.room(roomId);
-    if (currentId.current === roomId) setRoom(next);
+    if (currentId.current !== roomId) return;
+    pair.current = next.pair;
+    setRoom(next);
   }, []);
 
   const enter = useCallback<RoomSession['enter']>(async (roomId) => {
@@ -129,11 +137,16 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         action: { label: 'Otur', onPress: () => void enter(event.roomId).then((r) => r === 'in' && router.push(`/oda/${event.roomId}`)) },
       });
     }
+    if (event.type === 'pair' && event.roomId && event.from && event.roomId !== currentId.current) {
+      const { roomId, from } = event;
+      toast({ text: `${from} seninle sesli konuşmak istiyor.`, action: { label: 'Otur', onPress: () => void enter(roomId).then((r) => r === 'in' && router.push(`/oda/${roomId}`)) } });
+    }
     if (event.type === 'room_left') {
       if (event.reason === 'denied') toast('Oda sahibi bu kez isteğini kabul etmedi.');
       if (event.roomId !== currentId.current) return;
+      const talked = pair.current;
       clear();
-      if (event.reason === 'closed') toast('Oda kapandı.');
+      if (event.reason === 'closed') toast(talked ? 'Görüşme bitti.' : 'Oda kapandı.');
       if (event.reason === 'removed') toast('Oda sahibi seni masadan çıkardı.');
     }
   });

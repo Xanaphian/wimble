@@ -93,7 +93,8 @@ export default function Welcome() {
           <Button title="Telefon numarasıyla devam et" kind="quiet" icon={Phone} onPress={() => (isDemo ? enter() : setStep('phone'))} disabled={busy} />
           <Txt v="small" c={color.muted} center style={{ marginTop: 6 }}>
             Devam ederek <Text role="link" style={styles.link} onPress={() => router.push('/kosullar')}>Koşullar</Text>’ı kabul edersin. Verilerini nasıl kullandığımız{' '}
-            <Text role="link" style={styles.link} onPress={() => router.push('/gizlilik')}>Gizlilik Politikası</Text>’nda.
+            <Text role="link" style={styles.link} onPress={() => router.push('/gizlilik')}>Gizlilik Politikası</Text>’nda. Biri fotoğrafını mı kullanıyor?{' '}
+            <Text role="link" style={styles.link} onPress={() => router.push('/fotografim')}>Bize bildir</Text>.
             {isDemo ? ' Önizlemede her düğme seni içeri alır; kişiler uydurma, sesler ve kameralar canlandırma.' : ' Wimble 18 yaş ve üzeri için.'}
           </Txt>
         </View>

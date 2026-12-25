@@ -1,6 +1,6 @@
 import type {
-  Candidate, JoinResult, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
-  DistrictId, ServerEvent, SwipeKind, SwipeResult, VoiceGrant,
+  Candidate, Crowd, EndedMatch, FarewellId, JoinResult, LikeItem, Likes, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
+  DistrictId, PlusPackId, PoseId, Reveals, ServerEvent, SwipeKind, SwipeResult, VoiceGrant,
 } from '@wimble/shared';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -54,8 +54,17 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: strin
   return data as T;
 }
 
-export type NewRoom = { title: string; topic: RoomTopic; district: DistrictId; entry: RoomEntry; capacity: number };
+export type NewRoom = { title: string; topic: RoomTopic; district: DistrictId; entry: RoomEntry; capacity: number; crowd: Crowd };
 export type PickedPhoto = { uri: string; mimeType?: string; file?: File };
+
+/** Alanlar dosyadan önce eklenir; sunucu yalnızca dosyadan önce gelenleri okur. */
+function photoForm(photo: PickedPhoto, fields: Record<string, string> = {}) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  if (photo.file) form.append('file', photo.file);
+  else form.append('file', { uri: photo.uri, name: 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' } as unknown as Blob);
+  return form;
+}
 
 export const api = {
   requestCode: (phone: string) => request<{ sent: true; devCode?: string }>('POST', '/auth/code', { phone }),
@@ -70,12 +79,13 @@ export const api = {
   me: () => request<Me>('GET', '/me'),
   saveProfile: (input: ProfileInput) => request<Me>('PUT', '/me', input),
   deleteAccount: () => request('DELETE', '/me'),
-  addPhoto: (photo: PickedPhoto) => {
-    const form = new FormData();
-    if (photo.file) form.append('file', photo.file);
-    else form.append('file', { uri: photo.uri, name: 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' } as unknown as Blob);
-    return request<Me>('POST', '/me/photos', form);
-  },
+  addPhoto: (photo: PickedPhoto) => request<Me>('POST', '/me/photos', photoForm(photo)),
+  sendSelfie: (photo: PickedPhoto, pose: PoseId) => request<Me>('POST', '/me/selfie', photoForm(photo, { pose })),
+  buyPlus: (pack: PlusPackId) => request<Me>('POST', '/me/plus', { pack }),
+  appeal: (body: string) => request('POST', '/me/appeal', { body }),
+  claimPhoto: (photo: PickedPhoto, contact: string, detail: string) => request('POST', '/photo-claims', photoForm(photo, { contact, detail })),
+  /** Yalnızca önizlemede: zamanı ileri alır, hesabı kapatır, ücretsiz pakete döner. */
+  demo: (what: 'saat' | 'kapat' | 'normal') => request('POST', `/demo/${what}`),
   removePhoto: (id: string) => request<Me>('DELETE', `/me/photos/${id}`),
   makeFirstPhoto: (id: string) => request<Me>('POST', `/me/photos/${id}/first`),
 
@@ -84,8 +94,14 @@ export const api = {
   swipe: (userId: string, kind: SwipeKind) => request<SwipeResult>('POST', '/swipes', { userId, kind }),
   undoSwipe: () => request<{ person: Candidate | null; superLikesLeft: number }>('POST', '/swipes/undo'),
 
+  likes: () => request<Likes>('GET', '/likes'),
+  reveal: (id: string) => request<{ item: LikeItem; reveals: Reveals }>('POST', `/likes/${id}/reveal`),
+
   matches: () => request<MatchSummary[]>('GET', '/matches'),
   unmatch: (id: string) => request('DELETE', `/matches/${id}`),
+  endedMatches: () => request<EndedMatch[]>('GET', '/matches/ended'),
+  farewell: (id: string, text: FarewellId) => request('POST', `/matches/${id}/farewell`, { id: text }),
+  pairTable: (id: string) => request<{ id: string }>('POST', `/matches/${id}/table`),
   messages: (id: string, before?: number) => request<Message[]>('GET', `/matches/${id}/messages${before ? `?before=${before}` : ''}`),
   sendMessage: (id: string, body: string) => request<Message>('POST', `/matches/${id}/messages`, { body }),
   markRead: (id: string) => request('POST', `/matches/${id}/read`),
@@ -95,6 +111,7 @@ export const api = {
   room: (id: string) => request<RoomDetail>('GET', `/rooms/${id}`),
   joinRoom: (id: string) => request<JoinResult>('POST', `/rooms/${id}/join`),
   leaveRoom: (id: string) => request('POST', `/rooms/${id}/leave`),
+  continueTalk: (id: string) => request('POST', `/rooms/${id}/continue`),
   closeRoom: (id: string) => request('DELETE', `/rooms/${id}`),
   voice: (id: string) => request<VoiceGrant>('POST', `/rooms/${id}/voice`),
   sendRoomMessage: (id: string, body: string) => request<RoomMessage>('POST', `/rooms/${id}/messages`, { body }),

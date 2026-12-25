@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { LogOut, Mic, MicOff, Video } from '@/ui/icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useGlass } from '@/lib/appearance';
-import { useRoom } from '@/lib/room';
+import { roomName, useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
 import { IconButton } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
@@ -22,14 +22,14 @@ export function RoomBar() {
   const talker = room.seats.find((s) => s.userId !== me.id && speaking[s.userId]) ?? null;
   const shown = talker ?? room.seats.find((s) => s.userId !== me.id) ?? room.seats[0];
   const muted = room.seats.find((s) => s.userId === me.id)?.muted;
-  const line = voice === 'failed' ? 'Ses bağlantısı koptu' : room.requests.length ? `${room.requests.length} kişi girmek istiyor` : talker ? `${talker.name} konuşuyor` : `${room.seats.length} kişi masada`;
+  const line = voice === 'failed' ? 'Ses bağlantısı koptu' : room.requests.length ? `${room.requests.length} kişi girmek istiyor` : talker ? `${talker.name} konuşuyor` : room.pair ? (room.talk?.started ? 'İki kişilik masa' : 'Gelmesi bekleniyor') : `${room.seats.length} kişi masada`;
   return (
     <View style={[styles.bar, { borderColor: tone.line }, cam && styles.panel]}>
       {cam && <Glass frost radius={28} tint={alpha(tone.card, 0.45)} />}
       <Pressable accessibilityRole="button" accessibilityLabel={`${room.title} odasına dön`} onPress={() => router.push(`/oda/${room.id}`)} style={styles.main}>
         {shown && <Avatar url={shown.photo} name={shown.name} size={40} border={talker ? tone.accent : tone.line} />}
         <View style={{ flex: 1 }}>
-          <Txt v="label" c={tone.ink} numberOfLines={1} style={{ fontSize: 15, lineHeight: 19 }}>{room.title}</Txt>
+          <Txt v="label" c={tone.ink} numberOfLines={1} style={{ fontSize: 15, lineHeight: 19 }}>{roomName(room, me.id)}</Txt>
           <Txt v="small" c={talker || room.requests.length ? tone.accent : tone.muted} numberOfLines={1}>{line}</Txt>
         </View>
       </Pressable>

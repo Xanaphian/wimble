@@ -1,13 +1,14 @@
 import { ageFrom, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
-import { ChevronRight, Eye, LogOut, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, type LucideIcon } from '@/ui/icons';
+import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { completeness } from '@/features/completeness';
 import { useLift } from '@/features/deckTone';
 import { Progress } from '@/features/Progress';
-import { isDemo } from '@/lib/api';
+import { api, isDemo } from '@/lib/api';
+import { longDate } from '@/lib/format';
 import { THEMES, useAppearance, type Theme } from '@/lib/appearance';
 import { useMe, useSession } from '@/lib/session';
 import { passkeySupported, setUpPasskey } from '@/lib/signIn';
@@ -124,6 +125,10 @@ export default function Profile() {
               </Panel>
             </View>
           </View>
+          <Panel style={{ gap: 2 }}>
+            <Txt v="heading">{me.shownThisWeek ? `Bu hafta ${me.shownThisWeek} kişiye gösterildin` : 'Bu hafta henüz gösterilmedin'}</Txt>
+            <Txt v="small" c={color.muted}>Son 7 günde profilini Keşfet’te gören kişi sayısı.</Txt>
+          </Panel>
           <Panel>
             <Txt v="heading">Görünüm</Txt>
             <View style={{ flexDirection: 'row', gap: 10 }} accessibilityRole="radiogroup">{THEMES.map((t) => <ThemeCard key={t.id} {...t} on={theme === t.id} onPress={() => setTheme(t.id)} />)}</View>
@@ -131,6 +136,9 @@ export default function Profile() {
           </Panel>
           <Panel style={styles.list}>
             <Row icon={SlidersHorizontal} label="Kimi göreceğin" value={`${who}, ${minAge}–${maxAge} yaş, ${maxKm} km`} onPress={() => router.push('/suzgec')} />
+            <Row icon={Heart} label="Wimble Plus" value={me.plusUntil ? `${longDate(me.plusUntil)} gününe kadar açık` : 'Seni beğenen herkesi gör'} onPress={() => router.push('/plus')} />
+            <Row icon={BadgeCheck} label="Selfie doğrulama" value={me.verified ? 'Profilin onaylı' : me.selfie === 'waiting' ? 'İnceleniyor' : 'Profilindeki kişi olduğunu göster'} onPress={() => router.push('/selfie')} />
+            <Row icon={ImageUp} label="Bu benim fotoğrafım" value="Biri fotoğrafını kullanıyorsa bildir" onPress={() => router.push('/fotografim')} />
             {!isDemo && passkeySupported() && (
               <Row icon={ScanFace} label="Hızlı girişi kur" onPress={() => attempt(async () => { if (await setUpPasskey()) toast('Hazır. Artık yüzünle, parmak izinle ya da ekran kilidinle girebilirsin.'); })} />
             )}
@@ -140,6 +148,14 @@ export default function Profile() {
               actions: [{ label: 'Hesabımı kalıcı olarak sil', danger: true, onPress: () => attempt(deleteAccount) }],
             })} />
           </Panel>
+          {isDemo && (
+            <Panel style={styles.list}>
+              <Txt v="heading" style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>Yalnızca denemede</Txt>
+              <Row icon={FastForward} label="6 saat ileri al" value="Beğenenler’de yeni hak gelir" onPress={() => attempt(async () => { await api.demo('saat'); toast('6 saat geçmiş sayıldı.'); })} />
+              <Row icon={RotateCcw} label="Ücretsiz pakete dön" value="Wimble Plus’ı kapatır" onPress={() => attempt(async () => { await api.demo('normal'); toast('Ücretsiz paketteyiz.'); })} />
+              <Row icon={UserX} label="Kapatılan hesap ekranını gör" value="İtiraz edince birazdan geri açılır" last onPress={() => attempt(() => api.demo('kapat'))} />
+            </Panel>
+          )}
         </View>
       </ScrollView>
       {past && <TopFade height={top + 26} color={color.ground} />}

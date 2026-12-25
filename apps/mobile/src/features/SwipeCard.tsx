@@ -1,5 +1,5 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
+import { BadgeCheck, ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
 import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -68,6 +68,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive, lift = 0 }
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={[styles.name, { bottom: base + 2 }]}>
           <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" c={tone.ink} style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>
+            {person.verified && <BadgeCheck size={17} color={cam ? tone.ink : tone.muted} strokeWidth={2.4} accessibilityLabel="Selfie ile doğrulandı" />}
             <Txt v="small" c={cam ? tone.ink : tone.muted} numberOfLines={1}>{placeOf(person, person.distanceKm)}</Txt>
             <ChevronUp size={16} color={cam ? tone.ink : tone.muted} strokeWidth={2.6} />
           </View>

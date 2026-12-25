@@ -50,3 +50,10 @@ export { default as SwitchCamera } from 'lucide-react-native/icons/switch-camera
 export { default as Utensils } from 'lucide-react-native/icons/utensils';
 export { default as Video } from 'lucide-react-native/icons/video';
 export { default as VideoOff } from 'lucide-react-native/icons/video-off';
+export { default as BadgeCheck } from 'lucide-react-native/icons/badge-check';
+export { default as CalendarCheck } from 'lucide-react-native/icons/calendar-check';
+export { default as Camera } from 'lucide-react-native/icons/camera';
+export { default as Hand } from 'lucide-react-native/icons/hand';
+export { default as Share } from 'lucide-react-native/icons/share';
+export { default as TriangleAlert } from 'lucide-react-native/icons/triangle-alert';
+export { default as FastForward } from 'lucide-react-native/icons/fast-forward';

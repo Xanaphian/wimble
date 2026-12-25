@@ -80,7 +80,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
               >
                 {cam && <Glass radius={27} />}
                 {a.icon && <a.icon size={21} strokeWidth={2.3} color={a.danger ? color.danger : color.ink} />}
-                <Txt v="label" c={a.danger ? color.danger : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
+                <Txt v={a.label.length > 48 ? 'body' : 'label'} style={{ flexShrink: 1 }} c={a.danger ? color.danger : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
               </Pressable>
             ))}
           </Animated.View>
@@ -103,7 +103,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
 const styles = themed(() => StyleSheet.create({
   scrim: { flex: 1, backgroundColor: 'rgba(6,8,12,0.62)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14, paddingTop: 20 },
-  action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionGlass: { borderRadius: 27, paddingHorizontal: 18, marginTop: 9 },
   cancel: { justifyContent: 'center', marginTop: 4 },
   toast: { position: 'absolute', left: 14, right: 14, minHeight: 52, borderRadius: radius.m, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.raised, flexDirection: 'row', alignItems: 'center', gap: 14 },

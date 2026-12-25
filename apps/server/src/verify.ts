@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { config } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
+import { hub } from './hub.ts';
 import { loadMe } from './profiles.ts';
 import { fingerprint } from './tone.ts';
 
@@ -70,6 +71,7 @@ export async function decideSelfie(userId: string, accept: boolean) {
     await pool.query('update selfies set rejected_at = now() where user_id = $1', [userId]);
     await drop(selfie.file);
   }
+  hub.send(userId, { type: 'me' });
 }
 
 /** "Bu benim fotoğrafım": üye olmayan biri de fotoğrafının kullanıldığını bildirebilir. */

@@ -27,24 +27,26 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
 }
 
 /** Üstte geri düğmesi, altta sabit eylem alanı olan form ekranı. */
-export function FormScreen({ title, note, children, footer, close, onBack }: {
-  title: string; note?: string; children: ReactNode; footer?: ReactNode; close?: boolean; onBack?: () => void;
+export function FormScreen({ title, note, children, footer, close, onBack, bare }: {
+  title: string; note?: string; children: ReactNode; footer?: ReactNode; close?: boolean; onBack?: () => void; /** Gidilecek başka ekran yoksa geri düğmesi olmaz. */ bare?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Ambient />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: gutter, paddingTop: top + 62, paddingBottom: footer ? bottom + 104 : bottom + 32, gap: 18 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: gutter, paddingTop: top + (bare ? 34 : 62), paddingBottom: footer ? bottom + 104 : bottom + 32, gap: 18 }}>
         <View style={{ gap: 6, paddingBottom: 6 }}>
           <Txt v="title" style={{ fontSize: 36, lineHeight: 42, letterSpacing: -1.4 }}>{title}</Txt>
           {note && <Txt c={color.muted}>{note}</Txt>}
         </View>
         {children}
       </ScrollView>
-      <TopFade height={top + 92} color={color.ground} />
-      <View style={{ position: 'absolute', top: top + 6, left: 14 }}>
-        <IconButton icon={close ? X : ArrowLeft} label={close ? 'Kapat' : 'Geri'} onPress={onBack ?? goBack} />
-      </View>
+      <TopFade height={top + (bare ? 24 : 92)} color={color.ground} />
+      {!bare && (
+        <View style={{ position: 'absolute', top: top + 6, left: 14 }}>
+          <IconButton icon={close ? X : ArrowLeft} label={close ? 'Kapat' : 'Geri'} onPress={onBack ?? goBack} />
+        </View>
+      )}
       {footer && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: bottom + 14 }} pointerEvents="box-none">
           <Fade height={bottom + 150} color={color.ground} />

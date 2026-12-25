@@ -1,13 +1,13 @@
 import { type MatchSummary } from '@wimble/shared';
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shortTime } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
 import { useMe } from '@/lib/session';
 import { useLift } from '@/features/deckTone';
 import { Ambient } from '@/ui/Ambient';
-import { Button } from '@/ui/Button';
+import { Button, TextButton } from '@/ui/Button';
 import { Panel } from '@/ui/Panel';
 import { Avatar, Photo } from '@/ui/Photo';
 import { Empty, TabHeader } from '@/ui/Screen';
@@ -38,7 +38,7 @@ function ChatRow({ match: m, mine }: { match: MatchSummary; mine: boolean }) {
         <Avatar url={m.person.photo} name={m.person.name} size={62} border={m.unread ? color.accent : undefined} />
         <View style={{ flex: 1, gap: 3 }}>
           <Txt v="label" style={{ fontSize: 18 }}>{m.person.name}</Txt>
-          <Txt v={m.unread ? 'strong' : 'body'} c={m.unread ? color.ink : color.muted} numberOfLines={1} style={{ fontSize: 15 }}>{mine ? 'Sen: ' : ''}{m.lastMessage!.body}</Txt>
+          <Txt v={m.unread ? 'strong' : 'body'} c={m.unread ? color.ink : color.muted} numberOfLines={1} style={{ fontSize: 15 }}>{m.table?.waiting ? 'Seni sesli masada bekliyor' : m.farewell ? 'Nazikçe vedalaştı' : `${mine ? 'Sen: ' : ''}${m.lastMessage!.body}`}</Txt>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <Txt v="tiny" c={m.unread ? color.accent : color.muted}>{shortTime(m.lastMessage!.createdAt)}</Txt>
@@ -56,6 +56,13 @@ export default function Chats() {
   const { matches, error, refresh } = useInbox();
   const fresh = matches?.filter((m) => !m.lastMessage) ?? [];
   const chats = matches?.filter((m) => m.lastMessage) ?? [];
+  // Yanıtını bekleyenler üstte durur; vedalaşılan sohbette sıra kimsede değildir.
+  const turn = (m: MatchSummary) => !!m.table?.waiting || (m.lastMessage!.senderId !== me.id && !m.farewell);
+  const sections = [
+    { title: 'Sıra sende', data: chats.filter(turn) },
+    { title: chats.some(turn) ? 'Yanıt bekliyorsun' : 'Sohbetler', data: chats.filter((m) => !turn(m)) },
+  ].filter((s) => s.data.length);
+  const past = <View style={{ alignItems: 'center', paddingTop: 6 }}><TextButton title="Biten sohbetler" tint={color.muted} onPress={() => router.push('/biten')} /></View>;
   return (
     <View style={{ flex: 1 }}>
       <Ambient />
@@ -65,12 +72,13 @@ export default function Chats() {
       {matches?.length === 0 && (
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 + lift }}>
           <Empty title="Henüz eşleşmen yok" text="Biriyle karşılıklı beğenince sohbetiniz burada açılır." action={<Button title="Keşfet’e dön" onPress={() => router.navigate('/')} />} />
+          {past}
         </ScrollView>
       )}
       {!!matches?.length && (
         <>
-          <FlatList
-            data={chats} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingBottom: 24 + lift }}
+          <SectionList
+            sections={sections} stickySectionHeadersEnabled={false} ListFooterComponent={past} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingBottom: 24 + lift }}
             ListHeaderComponent={
               <View>
                 <TabHeader title="Mesajlar" />
@@ -80,9 +88,9 @@ export default function Chats() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: gutter }}>{fresh.map((m) => <Fresh key={m.id} match={m} />)}</ScrollView>
                   </View>
                 )}
-                {chats.length > 0 && fresh.length > 0 && <Txt v="heading" style={{ paddingHorizontal: gutter, paddingBottom: 12 }}>Sohbetler</Txt>}
               </View>
             }
+            renderSectionHeader={({ section }) => <Txt v="heading" style={{ paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 12 }}>{section.title}</Txt>}
             renderItem={({ item }) => <ChatRow match={item} mine={item.lastMessage!.senderId === me.id} />}
           />
           <TopFade height={top + 14} color={color.ground} />

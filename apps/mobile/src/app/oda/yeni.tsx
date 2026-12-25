@@ -1,4 +1,4 @@
-import { DISTRICTS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
+import { CROWDS, DISTRICTS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
 import { DoorOpen, KeyRound } from '@/ui/icons';
 import { useState } from 'react';
@@ -32,7 +32,8 @@ export default function NewRoomScreen() {
   const { enter } = useRoom();
   const [busy, setBusy] = useState(false);
   const cam = useGlass();
-  const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity });
+  const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity, crowd: 'all' });
+  const crowds = CROWDS.filter((c) => c.id !== 'women' || me.gender === 'woman');
   const set = (patch: Partial<NewRoom>) => setForm((f) => ({ ...f, ...patch }));
   const mySeat = { userId: me.id, name: me.name, age: 0, photo: me.photos[0]?.url ?? null, isOwner: true, muted: false };
 
@@ -69,6 +70,9 @@ export default function NewRoomScreen() {
             );
           })}
         </View>
+      </Section>
+      <Section title="Kimler otursun?" note={CROWDS.find((c) => c.id === form.crowd)!.text}>
+        <Chips options={crowds} value={[form.crowd]} max={1} onChange={([crowd]) => crowd && set({ crowd })} />
       </Section>
       <Section title="Hangi semt?" note="Yakındakiler odanı önce görür.">
         <Chips options={DISTRICTS} value={[form.district]} max={1} onChange={([district]) => district && set({ district })} />

@@ -110,7 +110,7 @@ export default function Discover() {
   };
 
   const rooms = useResource(api.rooms, ['room']).data;
-  const roomOf = (id: string) => rooms?.find((r) => r.seats.some((s) => s.userId === id))?.title;
+  const roomOf = (id: string) => rooms?.find((r) => !r.pair && r.seats.some((s) => s.userId === id))?.title;
   const tone = first ? toneOf(first.photos[0]?.url) : color;
   const nextTone = deck?.[1] ? toneOf(deck[1].photos[0]?.url) : tone;
   const blend = first && { id: first.id, to: nextTone, owner, drag };

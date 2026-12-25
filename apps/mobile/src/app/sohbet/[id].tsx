@@ -1,6 +1,6 @@
-import type { Candidate, MatchSummary, Message } from '@wimble/shared';
+import { FAREWELLS, PAIR_TABLE, riskOf, type Candidate, type MatchSummary, type Message, type Risk } from '@wimble/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Ellipsis, HeartCrack, User } from '@/ui/icons';
+import { ArrowLeft, CalendarCheck, Ellipsis, Hand, HeartCrack, Mic, TriangleAlert, User } from '@/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,8 +9,9 @@ import { useSafety } from '@/features/useSafety';
 import { api, errorText } from '@/lib/api';
 import { clock } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
+import { useRoom } from '@/lib/room';
 import { useLive, useMe } from '@/lib/session';
-import { Button, IconButton } from '@/ui/Button';
+import { Button, IconButton, TextButton } from '@/ui/Button';
 import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar, Photo } from '@/ui/Photo';
@@ -34,6 +35,26 @@ function Intro({ match: m }: { match: MatchSummary }) {
   );
 }
 
+const WARNINGS: Record<Risk, string> = {
+  iban: 'Bu mesajda IBAN ya da kart numarası var. Tanımadığın birine para gönderme, kart bilgini paylaşma.',
+  money: 'Bu mesajda para konusu geçiyor. Tanımadığın birine para gönderme.',
+  link: 'Bu mesajda bağlantı var. Emin değilsen açma, şifreni ya da kodunu yazma.',
+  app: 'Başka bir uygulamaya geçersen orada olanları biz göremeyiz. Tanıyana kadar burada kalmak daha güvenli.',
+};
+/** Yalnızca alıcıya görünür; mesaja bu telefonda bakılır. */
+function Warning({ risk, onReport }: { risk: Risk; onReport: () => void }) {
+  const tone = useTone();
+  return (
+    <View style={styles.warning}>
+      <TriangleAlert size={18} color={tone.ink} strokeWidth={2.3} style={{ marginTop: 1 }} />
+      <View style={{ flex: 1, alignItems: 'flex-start' }}>
+        <Txt v="small" c={tone.ink}>{WARNINGS[risk]}</Txt>
+        <View style={{ marginLeft: -12 }}><TextButton title="Şikâyet et" tint={tone.accent} onPress={onReport} /></View>
+      </View>
+    </View>
+  );
+}
+
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
@@ -47,6 +68,8 @@ export default function Chat() {
   const [error, setError] = useState<string | null>(null);
   const [person, setPerson] = useState<Candidate | null>(null);
   const [draft, setDraft] = useState('');
+  const { enter, room } = useRoom();
+  const parted = useRef(false);
   const more = useRef(true);
   const loadingMore = useRef(false);
   const input = useRef<TextInputInstance>(null);
@@ -80,7 +103,7 @@ export default function Chat() {
       setMessages((old) => old?.map((m) => (m.senderId === me.id && m.id <= event.upTo && !m.readAt ? { ...m, readAt: now } : m)) ?? null);
     }
     if (event.type === 'unmatch' && event.matchId === id) {
-      toast('Bu eşleşme sona erdi.');
+      toast(parted.current ? 'Vedan gönderildi, sohbet kapandı.' : 'Bu eşleşme sona erdi.');
       goBack();
     }
   });
@@ -101,6 +124,23 @@ export default function Chat() {
     if (sent) setMessages((old) => merge(old ?? [], [sent]));
     return !!sent;
   };
+
+  const talk = () => attempt(async () => {
+    const { id: roomId } = await api.pairTable(id);
+    if ((await enter(roomId)) === 'in') router.push(`/oda/${roomId}`);
+    await refresh();
+  });
+  const askTalk = () => {
+    if (match?.table) return void talk();
+    sheet({
+      title: `${name} ile sesli konuş`, text: `İkiniz de oturunca ${PAIR_TABLE.minutes} dakika başlar. İkiniz de isterseniz sürer.${room && !room.pair ? ' Şu anki masandan kalkarsın.' : ''}`,
+      actions: [{ label: 'Masaya çağır', icon: Mic, onPress: talk }],
+    });
+  };
+  const farewell = () => sheet({
+    title: 'Nazikçe vedalaş', text: 'Seçtiğin mesaj gider ve sohbet iki taraf için de kapanır.',
+    actions: FAREWELLS.map((f) => ({ label: f.label, onPress: () => attempt(() => { parted.current = true; return api.farewell(id, f.id).catch((e) => { parted.current = false; throw e; }); }) })),
+  });
 
   const tone = toneOf(match?.person.photo);
   const name = match?.person.name ?? '';
@@ -127,17 +167,28 @@ export default function Chat() {
             </View>
           </Pressable>
         )}
+        {match && !match.farewell && <IconButton icon={Mic} label={`${name} ile sesli konuş`} tint={tone.ink} ground={tone.raised} onPress={askTalk} />}
         {match && (
           <IconButton icon={Ellipsis} label="Seçenekler" tint={tone.ink} ground={tone.raised} onPress={() => sheet({
             title: name,
             actions: [
               { label: 'Profili gör', icon: User, onPress: () => router.push(`/kisi/${match.person.id}`) },
-              { label: 'Eşleşmeyi kaldır', icon: HeartCrack, onPress: () => sheet({ title: 'Eşleşme kaldırılsın mı?', text: 'Mesajlarınız ikinizden de silinir.', actions: [{ label: 'Eşleşmeyi kaldır', danger: true, onPress: () => attempt(() => api.unmatch(id)) }] }) },
+              ...(match.farewell ? [] : [
+                { label: 'Buluşma planla', icon: CalendarCheck, onPress: () => router.push(`/bulusma/${match.id}`) },
+                { label: 'Nazikçe vedalaş', icon: Hand, onPress: farewell },
+              ]),
+              { label: 'Eşleşmeyi kaldır', icon: HeartCrack, onPress: () => sheet({ title: 'Eşleşme kaldırılsın mı?', text: 'Sohbet ikinizden de kalkar. 30 gün boyunca Biten sohbetler’den onu şikâyet edebilirsin.', actions: [{ label: 'Eşleşmeyi kaldır', danger: true, onPress: () => attempt(() => api.unmatch(id)) }] }) },
               ...safety(match.person, () => {}),
             ],
           })} />
         )}
       </View>
+      {match?.table?.waiting && !match.farewell && room?.id !== match.table.roomId && (
+        <View style={[styles.invite, { backgroundColor: alpha(tone.card, 0.5) }]}>
+          <Txt v="strong" c={tone.ink} style={{ flex: 1 }}>{name} seni sesli masada bekliyor</Txt>
+          <Button compact title="Otur" onPress={() => void talk()} />
+        </View>
+      )}
       {error && !messages && <Empty title="Sohbet açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}
       {!messages && !error && <ActivityIndicator style={{ flex: 1 }} color={tone.ink} />}
       {messages?.length === 0 && (
@@ -158,18 +209,21 @@ export default function Chat() {
           renderItem={({ item: m, index }) => {
             const mine = m.senderId === me.id;
             const last = list[index - 1]?.senderId !== m.senderId;
+            const risk = mine ? null : riskOf(m.body);
             return (
               <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginBottom: last ? 10 : 3 }}>
                 <View style={[styles.bubble, { backgroundColor: mine ? tone.accent : alpha(tone.raised, 0.86) }, last && (mine ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 })]}>
                   <Txt c={mine ? tone.onAccent : tone.ink}>{m.body}</Txt>
                 </View>
+                {risk && match && <Warning risk={risk} onReport={() => safety(match.person, () => {})[0]!.onPress()} />}
                 {last && <Txt v="tiny" c={tone.muted} style={{ marginTop: 3, marginHorizontal: 6 }}>{clock(m.createdAt)}{m.id === lastRead ? ', görüldü' : ''}</Txt>}
               </View>
             );
           }}
         />
       )}
-      {messages && <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: bottom + 8 }}><Composer ref={input} value={draft} onChange={setDraft} onSend={send} placeholder={name ? `${name} için yaz` : 'Mesaj yaz'} /></View>}
+      {messages && match?.farewell && <View style={{ padding: 20, paddingBottom: bottom + 20, gap: 12 }}><Txt center c={tone.muted}>{name} nazikçe vedalaştı. Bu sohbet kapandı.</Txt><Button kind="quiet" title="Sohbeti kaldır" onPress={() => attempt(() => api.unmatch(id))} /></View>}
+      {messages && !match?.farewell && <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: bottom + 8 }}><Composer ref={input} value={draft} onChange={setDraft} onSend={send} placeholder={name ? `${name} için yaz` : 'Mesaj yaz'} /></View>}
     </KeyboardAvoidingView>
     </ToneProvider>
   );
@@ -179,5 +233,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingBottom: 9 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   bubble: { maxWidth: '80%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 22 },
+  warning: { flexDirection: 'row', gap: 9, maxWidth: '86%', paddingHorizontal: 6, paddingTop: 8 },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 10 },
   intro: { alignItems: 'center', gap: 4, paddingTop: 26, paddingBottom: 22 },
 });

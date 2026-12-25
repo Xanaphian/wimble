@@ -1,5 +1,5 @@
 import { type BottomTabBarProps, Tabs } from 'expo-router/js-tabs';
-import { Armchair, Flame, MessageCircle, User, type LucideIcon } from '@/ui/icons';
+import { Armchair, Flame, Heart, MessageCircle, User, type LucideIcon } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -17,6 +17,7 @@ import { Txt } from '@/ui/Txt';
 
 const TABS: Record<string, { label: string; icon: LucideIcon }> = {
   index: { label: 'Keşfet', icon: Flame },
+  begenenler: { label: 'Beğenenler', icon: Heart },
   odalar: { label: 'Odalar', icon: Armchair },
   mesajlar: { label: 'Mesajlar', icon: MessageCircle },
   profil: { label: 'Profil', icon: User },
@@ -26,13 +27,13 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
   const cam = useGlass();
   const c = cam ? tone.ink : on ? tone.onChosen : tone.muted;
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} yeni` : label} onPress={onPress} style={[styles.tab, on && { flex: 2.5, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
       {cam && on && <Glass radius={22} tint={tinted(tone)} />}
       <View>
         <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
-        {badge > 0 && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
+        {badge > 0 && !on && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
       </View>
-      {on && <Txt v="small" c={c}>{label}</Txt>}
+      {on && <Txt v="small" c={c} numberOfLines={1}>{label}</Txt>}
     </Pressable>
   );
 }
@@ -44,7 +45,8 @@ function Fill({ from, clear, style, children }: { from: 'ground' | 'raised'; cle
 
 function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { deck: Deck | null }) {
   const { bottom } = useSafeAreaInsets();
-  const { unread } = useInbox();
+  const { unread, likes } = useInbox();
+  const badges: Record<string, number> = { mesajlar: unread, begenenler: likes?.items.length ?? 0 };
   // Keşfet'te menü, kartın zeminiyle tek parça görünsün diye o kişinin tonunu alır.
   const here = state.routes[state.index]?.name === 'index' ? deck : null;
   const tone = here?.tone ?? color;
@@ -62,7 +64,7 @@ function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { d
           const tab = TABS[route.name];
           if (!tab) return null;
           return (
-            <Tab key={route.key} {...tab} tone={tone} on={state.index === i} badge={route.name === 'mesajlar' ? unread : 0}
+            <Tab key={route.key} {...tab} tone={tone} on={state.index === i} badge={badges[route.name] ?? 0}
               onPress={() => {
                 haptic.select();
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -84,6 +86,7 @@ export default function TabsLayout() {
     <DeckTone.Provider value={setDeck}>
       <Tabs tabBar={(props) => <TabBar {...props} deck={deck} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}>
         <Tabs.Screen name="index" />
+        <Tabs.Screen name="begenenler" />
         <Tabs.Screen name="odalar" />
         <Tabs.Screen name="mesajlar" />
         <Tabs.Screen name="profil" />
