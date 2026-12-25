@@ -17,7 +17,9 @@ let counter = 1;
 
 function km(a: DistrictId, b: DistrictId) {
   const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
-  return Math.round(Math.hypot((x.lat - y.lat) * 111, (x.lng - y.lng) * 84));
+  const rad = Math.PI / 180;
+  const h = Math.sin(((x.lat - y.lat) * rad) / 2) ** 2 + Math.cos(x.lat * rad) * Math.cos(y.lat * rad) * Math.sin(((x.lng - y.lng) * rad) / 2) ** 2;
+  return Math.round(12_742 * Math.asin(Math.sqrt(h)));
 }
 
 const people: Candidate[] = PEOPLE.map((p, i) => ({

@@ -47,7 +47,7 @@ export default function EditProfile() {
       <Section title="Sorular"><PromptEditor {...props} /></Section>
       <Section title="Aradığın"><IntentPicker {...props} /></Section>
       <Section title="İlgi alanların" note={`${form.interests.length}/${LIMITS.maxInterests} seçtin.`}><InterestPicker {...props} /></Section>
-      <Section title="Semtin"><DistrictPicker {...props} /></Section>
+      <Section title="Bulunduğun yer"><DistrictPicker {...props} /></Section>
       <Section title="Sen"><GenderPicker {...props} /></Section>
     </FormScreen>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { call, live, person, useApp } from './helpers.ts';
+import { ANYWHERE } from '@wimble/shared';
+import { call, live, person, profile, useApp } from './helpers.ts';
 
 useApp();
 const names = (list: { name: string }[]) => list.map((p) => p.name).sort();
@@ -16,6 +17,17 @@ describe('keşfet', () => {
     await person('Uzak', { gender: 'man', district: 'sariyer' });
     await person('Beni yaşlı bulan', { gender: 'man', ...wants(['woman'], { maxAge: 20 }) });
     expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Uygun']);
+  });
+
+  test('sınırsız uzaklıkta başka şehirdekiler de çıkar', async () => {
+    const reach = (maxKm: number) => ({ filters: { minAge: 18, maxAge: 99, maxKm, interestedIn: ['woman'] } });
+    const me = await person('Ben', reach(200));
+    await person('Bursalı', { district: 'bursa' });
+    await person('Vanlı', { district: 'van' });
+    expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Bursalı']);
+    expect((await call('PUT', '/me', me.token, profile({ name: 'Ben', ...reach(ANYWHERE) }))).status).toBe(200);
+    expect(names((await call('GET', '/discover', me.token)).body)).toEqual(['Bursalı', 'Vanlı']);
+    expect((await call('PUT', '/me', me.token, profile({ name: 'Ben', ...reach(ANYWHERE + 1) }))).status).toBe(400);
   });
 
   test('kaydırılan kişi bir daha çıkmaz, geri alınca döner', async () => {

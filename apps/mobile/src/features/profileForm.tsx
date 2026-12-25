@@ -1,7 +1,8 @@
 import {
-  DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS, labelOf, type Me, type ProfileInput,
+  GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS, labelOf, type Me, type ProfileInput,
 } from '@wimble/shared';
 import * as ImagePicker from 'expo-image-picker';
+import { PlacePicker } from '@/features/PlacePicker';
 import { Plus, Star, Trash2, X } from '@/ui/icons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -33,7 +34,7 @@ export const InterestedInPicker = ({ value, onChange }: Props) => (
 export const IntentPicker = ({ value, onChange }: Props) =>
   <Chips options={INTENTS} value={[value.intent]} max={1} onChange={([intent]) => intent && onChange({ intent })} />;
 export const DistrictPicker = ({ value, onChange }: Props) =>
-  <Chips options={DISTRICTS} value={[value.district]} max={1} onChange={([district]) => district && onChange({ district })} />;
+  <PlacePicker value={value.district} onChange={(district) => onChange({ district })} />;
 export const InterestPicker = ({ value, onChange }: Props) =>
   <Chips options={INTERESTS.map((i) => ({ id: i as string, label: i }))} value={value.interests} max={LIMITS.maxInterests} onChange={(interests) => onChange({ interests })} />;
 

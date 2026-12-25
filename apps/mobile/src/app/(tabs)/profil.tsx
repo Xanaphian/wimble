@@ -1,4 +1,4 @@
-import { ageFrom, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
+import { ageFrom, ANYWHERE, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
 import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
@@ -135,7 +135,7 @@ export default function Profile() {
             <Toggle label="Cam düğmeler" note="Deneme görünümü" on={glass} onChange={setGlass} />
           </Panel>
           <Panel style={styles.list}>
-            <Row icon={SlidersHorizontal} label="Kimi göreceğin" value={`${who}, ${minAge}–${maxAge} yaş, ${maxKm} km`} onPress={() => router.push('/suzgec')} />
+            <Row icon={SlidersHorizontal} label="Kimi göreceğin" value={`${who}, ${minAge}–${maxAge} yaş, ${maxKm >= ANYWHERE ? 'her yer' : `${maxKm} km`}`} onPress={() => router.push('/suzgec')} />
             <Row icon={Heart} label="Wimble Plus" value={me.plusUntil ? `${longDate(me.plusUntil)} gününe kadar açık` : 'Seni beğenen herkesi gör'} onPress={() => router.push('/plus')} />
             <Row icon={BadgeCheck} label="Selfie doğrulama" value={me.verified ? 'Profilin onaylı' : me.selfie === 'waiting' ? 'İnceleniyor' : 'Profilindeki kişi olduğunu göster'} onPress={() => router.push('/selfie')} />
             <Row icon={ImageUp} label="Bu benim fotoğrafım" value="Biri fotoğrafını kullanıyorsa bildir" onPress={() => router.push('/fotografim')} />

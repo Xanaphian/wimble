@@ -34,7 +34,7 @@ export const PEOPLE: DemoPerson[] = [
     prompts: [{ id: 'table', answer: 'En son hangi filmden yarıda çıktın?' }, { id: 'sunday', answer: 'Erken koşu, uzun simit kuyruğu, daha uzun film.' }],
   },
   {
-    name: 'Elif', photo: 'elif', hue: 45, age: 28, gender: 'woman', intent: 'casual', district: 'karakoy',
+    name: 'Elif', photo: 'elif', hue: 45, age: 28, gender: 'woman', intent: 'casual', district: 'izmir',
     bio: 'Pastacıyım, yani sabah beşte uyanığım. Akşam planı teklif ederken bunu hesaba kat.',
     interests: ['Yemek yapmak', 'Dans', 'Bisiklet', 'Seyahat', 'Dizi'],
     prompts: [{ id: 'green', answer: 'Son dilimi bana bırakıyorsan.' }, { id: 'secret', answer: 'Kokudan un markası bilirim.' }],
@@ -58,7 +58,7 @@ export const PEOPLE: DemoPerson[] = [
     prompts: [{ id: 'sunday', answer: 'Fener’de kahvaltı, atölyede radyo.' }, { id: 'secret', answer: 'Annemden iyi mantı kapatırım, ona söylemeyin.' }],
   },
   {
-    name: 'Selin', photo: 'selin', hue: 55, age: 24, gender: 'woman', intent: 'friends', district: 'sisli',
+    name: 'Selin', photo: 'selin', hue: 55, age: 24, gender: 'woman', intent: 'friends', district: 'ankara',
     bio: 'Tıp öğrencisiyim. Uyku düzenim yok ama sohbetim var.',
     interests: ['Podcast', 'Dizi', 'Koşu', 'Konser', 'Gönüllülük'],
     prompts: [{ id: 'green', answer: 'Sesli mesajı iki dakikayı geçmiyorsa.' }, { id: 'song', answer: 'Manuş Baba’dan ne çıkarsa.' }],

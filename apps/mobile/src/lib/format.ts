@@ -13,7 +13,7 @@ export function closesIn(iso: string, now = Date.now()): string {
   const minutes = Math.max(0, Math.round((new Date(iso).getTime() - now) / 60_000));
   return minutes >= 60 ? `${Math.floor(minutes / 60)} sa kaldı` : `${minutes} dk kaldı`;
 }
-export const distance = (km: number) => (km < 1 ? 'Aynı semtte' : `${km} km uzakta`);
+export const distance = (km: number) => (km < 1 ? 'Çok yakınında' : `${km} km uzakta`);
 
 /** "3 sa 12 dk", "8 dk" */
 export function timeUntil(iso: string, now = Date.now()): string {

@@ -83,8 +83,8 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
           </View>
           <View style={styles.content}>
             <View style={[styles.facts, { backgroundColor: tone.raised }]}>
-              <Fact first label="Semt" value={labelOf(DISTRICTS, person.district)} />
-              {km !== undefined && <Fact label="Uzaklık" value={km >= 1 ? `${km} km` : 'Aynı semt'} />}
+              <Fact first label="Nerede" value={labelOf(DISTRICTS, person.district)} />
+              {km !== undefined && <Fact label="Uzaklık" value={km >= 1 ? `${km} km` : 'Çok yakın'} />}
               <Fact wide label="Aradığı" value={labelOf(INTENTS, person.intent)} />
             </View>
             {!!person.bio && <Txt c={tone.ink} style={styles.bio}>{person.bio}</Txt>}

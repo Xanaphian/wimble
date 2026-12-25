@@ -100,11 +100,7 @@ export const ROOM_TOPICS = [
 ] as const;
 export type RoomTopic = (typeof ROOM_TOPICS)[number]['id'];
 
-/**
- * Konum yalnızca semt düzeyinde tutulur. Koordinatlar semtin merkezidir,
- * kişinin kendi konumu hiçbir zaman alınmaz.
- */
-export const DISTRICTS = [
+const ISTANBUL = [
   { id: 'kadikoy', label: 'Kadıköy', lat: 40.9903, lng: 29.0275 },
   { id: 'moda', label: 'Moda', lat: 40.9795, lng: 29.0256 },
   { id: 'besiktas', label: 'Beşiktaş', lat: 41.043, lng: 29.0094 },
@@ -122,6 +118,98 @@ export const DISTRICTS = [
   { id: 'sariyer', label: 'Sarıyer', lat: 41.1663, lng: 29.0503 },
   { id: 'kartal', label: 'Kartal', lat: 40.8886, lng: 29.1856 },
 ] as const;
+const CITIES = [
+  { id: 'adana', label: 'Adana', lat: 37.0, lng: 35.3213 },
+  { id: 'adiyaman', label: 'Adıyaman', lat: 37.7648, lng: 38.2786 },
+  { id: 'afyon', label: 'Afyonkarahisar', lat: 38.7638, lng: 30.5403 },
+  { id: 'agri', label: 'Ağrı', lat: 39.7191, lng: 43.0503 },
+  { id: 'aksaray', label: 'Aksaray', lat: 38.3687, lng: 34.037 },
+  { id: 'amasya', label: 'Amasya', lat: 40.6499, lng: 35.8353 },
+  { id: 'ankara', label: 'Ankara', lat: 39.9208, lng: 32.8541 },
+  { id: 'antalya', label: 'Antalya', lat: 36.8969, lng: 30.7133 },
+  { id: 'ardahan', label: 'Ardahan', lat: 41.1105, lng: 42.7022 },
+  { id: 'artvin', label: 'Artvin', lat: 41.1828, lng: 41.8183 },
+  { id: 'aydin', label: 'Aydın', lat: 37.856, lng: 27.8416 },
+  { id: 'balikesir', label: 'Balıkesir', lat: 39.6484, lng: 27.8826 },
+  { id: 'bartin', label: 'Bartın', lat: 41.6344, lng: 32.3375 },
+  { id: 'batman', label: 'Batman', lat: 37.8812, lng: 41.1351 },
+  { id: 'bayburt', label: 'Bayburt', lat: 40.2552, lng: 40.2249 },
+  { id: 'bilecik', label: 'Bilecik', lat: 40.1501, lng: 29.9831 },
+  { id: 'bingol', label: 'Bingöl', lat: 38.8854, lng: 40.498 },
+  { id: 'bitlis', label: 'Bitlis', lat: 38.4006, lng: 42.1095 },
+  { id: 'bolu', label: 'Bolu', lat: 40.7395, lng: 31.6116 },
+  { id: 'burdur', label: 'Burdur', lat: 37.7203, lng: 30.2908 },
+  { id: 'bursa', label: 'Bursa', lat: 40.1885, lng: 29.061 },
+  { id: 'canakkale', label: 'Çanakkale', lat: 40.1553, lng: 26.4142 },
+  { id: 'cankiri', label: 'Çankırı', lat: 40.6013, lng: 33.6134 },
+  { id: 'corum', label: 'Çorum', lat: 40.5506, lng: 34.9556 },
+  { id: 'denizli', label: 'Denizli', lat: 37.7765, lng: 29.0864 },
+  { id: 'diyarbakir', label: 'Diyarbakır', lat: 37.9144, lng: 40.2306 },
+  { id: 'duzce', label: 'Düzce', lat: 40.8438, lng: 31.1565 },
+  { id: 'edirne', label: 'Edirne', lat: 41.6771, lng: 26.5557 },
+  { id: 'elazig', label: 'Elazığ', lat: 38.681, lng: 39.2264 },
+  { id: 'erzincan', label: 'Erzincan', lat: 39.75, lng: 39.5 },
+  { id: 'erzurum', label: 'Erzurum', lat: 39.9043, lng: 41.2679 },
+  { id: 'eskisehir', label: 'Eskişehir', lat: 39.7767, lng: 30.5206 },
+  { id: 'gaziantep', label: 'Gaziantep', lat: 37.0662, lng: 37.3833 },
+  { id: 'giresun', label: 'Giresun', lat: 40.9128, lng: 38.3895 },
+  { id: 'gumushane', label: 'Gümüşhane', lat: 40.4386, lng: 39.5086 },
+  { id: 'hakkari', label: 'Hakkâri', lat: 37.5744, lng: 43.7408 },
+  { id: 'hatay', label: 'Hatay', lat: 36.2021, lng: 36.16 },
+  { id: 'igdir', label: 'Iğdır', lat: 39.9237, lng: 44.045 },
+  { id: 'isparta', label: 'Isparta', lat: 37.7648, lng: 30.5566 },
+  { id: 'izmir', label: 'İzmir', lat: 38.4237, lng: 27.1428 },
+  { id: 'kahramanmaras', label: 'Kahramanmaraş', lat: 37.5753, lng: 36.9228 },
+  { id: 'karabuk', label: 'Karabük', lat: 41.2061, lng: 32.6204 },
+  { id: 'karaman', label: 'Karaman', lat: 37.1759, lng: 33.2287 },
+  { id: 'kars', label: 'Kars', lat: 40.6013, lng: 43.0975 },
+  { id: 'kastamonu', label: 'Kastamonu', lat: 41.3887, lng: 33.7827 },
+  { id: 'kayseri', label: 'Kayseri', lat: 38.7205, lng: 35.4826 },
+  { id: 'kilis', label: 'Kilis', lat: 36.7184, lng: 37.1212 },
+  { id: 'kirikkale', label: 'Kırıkkale', lat: 39.8468, lng: 33.5153 },
+  { id: 'kirklareli', label: 'Kırklareli', lat: 41.7351, lng: 27.2252 },
+  { id: 'kirsehir', label: 'Kırşehir', lat: 39.1425, lng: 34.1709 },
+  { id: 'kocaeli', label: 'Kocaeli', lat: 40.7654, lng: 29.9408 },
+  { id: 'konya', label: 'Konya', lat: 37.8746, lng: 32.4932 },
+  { id: 'kutahya', label: 'Kütahya', lat: 39.42, lng: 29.9857 },
+  { id: 'malatya', label: 'Malatya', lat: 38.3552, lng: 38.3095 },
+  { id: 'manisa', label: 'Manisa', lat: 38.6191, lng: 27.4289 },
+  { id: 'mardin', label: 'Mardin', lat: 37.3122, lng: 40.7351 },
+  { id: 'mersin', label: 'Mersin', lat: 36.8121, lng: 34.6415 },
+  { id: 'mugla', label: 'Muğla', lat: 37.2153, lng: 28.3636 },
+  { id: 'mus', label: 'Muş', lat: 38.7346, lng: 41.491 },
+  { id: 'nevsehir', label: 'Nevşehir', lat: 38.6244, lng: 34.7239 },
+  { id: 'nigde', label: 'Niğde', lat: 37.9698, lng: 34.6766 },
+  { id: 'ordu', label: 'Ordu', lat: 40.9862, lng: 37.8797 },
+  { id: 'osmaniye', label: 'Osmaniye', lat: 37.0746, lng: 36.2464 },
+  { id: 'rize', label: 'Rize', lat: 41.0255, lng: 40.5177 },
+  { id: 'sakarya', label: 'Sakarya', lat: 40.7731, lng: 30.3948 },
+  { id: 'samsun', label: 'Samsun', lat: 41.2867, lng: 36.33 },
+  { id: 'sanliurfa', label: 'Şanlıurfa', lat: 37.1674, lng: 38.7955 },
+  { id: 'siirt', label: 'Siirt', lat: 37.9333, lng: 41.95 },
+  { id: 'sinop', label: 'Sinop', lat: 42.0264, lng: 35.1551 },
+  { id: 'sirnak', label: 'Şırnak', lat: 37.5164, lng: 42.4611 },
+  { id: 'sivas', label: 'Sivas', lat: 39.7477, lng: 37.0179 },
+  { id: 'tekirdag', label: 'Tekirdağ', lat: 40.978, lng: 27.511 },
+  { id: 'tokat', label: 'Tokat', lat: 40.3167, lng: 36.55 },
+  { id: 'trabzon', label: 'Trabzon', lat: 41.0027, lng: 39.7168 },
+  { id: 'tunceli', label: 'Tunceli', lat: 39.1062, lng: 39.5483 },
+  { id: 'usak', label: 'Uşak', lat: 38.6823, lng: 29.4082 },
+  { id: 'van', label: 'Van', lat: 38.5012, lng: 43.373 },
+  { id: 'yalova', label: 'Yalova', lat: 40.6549, lng: 29.2842 },
+  { id: 'yozgat', label: 'Yozgat', lat: 39.8181, lng: 34.8147 },
+  { id: 'zonguldak', label: 'Zonguldak', lat: 41.4564, lng: 31.7987 },
+] as const;
+/**
+ * Konum yalnızca semt ya da şehir düzeyinde tutulur. Koordinatlar oranın merkezidir,
+ * kişinin kendi konumu hiçbir zaman alınmaz.
+ */
+export const DISTRICTS = [...ISTANBUL, ...CITIES] as const;
+export const inIstanbul = (id: DistrictId) => ISTANBUL.some((d) => d.id === id);
+
+/** Uzaklık filtresinin durakları. Sonuncusu sınırsızdır: dünyadaki en uzak iki noktanın arasından büyüktür. */
+export const ANYWHERE = 20_100;
+export const DISTANCES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500, 750, 1000, ANYWHERE] as const;
 export type DistrictId = (typeof DISTRICTS)[number]['id'];
 
 export const REPORT_REASONS = [

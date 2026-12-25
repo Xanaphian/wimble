@@ -3,7 +3,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import {
-  ageFrom, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
+  ageFrom, ANYWHERE, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
   type Candidate, type Gender, type Intent, type Me, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
 } from '@wimble/shared';
 import sharp from 'sharp';
@@ -30,7 +30,7 @@ const profileSchema = z.object({
   filters: z.object({
     minAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
-    maxKm: z.number().int().min(1).max(200),
+    maxKm: z.number().int().min(1).max(ANYWHERE),
     interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.'),
   }).refine((f) => f.minAge <= f.maxAge, 'Yaş aralığını kontrol et.'),
 });

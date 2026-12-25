@@ -1,4 +1,4 @@
-import { GENDERS, LIMITS, type Filters } from '@wimble/shared';
+import { ANYWHERE, DISTANCES, GENDERS, LIMITS, type Filters } from '@wimble/shared';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { useAttempt } from '@/ui/Overlay';
 import { goBack } from '@/ui/Screen';
 import { Slider } from '@/ui/Slider';
 import { color, font, gutter, relief, themed } from '@/ui/theme';
+import { Fade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 const Row = ({ title, value }: { title: string; value: string }) => (
@@ -29,7 +30,10 @@ export default function FiltersScreen() {
   const cam = useGlass();
   const attempt = useAttempt();
   const { top, bottom } = useSafeAreaInsets();
-  const width = Math.min(useWindowDimensions().width, 480);
+  const window = useWindowDimensions();
+  const width = Math.min(window.width, 480);
+  // Kısa ekranda harita küçülür ki kaydırıcılar düğmenin altında kalmasın.
+  const map = Math.max(170, Math.min(280, window.height - top - bottom - 490));
   const [form, setForm] = useState(() => toInput(me));
   const [busy, setBusy] = useState(false);
   const { filters } = form;
@@ -43,15 +47,19 @@ export default function FiltersScreen() {
     setMe(saved);
     goBack();
   };
+  const anywhere = maxKm >= ANYWHERE;
+  const far = (km: number) => (km >= ANYWHERE ? 'Sınırsız' : `${km} km`);
+  // Kayıtlı uzaklık duraklardan biri değilse en yakını tutulur.
+  const stop = DISTANCES.reduce((best, d, i) => (Math.abs(d - maxKm) < Math.abs(DISTANCES[best]! - maxKm) ? i : best), 0);
   const picked = GENDERS.filter((g) => interestedIn.includes(g.id)).map((g) => g.plural.toLocaleLowerCase('tr'));
   const who = picked.length === GENDERS.length ? 'herkes' : picked.join(' ve ');
   const ages = minAge === LIMITS.minAge && maxAge === LIMITS.maxAge ? 'her yaştan' : `${minAge}–${maxAge} yaş arası`;
   return (
     <View style={{ flex: 1, backgroundColor: color.ground }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <CityMap width={width} height={top + 280} top={top} district={form.district} photo={me.photos[0]?.url ?? null} name={me.name} km={maxKm} min={5} step={5} onChange={(n) => set({ maxKm: n })} />
+        <CityMap width={width} height={top + map} top={top} district={form.district} photo={me.photos[0]?.url ?? null} name={me.name} km={maxKm} onChange={(n) => set({ maxKm: n })} />
         <Txt v="title" center style={styles.sentence}>
-          {who ? <><Txt style={styles.soft}>{maxKm} km içinde, {ages}{'\n'}</Txt>{who}</> : 'Kimi görmek istediğini seç'}
+          {who ? <><Txt style={styles.soft}>{anywhere ? 'Her yerden' : `${maxKm} km içinde`}, {ages}{'\n'}</Txt>{who}</> : 'Kimi görmek istediğini seç'}
         </Txt>
         <View style={[styles.sheet, { paddingBottom: bottom + 92 }]}>
           <Ambient />
@@ -74,13 +82,13 @@ export default function FiltersScreen() {
             <Slider label={['En küçük yaş', 'En büyük yaş']} value={[minAge, maxAge]} min={LIMITS.minAge} max={LIMITS.maxAge} gap={2} onChange={([a, b]) => set({ minAge: a!, maxAge: b! })} />
           </View>
           <View>
-            <Row title="Uzaklık" value={`${maxKm} km`} />
-            <Slider label={['En fazla uzaklık']} value={[maxKm]} min={5} max={100} step={5} format={(n) => `${n} km`} onChange={([n]) => set({ maxKm: n! })} />
+            <Row title="Uzaklık" value={far(maxKm)} />
+            <Slider label={['En fazla uzaklık']} value={[stop]} min={0} max={DISTANCES.length - 1} format={(i) => far(DISTANCES[i]!)} onChange={([i]) => set({ maxKm: DISTANCES[i!]! })} />
           </View>
           <Txt v="small" c={color.muted}>Odalarda filtre yok, herkese açık.</Txt>
         </View>
       </ScrollView>
-      <View style={[styles.footer, !cam && { backgroundColor: color.card }, { paddingBottom: bottom + 14 }]}><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>
+      <View style={[styles.footer, { paddingBottom: bottom + 14 }]} pointerEvents="box-none"><Fade height={bottom + 118} color={color.card} /><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>
       <View style={{ position: 'absolute', left: 14, top: top + 8 }}><IconButton icon={X} label="Kapat" ground={color.raised} onPress={() => goBack()} /></View>
     </View>
   );

@@ -1,8 +1,9 @@
-import { CROWDS, DISTRICTS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
+import { CROWDS, LIMITS, ROOM_RULES, ROOM_TOPICS, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
 import { DoorOpen, KeyRound } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { PlacePicker } from '@/features/PlacePicker';
 import { MiniTable } from '@/features/Table';
 import { api, type NewRoom } from '@/lib/api';
 import { useRoom } from '@/lib/room';
@@ -74,8 +75,8 @@ export default function NewRoomScreen() {
       <Section title="Kimler otursun?" note={CROWDS.find((c) => c.id === form.crowd)!.text}>
         <Chips options={crowds} value={[form.crowd]} max={1} onChange={([crowd]) => crowd && set({ crowd })} />
       </Section>
-      <Section title="Hangi semt?" note="Yakındakiler odanı önce görür.">
-        <Chips options={DISTRICTS} value={[form.district]} max={1} onChange={([district]) => district && set({ district })} />
+      <Section title="Nerede?" note="Yakındakiler odanı önce görür.">
+        <PlacePicker value={form.district} onChange={(district) => set({ district })} />
       </Section>
     </FormScreen>
   );
