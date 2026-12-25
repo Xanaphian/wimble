@@ -4,6 +4,7 @@ export { default as Armchair } from 'lucide-react-native/icons/armchair';
 export { default as ArrowLeft } from 'lucide-react-native/icons/arrow-left';
 export { default as ArrowUp } from 'lucide-react-native/icons/arrow-up';
 export { default as Ban } from 'lucide-react-native/icons/ban';
+export { default as Check } from 'lucide-react-native/icons/check';
 export { default as ChevronDown } from 'lucide-react-native/icons/chevron-down';
 export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
 export { default as ChevronUp } from 'lucide-react-native/icons/chevron-up';

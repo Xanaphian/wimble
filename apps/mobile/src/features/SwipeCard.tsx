@@ -44,7 +44,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
             <Pressable accessibilityRole="button" accessibilityLabel="Sonraki fotoğraf" style={{ flex: 1 }} onPress={() => move(1)} />
           </View>
         )}
-        <Curve width={width} height={ACTIONS + 166} depth={44} fade={66} tone={tone} />
+        <Curve width={width} height={ACTIONS + 146} depth={62} shadow={46} tone={tone} />
         {count > 1 && (
           <View style={[styles.bars, { top: top + 8 }]} pointerEvents="none">
             {person.photos.map((p, i) => <View key={p.id} style={[styles.bar, i === index && { backgroundColor: '#fff' }]} />)}
@@ -211,7 +211,7 @@ export function Pull({ motion, side, style, children }: { motion: Motion; side: 
 
 const styles = StyleSheet.create({
   card: { flex: 1, overflow: 'hidden' },
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: ACTIONS + 40 },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: ACTIONS + 30 },
   bars: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 5 },
   bar: { flex: 1, height: 3.5, borderRadius: 2, backgroundColor: 'rgba(12,14,18,0.4)' },
   tags: { position: 'absolute', left: 16, right: 120, alignItems: 'flex-start', gap: 8 },

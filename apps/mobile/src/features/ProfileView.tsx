@@ -1,15 +1,16 @@
 import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile } from '@wimble/shared';
-import { Ellipsis, MapPin, Search, X } from '@/ui/icons';
+import { Check, Ellipsis, X } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '@/lib/appearance';
 import { distance } from '@/lib/format';
+import { useMe } from '@/lib/session';
 import { glass, IconButton } from '@/ui/Button';
-import { Photo } from '@/ui/Photo';
+import { Avatar, Photo } from '@/ui/Photo';
 import { StatusBar } from '@/ui/StatusBar';
-import { gutter, radius, toneOf } from '@/ui/theme';
-import { Curve, ToneProvider, TopShade, useTone } from '@/ui/tone';
+import { font, gutter, radius, relief, toneOf } from '@/ui/theme';
+import { Fade, ToneProvider, TopShade, useTone } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 export const placeOf = (person: Pick<PublicProfile, 'district'>, km?: number) =>
@@ -25,70 +26,130 @@ export function PromptCard({ id, answer }: { id: string; answer: string }) {
   );
 }
 
-/** Profilin tamamı, kişinin kendi tonunda. Bölüm bölüm okunur: fotoğraf, söz, fotoğraf, söz. */
+/** Kişinin kendi ağzından: yüzünün yanında konuşma balonu. */
+function Speech({ id, answer, photo, name }: { id: string; answer: string; photo: string | null; name: string }) {
+  const tone = useTone();
+  return (
+    <View style={styles.speech}>
+      <Avatar url={photo} name={name} size={44} />
+      <View style={[styles.bubble, { backgroundColor: tone.accent }]}>
+        <Txt v="small" c={tone.onAccent} style={{ opacity: 0.8 }}>{labelOf(PROMPTS, id)}</Txt>
+        <Txt v="title" c={tone.onAccent} style={{ fontSize: 25, lineHeight: 30, letterSpacing: -0.7 }}>{answer}</Txt>
+      </View>
+    </View>
+  );
+}
+
+function Fact({ label, value, first, wide }: { label: string; value: string; first?: boolean; wide?: boolean }) {
+  const tone = useTone();
+  return (
+    <View style={[styles.fact, wide && { flex: 1.35 }, !first && { borderLeftWidth: 1, borderColor: tone.line }]}>
+      <Txt v="tiny" c={tone.muted}>{label}</Txt>
+      <Txt v="strong" c={tone.ink} numberOfLines={2} style={{ lineHeight: 20 }}>{value}</Txt>
+    </View>
+  );
+}
+
+/** Profilin tamamı, dergi sayfası gibi: büyük kapak, künye, kendi sözleri, sözlerle iç içe fotoğraflar. */
 export function ProfileView({ person, km, onClose, onMore, actions }: { person: PublicProfile; km?: number; onClose: () => void; onMore?: () => void; actions?: ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
-  const width = Math.min(useWindowDimensions().width, 480);
+  const window = useWindowDimensions();
+  const width = Math.min(window.width, 480);
+  const me = useMe();
+  const { scheme } = useAppearance();
   const [cover, ...rest] = person.photos;
   const [firstPrompt, ...prompts] = person.prompts;
   const tone = toneOf(cover?.url);
-  const height = width * 1.16;
-  const { scheme } = useAppearance();
-  // Saat ve pil fotoğrafın üstünde beyaz, fotoğraf yukarı kayınca temanın renginde.
+  const height = Math.round(Math.min(width * 1.32, window.height * 0.68));
+  // Kapak yukarı kayınca ad üst çubuğa geçer; saat ve pil de temanın rengine döner.
   const [past, setPast] = useState(false);
+  const shared = person.id === me.id ? [] : person.interests.filter((i) => me.interests.includes(i));
+  const interests = [...shared, ...person.interests.filter((i) => !shared.includes(i))];
+  const tint = past ? tone.ink : '#fff';
+  const ground = past ? tone.raised : glass;
   return (
     <ToneProvider tone={tone}>
       <View style={{ flex: 1, backgroundColor: tone.ground }}>
         <StatusBar style={past && scheme === 'light' ? 'dark' : 'light'} />
-        <ScrollView scrollEventThrottle={32} onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > height - 90)} contentContainerStyle={{ paddingBottom: (actions ? 108 : 32) + bottom }}>
+        <ScrollView scrollEventThrottle={32} onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > height - top - 120)} contentContainerStyle={{ paddingBottom: (actions ? 116 : 32) + bottom }}>
           <View style={{ height }}>
-            <Photo url={cover?.url ?? null} name={person.name} style={{ height: height - 4 }} />
+            <Photo url={cover?.url ?? null} name={person.name} style={{ height }} />
             <TopShade height={top + 64} />
-            <Curve width={width} height={150} depth={52} fade={98} tone={{ ...tone, card: tone.ground }} />
+            <Fade height={Math.round(height * 0.5)} color={tone.ground} />
+            <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.name}>{person.name} <Txt v="hero" c={tone.ink} style={styles.age}>{person.age}</Txt></Txt>
           </View>
           <View style={styles.content}>
-            <View style={{ gap: 8, alignItems: 'center' }}>
-              <Txt v="hero" center>{person.name} <Txt v="hero" style={styles.age}>{person.age}</Txt></Txt>
-              <View style={styles.facts}>
-                <View style={styles.fact}><MapPin size={16} color={tone.muted} strokeWidth={2.4} /><Txt v="small" c={tone.muted}>{placeOf(person, km)}</Txt></View>
-                <View style={styles.fact}><Search size={16} color={tone.muted} strokeWidth={2.4} /><Txt v="small" c={tone.muted}>{labelOf(INTENTS, person.intent)}</Txt></View>
-              </View>
+            <View style={[styles.facts, { backgroundColor: tone.raised }]}>
+              <Fact first label="Semt" value={labelOf(DISTRICTS, person.district)} />
+              {km !== undefined && <Fact label="Uzaklık" value={km >= 1 ? `${km} km` : 'Aynı semt'} />}
+              <Fact wide label="Aradığı" value={labelOf(INTENTS, person.intent)} />
             </View>
-            {!!person.bio && <Txt center style={{ fontSize: 18, lineHeight: 27 }}>{person.bio}</Txt>}
-            {firstPrompt && <PromptCard {...firstPrompt} />}
-            {person.interests.length > 0 && (
-              <View style={styles.tags}>
-                {person.interests.map((i) => <View key={i} style={[styles.tag, { borderColor: tone.line }]}><Txt v="small">{i}</Txt></View>)}
+            {!!person.bio && <Txt c={tone.ink} style={styles.bio}>{person.bio}</Txt>}
+            {firstPrompt && <Speech {...firstPrompt} photo={cover?.url ?? null} name={person.name} />}
+            {interests.length > 0 && (
+              <View style={{ gap: 12 }}>
+                <Txt v="heading" c={tone.ink}>{shared.length ? `${shared.length} ortak ilginiz var` : 'İlgi alanları'}</Txt>
+                <View style={styles.tags}>
+                  {interests.map((i) => {
+                    const both = shared.includes(i);
+                    return (
+                      <View key={i} style={[styles.tag, { backgroundColor: both ? tone.ink : tone.card }]}>
+                        {both && <Check size={15} color={tone.onAccent} strokeWidth={3.2} />}
+                        <Txt v="strong" c={both ? tone.onAccent : tone.ink} style={{ fontSize: 15, lineHeight: 20 }}>{i}</Txt>
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
             )}
-            {Array.from({ length: Math.max(rest.length, prompts.length) }, (_, i) => (
-              <View key={i} style={{ gap: 20 }}>
-                {rest[i] && <Photo url={rest[i].url} name={person.name} style={styles.photo} />}
-                {prompts[i] && <PromptCard {...prompts[i]} />}
-              </View>
-            ))}
+            {Array.from({ length: Math.max(rest.length, prompts.length) }, (_, i) => {
+              const photo = rest[i];
+              const prompt = prompts[i];
+              return (
+                <View key={i}>
+                  {photo && <Photo url={photo.url} name={person.name} style={styles.photo} />}
+                  {prompt && (
+                    <View style={[styles.note, { backgroundColor: tone.raised }, photo && { marginTop: -58, width: '86%', alignSelf: i % 2 ? 'flex-start' : 'flex-end' }]}>
+                      <Txt v="small" c={tone.accent}>{labelOf(PROMPTS, prompt.id)}</Txt>
+                      <Txt v="heading" c={tone.ink}>{prompt.answer}</Txt>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
           </View>
         </ScrollView>
-        {past && <View style={[StyleSheet.absoluteFill, { bottom: undefined, height: top, backgroundColor: tone.ground }]} pointerEvents="none" />}
-        <View style={[styles.bar, { top: top + 10 }]} pointerEvents="box-none">
-          <IconButton icon={X} label="Kapat" tint="#fff" ground={glass} onPress={onClose} />
-          {onMore && <IconButton icon={Ellipsis} label="Seçenekler" tint="#fff" ground={glass} onPress={onMore} />}
+        <View style={[styles.bar, { paddingTop: top + 8 }, past && { backgroundColor: tone.ground }]} pointerEvents="box-none">
+          <IconButton icon={X} label="Kapat" tint={tint} ground={ground} onPress={onClose} />
+          {past && <Txt v="label" c={tone.ink} center numberOfLines={1} style={{ flex: 1 }}>{person.name} {person.age}</Txt>}
+          {onMore ? <IconButton icon={Ellipsis} label="Seçenekler" tint={tint} ground={ground} onPress={onMore} /> : <View style={{ width: 44 }} />}
         </View>
-        {actions && <View style={[styles.actions, { backgroundColor: tone.ground, paddingBottom: bottom + 14 }]}>{actions}</View>}
+        {actions && (
+          <View style={[styles.actions, { paddingBottom: Math.max(bottom - 6, 12) }]} pointerEvents="box-none">
+            <Fade height={118 + bottom} color={tone.ground} />
+            <View style={[styles.dock, { backgroundColor: tone.raised }]}>{actions}</View>
+          </View>
+        )}
       </View>
     </ToneProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: gutter, gap: 20, marginTop: -26 },
-  age: { fontFamily: 'Figtree_500Medium' },
-  photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.l },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16, rowGap: 4 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { position: 'absolute', left: gutter, right: gutter, bottom: 46, fontSize: 58, lineHeight: 64, letterSpacing: -2.4 },
+  age: { fontFamily: font.body, fontSize: 58, lineHeight: 64, letterSpacing: -2.4 },
+  content: { paddingHorizontal: gutter, gap: 28, marginTop: -36 },
+  facts: { flexDirection: 'row', borderRadius: 24, paddingVertical: 14, ...relief },
+  fact: { flex: 1, paddingHorizontal: 13, gap: 3 },
+  bio: { fontSize: 21, lineHeight: 30, letterSpacing: -0.2 },
+  speech: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  bubble: { flex: 1, borderRadius: 28, borderBottomLeftRadius: 6, paddingHorizontal: 20, paddingVertical: 18, gap: 6 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 10, borderRadius: radius.pill },
+  photo: { width: '100%', aspectRatio: 4 / 5, borderRadius: 32 },
+  note: { borderRadius: 26, padding: 20, gap: 6, ...relief },
   prompt: { borderRadius: radius.l, padding: 20, gap: 7 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  tag: { borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill },
-  bar: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between' },
-  actions: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingHorizontal: gutter, paddingTop: 14 },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 8 },
+  actions: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter },
+  dock: { flexDirection: 'row', gap: 8, padding: 6, borderRadius: 33, ...relief },
 });

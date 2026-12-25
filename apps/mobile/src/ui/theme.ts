@@ -95,5 +95,8 @@ export const type = {
   tiny: { fontFamily: font.bold, fontSize: 12.5, lineHeight: 16 },
 } satisfies Record<string, TextStyle>;
 
+/** Kubbeyle aynı kabartma: üst kenar ışık alır, altına gölge düşer. */
+export const relief = { boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18), 0 10px 24px rgba(0,0,0,0.24)' } as const;
+
 export const radius = { s: 14, m: 20, l: 28, pill: 999 } as const;
 export const gutter = 20;

@@ -34,7 +34,7 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
         {room.seats.length > 0 && (
           <View style={styles.strip}>
             {room.seats.slice(0, 4).map((s, i) => <Photo key={s.userId} url={s.photo} name={s.name} style={{ flex: i === 0 ? 1.7 : 1 }} />)}
-            <Curve width={width} height={74} depth={26} fade={48} tone={{ ...tone, ground: tone.card }} />
+            <Curve width={width} height={62} depth={28} shadow={26} tone={{ ...tone, ground: tone.card }} />
           </View>
         )}
         <View style={[styles.body, !room.seats.length && { paddingTop: 20 }]}>

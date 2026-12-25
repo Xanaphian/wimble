@@ -27,47 +27,43 @@ export function useToneFill(pick: (tone: Tone) => string) {
   }, [from, to, id, owner, drag]);
 }
 
-/** Geçişin opaklıkları: iki ucu da yumuşak, böylece ne başladığı ne bittiği yer çizgi gibi görünür. */
-const MELT = Array.from({ length: 9 }, (_, i) => ({ at: i / 8, opacity: 1 - (i / 8) ** 2 * (3 - i / 4) }));
+const SHADOW = Array.from({ length: 9 }, (_, i) => ({ at: i / 8, opacity: 0.62 * (1 - i / 8) ** 2 }));
 
 /**
- * Fotoğrafı alt kısma bağlayan kavis. Panel `depth` kadar yükselen bir yaydır; yayın dışına doğru
- * `fade` kadar mesafede aynı eğriyi izleyerek fotoğrafın içinde erir.
+ * Alt kısmı fotoğrafın üstünde kabartma gibi duran kubbe: gölgesi `shadow` kadar uzağa düşer, tepesi ışık alır.
+ * Kubbe `depth` kadar yükselir.
  */
-export function Curve({ width, height, depth, fade, tone, style }: { width: number; height: number; depth: number; fade: number; tone: Tone; style?: StyleProp<ViewStyle> }) {
+export function Curve({ width, height, depth, shadow, tone, style }: { width: number; height: number; depth: number; shadow: number; tone: Tone; style?: StyleProp<ViewStyle> }) {
   const id = useId().replace(/\W/g, '');
-  const edge = fade + depth;
+  const edge = shadow + depth;
   const r = (width * width / 4 + depth * depth) / (2 * depth);
-  const outer = r + fade;
+  const outer = r + shadow;
+  const line = `M0 ${edge} A${r} ${r} 0 0 1 ${width} ${edge}`;
+  const dome = `${line} V${height} H0 Z`;
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={[{ position: 'absolute', left: 0, bottom: 0 }, style]} pointerEvents="none">
       <Defs>
-        <RadialGradient id={`f${id}`} gradientUnits="userSpaceOnUse" cx={width / 2} cy={outer} fx={width / 2} fy={outer} r={outer}>
-          {MELT.map((m) => <Stop key={m.at} offset={(r + m.at * fade) / outer} stopColor={tone.card} stopOpacity={m.opacity} />)}
+        <RadialGradient id={`s${id}`} gradientUnits="userSpaceOnUse" cx={width / 2} cy={outer} fx={width / 2} fy={outer} r={outer}>
+          {SHADOW.map((s) => <Stop key={s.at} offset={(r + s.at * shadow) / outer} stopColor="#000" stopOpacity={s.opacity} />)}
         </RadialGradient>
-        <LinearGradient id={`p${id}`} x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`p${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={edge} x2="0" y2={height}>
           <Stop offset="0" stopColor={tone.card} />
           <Stop offset="1" stopColor={tone.ground} />
         </LinearGradient>
+        <LinearGradient id={`t${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={shadow} x2="0" y2={shadow + depth * 1.36}>
+          <Stop offset="0" stopColor={tone.raised} />
+          <Stop offset="1" stopColor={tone.raised} stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id={`l${id}`} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#fff" stopOpacity={0.03} />
+          <Stop offset="0.5" stopColor="#fff" stopOpacity={0.6} />
+          <Stop offset="1" stopColor="#fff" stopOpacity={0.03} />
+        </LinearGradient>
       </Defs>
-      <Rect width={width} height={Math.min(height, edge + 1)} fill={`url(#f${id})`} />
-      <Path d={`M0 ${edge} A${r} ${r} 0 0 1 ${width} ${edge} V${height} H0 Z`} fill={`url(#p${id})`} />
-    </Svg>
-  );
-}
-
-/** Yuvarlak bir düğmenin çevresinde fotoğrafa karışan hale. `size` halenin, `inner` düğmenin çapı. */
-export function Halo({ size, inner, tone }: { size: number; inner: number; tone: Tone }) {
-  const id = useId().replace(/\W/g, '');
-  const from = inner / size;
-  return (
-    <Svg width={size} height={size} style={{ position: 'absolute', left: (inner - size) / 2, top: (inner - size) / 2 }} pointerEvents="none">
-      <Defs>
-        <RadialGradient id={id} cx="50%" cy="50%" fx="50%" fy="50%" r="50%">
-          {MELT.map((m) => <Stop key={m.at} offset={from + m.at * (1 - from)} stopColor={tone.card} stopOpacity={m.opacity} />)}
-        </RadialGradient>
-      </Defs>
-      <Rect width={size} height={size} fill={`url(#${id})`} />
+      <Rect width={width} height={Math.min(height, edge + 1)} fill={`url(#s${id})`} />
+      <Path d={dome} fill={`url(#p${id})`} />
+      <Path d={dome} fill={`url(#t${id})`} />
+      <Path d={line} fill="none" stroke={`url(#l${id})`} strokeWidth={2} />
     </Svg>
   );
 }
@@ -82,6 +78,26 @@ export function TopShade({ height }: { height: number }) {
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#06080c" stopOpacity={0.42} />
             <Stop offset="1" stopColor="#06080c" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={height} fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+/** Alttan yukarı doğru kaybolan zemin rengi. Bulunduğu kutunun dibine oturur. */
+export function Fade({ height, color: tint }: { height: number; color: string }) {
+  const id = useId().replace(/\W/g, '');
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height }} pointerEvents="none">
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={tint} stopOpacity={0} />
+            <Stop offset="0.4" stopColor={tint} stopOpacity={0.42} />
+            <Stop offset="0.75" stopColor={tint} stopOpacity={0.9} />
+            <Stop offset="1" stopColor={tint} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height={height} fill={`url(#${id})`} />
