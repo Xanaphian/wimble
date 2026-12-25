@@ -1,0 +1,137 @@
+import type {
+  Candidate, JoinResult, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
+  DistrictId, ServerEvent, SwipeKind, SwipeResult, VoiceGrant,
+} from '@wimble/shared';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+/** Sunucusuz önizleme: istekler cihazdaki uydurma veriye gider. */
+export const isDemo = process.env.EXPO_PUBLIC_DEMO === '1';
+
+function guessBaseUrl(): string {
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+  if (Platform.OS === 'web') return `http://${globalThis.location?.hostname ?? 'localhost'}:4000`;
+  // Geliştirmede sunucu, uygulamayı sunan bilgisayarda çalışır.
+  return `http://${Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost'}:4000`;
+}
+const baseUrl = guessBaseUrl();
+
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+export const errorText = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Bağlantı kurulamadı. İnternetini kontrol edip yeniden dene.';
+
+let token: string | null = null;
+let onSignedOut = () => {};
+export const session = {
+  setToken: (next: string | null) => { token = next; },
+  onSignedOut: (handler: () => void) => { onSignedOut = handler; },
+};
+
+const demo = () => (require('@/demo/backend') as typeof import('@/demo/backend')).backend;
+
+export const photoUri = (url: string) => (/^(data|blob|https?|file):/.test(url) ? url : `${baseUrl}${url}`);
+
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object | FormData): Promise<T> {
+  if (isDemo) return (await demo().handle(method, path, body)) as T;
+  const isForm = body instanceof FormData;
+  const response = await fetch(baseUrl + path, {
+    method,
+    headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && !isForm && { 'content-type': 'application/json' }) },
+    body: body && (isForm ? body : JSON.stringify(body)),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401 && token) onSignedOut();
+    throw new ApiError(response.status, data?.error ?? 'Bir şey ters gitti. Birazdan yeniden dene.');
+  }
+  return data as T;
+}
+
+export type NewRoom = { title: string; topic: RoomTopic; district: DistrictId; entry: RoomEntry; capacity: number };
+export type PickedPhoto = { uri: string; mimeType?: string; file?: File };
+
+export const api = {
+  requestCode: (phone: string) => request<{ sent: true; devCode?: string }>('POST', '/auth/code', { phone }),
+  verifyCode: (phone: string, code: string) => request<{ token: string }>('POST', '/auth/verify', { phone, code }),
+  logout: () => request('POST', '/auth/logout'),
+
+  me: () => request<Me>('GET', '/me'),
+  saveProfile: (input: ProfileInput) => request<Me>('PUT', '/me', input),
+  deleteAccount: () => request('DELETE', '/me'),
+  addPhoto: (photo: PickedPhoto) => {
+    const form = new FormData();
+    if (photo.file) form.append('file', photo.file);
+    else form.append('file', { uri: photo.uri, name: 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' } as unknown as Blob);
+    return request<Me>('POST', '/me/photos', form);
+  },
+  removePhoto: (id: string) => request<Me>('DELETE', `/me/photos/${id}`),
+  makeFirstPhoto: (id: string) => request<Me>('POST', `/me/photos/${id}/first`),
+
+  discover: () => request<Candidate[]>('GET', '/discover'),
+  person: (id: string) => request<Candidate>('GET', `/people/${id}`),
+  swipe: (userId: string, kind: SwipeKind) => request<SwipeResult>('POST', '/swipes', { userId, kind }),
+  undoSwipe: () => request<{ person: Candidate | null; superLikesLeft: number }>('POST', '/swipes/undo'),
+
+  matches: () => request<MatchSummary[]>('GET', '/matches'),
+  unmatch: (id: string) => request('DELETE', `/matches/${id}`),
+  messages: (id: string, before?: number) => request<Message[]>('GET', `/matches/${id}/messages${before ? `?before=${before}` : ''}`),
+  sendMessage: (id: string, body: string) => request<Message>('POST', `/matches/${id}/messages`, { body }),
+  markRead: (id: string) => request('POST', `/matches/${id}/read`),
+
+  rooms: () => request<RoomSummary[]>('GET', '/rooms'),
+  createRoom: (room: NewRoom) => request<{ id: string }>('POST', '/rooms', room),
+  room: (id: string) => request<RoomDetail>('GET', `/rooms/${id}`),
+  joinRoom: (id: string) => request<JoinResult>('POST', `/rooms/${id}/join`),
+  leaveRoom: (id: string) => request('POST', `/rooms/${id}/leave`),
+  closeRoom: (id: string) => request('DELETE', `/rooms/${id}`),
+  voice: (id: string) => request<VoiceGrant>('POST', `/rooms/${id}/voice`),
+  sendRoomMessage: (id: string, body: string) => request<RoomMessage>('POST', `/rooms/${id}/messages`, { body }),
+  likeInRoom: (id: string, userId: string) => request<SwipeResult>('POST', `/rooms/${id}/members/${userId}/like`),
+  answerRequest: (id: string, userId: string, accept: boolean) => request('POST', `/rooms/${id}/requests/${userId}`, { accept }),
+  muteMember: (id: string, userId: string, muted: boolean) => request('POST', `/rooms/${id}/members/${userId}/mute`, { muted }),
+  removeMember: (id: string, userId: string) => request('DELETE', `/rooms/${id}/members/${userId}`),
+
+  block: (userId: string) => request('POST', '/blocks', { userId }),
+  report: (userId: string, reason: ReportReason, roomId?: string) => request('POST', '/reports', { userId, reason, roomId }),
+};
+
+type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
+
+/** Canlı bağlantı. Koparsa artan aralıklarla yeniden kurar; dönen işlev kapatır. */
+export function openLive(sessionToken: string, on: Handlers): () => void {
+  if (isDemo) return demo().subscribe(on);
+  let socket: WebSocket;
+  let closed = false;
+  let retry = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  const connect = () => {
+    socket = new WebSocket(`${baseUrl.replace(/^http/, 'ws')}/live`);
+    socket.onopen = () => socket.send(sessionToken);
+    socket.onmessage = ({ data }) => {
+      const event = JSON.parse(data) as ServerEvent;
+      if (event.type === 'ready') {
+        retry = 0;
+        on.status(true);
+      }
+      on.event(event);
+    };
+    socket.onclose = ({ code }) => {
+      if (closed) return;
+      on.status(false);
+      if (code === 4001) return onSignedOut();
+      timer = setTimeout(connect, Math.min(15_000, 500 * 2 ** retry++));
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    socket.close();
+  };
+}

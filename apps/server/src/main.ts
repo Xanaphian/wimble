@@ -1,0 +1,15 @@
+import { buildApp } from './app.ts';
+import type { SendCode } from './auth.ts';
+import { config, isProduction } from './config.ts';
+import { migrate } from './db.ts';
+
+const logCode: SendCode = async (phone, code) => console.log(`giriş kodu ${phone}: ${code}`);
+
+if (isProduction) {
+  // Gerçek SMS bağlanmadan yayına çıkılırsa herkes herkesin hesabına girebilir.
+  throw new Error('SMS sağlayıcısı henüz bağlı değil. src/main.ts içindeki sendCode bağlanmadan yayına çıkılamaz.');
+}
+
+await migrate();
+const app = await buildApp({ sendCode: logCode, revealCode: true, logger: true });
+await app.listen({ port: config.port, host: '0.0.0.0' });

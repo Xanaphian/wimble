@@ -1,0 +1,13 @@
+// Gizli sekmede ya da gömülü sayfada depolama kapalı olabilir; oturum o zaman yalnızca sayfa açıkken sürer.
+const attempt = <T,>(work: () => T): T | null => {
+  try {
+    return work();
+  } catch {
+    return null;
+  }
+};
+export const tokenStore = {
+  get: async () => attempt(() => localStorage.getItem('wimble.token')),
+  set: async (token: string) => void attempt(() => localStorage.setItem('wimble.token', token)),
+  clear: async () => void attempt(() => localStorage.removeItem('wimble.token')),
+};

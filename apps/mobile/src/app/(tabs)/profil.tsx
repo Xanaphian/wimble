@@ -1,0 +1,61 @@
+import { ageFrom, DISTRICTS, labelOf } from '@wimble/shared';
+import { router } from 'expo-router';
+import { ChevronRight, Eye, LogOut, Pencil, SlidersHorizontal, Trash2, type LucideIcon } from '@/ui/icons';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMe, useSession } from '@/lib/session';
+import { Button } from '@/ui/Button';
+import { useAttempt, useOverlay } from '@/ui/Overlay';
+import { Photo } from '@/ui/Photo';
+import { TabHeader } from '@/ui/Screen';
+import { color, gutter, radius } from '@/ui/theme';
+import { Txt } from '@/ui/Txt';
+
+function Row({ icon: Icon, label, onPress, danger }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.cherrySoft }]}>
+      <Icon size={21} color={danger ? color.cherry : color.ink} strokeWidth={2.2} />
+      <Txt v="strong" c={danger ? color.cherry : color.ink} style={{ flex: 1 }}>{label}</Txt>
+      {!danger && <ChevronRight size={20} color={color.muted} />}
+    </Pressable>
+  );
+}
+
+export default function Profile() {
+  const me = useMe();
+  const { signOut, deleteAccount } = useSession();
+  const { sheet } = useOverlay();
+  const attempt = useAttempt();
+  return (
+    <View style={{ flex: 1 }}>
+      <TabHeader title="Profil" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 28, gap: 22 }}>
+        <View style={styles.card}>
+          <Photo url={me.photos[0]?.url ?? null} name={me.name} style={styles.photo} />
+          <View style={{ flex: 1, justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ gap: 2 }}>
+              <Txt v="title">{me.name}, {ageFrom(me.birthdate!)}</Txt>
+              <Txt v="small" c={color.muted}>{labelOf(DISTRICTS, me.district)}</Txt>
+            </View>
+            <Button compact title="Düzenle" icon={Pencil} onPress={() => router.push('/duzenle')} />
+          </View>
+        </View>
+        <View style={styles.list}>
+          <Row icon={Eye} label="Başkaları seni nasıl görüyor?" onPress={() => router.push(`/kisi/${me.id}`)} />
+          <Row icon={SlidersHorizontal} label="Kimi göreceğin" onPress={() => router.push('/suzgec')} />
+          <Row icon={LogOut} label="Çıkış yap" onPress={() => sheet({ title: 'Çıkış yapılsın mı?', text: 'Profilin ve eşleşmelerin durur. Bir masadaysan kalkarsın.', actions: [{ label: 'Çıkış yap', onPress: signOut }] })} />
+          <Row icon={Trash2} label="Hesabı sil" danger onPress={() => sheet({
+            title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',
+            actions: [{ label: 'Hesabımı kalıcı olarak sil', danger: true, onPress: () => attempt(deleteAccount) }],
+          })} />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { flexDirection: 'row', gap: 18, backgroundColor: color.card, borderRadius: radius.l, borderWidth: 2, borderColor: color.line, padding: 14 },
+  photo: { width: 124, height: 162, borderRadius: radius.m },
+  list: { backgroundColor: color.card, borderRadius: radius.l, borderWidth: 2, borderColor: color.line, overflow: 'hidden' },
+  row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
+});

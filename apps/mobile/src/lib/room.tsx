@@ -1,0 +1,170 @@
+import type { RoomDetail } from '@wimble/shared';
+import { router } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useOverlay } from '@/ui/Overlay';
+import { api, errorText, isDemo } from './api';
+import { useLive, useSession } from './session';
+import type { VoiceConnection, VoiceHandlers, VoiceStatus } from './voice';
+
+type RoomSession = {
+  room: RoomDetail | null;
+  voice: VoiceStatus;
+  speaking: Record<string, number>;
+  mics: string[];
+  micBusy: boolean;
+  /** 'in' ise odaya girildi, 'pending' ise sahibin onayı bekleniyor. */
+  enter: (roomId: string) => Promise<'in' | 'pending' | null>;
+  leave: () => Promise<void>;
+  setMic: (on: boolean) => Promise<void>;
+  reconnectVoice: () => void;
+  refresh: () => Promise<void>;
+};
+const Context = createContext<RoomSession | null>(null);
+export function useRoom() {
+  const value = useContext(Context);
+  if (!value) throw new Error('RoomProvider eksik');
+  return value;
+}
+
+const startVoice = async (roomId: string, on: VoiceHandlers): Promise<VoiceConnection> => {
+  if (isDemo) return (require('@/demo/voice') as typeof import('@/demo/voice')).demoVoice(roomId, on);
+  const [{ connectVoice }, grant] = await Promise.all([import('./voice'), api.voice(roomId)]);
+  return connectVoice(grant, on);
+};
+
+/** Masadaki yerin ekranlardan bağımsız yaşar: başka sekmeye geçince ses kesilmez. */
+export function RoomProvider({ children }: { children: ReactNode }) {
+  const { me, status } = useSession();
+  const { toast } = useOverlay();
+  const [room, setRoom] = useState<RoomDetail | null>(null);
+  const [voice, setVoice] = useState<VoiceStatus>('off');
+  const [speaking, setSpeaking] = useState<Record<string, number>>({});
+  const [mics, setMics] = useState<string[]>([]);
+  const [micBusy, setMicBusy] = useState(false);
+  const currentId = useRef<string | null>(null);
+  const connection = useRef<VoiceConnection | null>(null);
+  // Her bağlanma denemesi numaralıdır; geç biten eski deneme yenisini bozamaz.
+  const attempt = useRef(0);
+
+  const stopVoice = useCallback(() => {
+    attempt.current++;
+    void connection.current?.disconnect().catch(() => {});
+    connection.current = null;
+    setVoice('off');
+    setSpeaking({});
+    setMics([]);
+  }, []);
+  const clear = useCallback(() => {
+    currentId.current = null;
+    setRoom(null);
+    stopVoice();
+  }, [stopVoice]);
+
+  const connect = useCallback(async (roomId: string) => {
+    stopVoice();
+    const turn = attempt.current;
+    const mine = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => { if (turn === attempt.current) fn(...args); };
+    setVoice('connecting');
+    try {
+      const next = await startVoice(roomId, { status: mine(setVoice), speaking: mine(setSpeaking), mics: mine(setMics) });
+      if (turn !== attempt.current) return void next.disconnect();
+      connection.current = next;
+      setVoice('connected');
+    } catch {
+      if (turn === attempt.current) setVoice('failed');
+    }
+  }, [stopVoice]);
+
+  const load = useCallback(async (roomId: string) => {
+    const next = await api.room(roomId);
+    if (currentId.current === roomId) setRoom(next);
+  }, []);
+
+  const enter = useCallback<RoomSession['enter']>(async (roomId) => {
+    if (currentId.current === roomId) return 'in';
+    try {
+      const { status: result } = await api.joinRoom(roomId);
+      if (result === 'pending') return 'pending';
+      clear();
+      currentId.current = roomId;
+      await load(roomId);
+      void connect(roomId);
+      return 'in';
+    } catch (error) {
+      if (currentId.current === roomId) clear();
+      toast(errorText(error));
+      return null;
+    }
+  }, [clear, connect, load, toast]);
+
+  const refresh = useCallback(async () => {
+    const id = currentId.current;
+    if (!id) return;
+    try {
+      await load(id);
+    } catch (error) {
+      // 403: sunucu artık masada olmadığımızı söylüyor. Bağlantı hatasında yerimiz durur.
+      if ((error as { status?: number }).status === 403 && currentId.current === id) clear();
+    }
+  }, [clear, load]);
+
+  useLive((event) => {
+    if (event.type === 'ready') void refresh();
+    if (event.type === 'room' && event.roomId === currentId.current) void refresh();
+    if (event.type === 'room_message' && event.message.roomId === currentId.current) {
+      setRoom((r) => (r && !r.messages.some((m) => m.id === event.message.id) ? { ...r, messages: [...r.messages, event.message] } : r));
+    }
+    if (event.type === 'room_accepted') {
+      toast({
+        text: `“${event.title}” masasında yerin hazır.`,
+        action: { label: 'Otur', onPress: () => void enter(event.roomId).then((r) => r === 'in' && router.push(`/oda/${event.roomId}`)) },
+      });
+    }
+    if (event.type === 'room_left') {
+      if (event.reason === 'denied') toast('Oda sahibi bu kez isteğini kabul etmedi.');
+      if (event.roomId !== currentId.current) return;
+      clear();
+      if (event.reason === 'closed') toast('Oda kapandı.');
+      if (event.reason === 'removed') toast('Oda sahibi seni masadan çıkardı.');
+    }
+  });
+
+  // Uygulama yeniden açıldıysa ve sunucuda yerimiz duruyorsa masaya geri otur.
+  const signedIn = status === 'in';
+  const myId = me?.id;
+  useEffect(() => {
+    if (!signedIn) return clear();
+    let cancelled = false;
+    api.rooms()
+      .then((rooms) => {
+        const mine = rooms.find((r) => r.seats.some((s) => s.userId === myId));
+        if (mine && !cancelled && !currentId.current) void enter(mine.id);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [signedIn, myId, clear, enter]);
+
+  const value = useMemo<RoomSession>(() => ({
+    room, voice, speaking, mics, micBusy, enter, refresh,
+    leave: async () => {
+      const id = currentId.current;
+      clear();
+      if (id) await api.leaveRoom(id).catch((e) => toast(errorText(e)));
+    },
+    setMic: async (on) => {
+      if (!connection.current) return;
+      setMicBusy(true);
+      try {
+        await connection.current.setMic(on);
+      } catch (error) {
+        const denied = (error as Error).name === 'NotAllowedError';
+        toast(denied ? 'Mikrofon izni kapalı. Telefonunun ayarlarından Wimble için aç.' : 'Mikrofon açılamadı. Yeniden dene.');
+      } finally {
+        setMicBusy(false);
+      }
+    },
+    reconnectVoice: () => { if (currentId.current) void connect(currentId.current); },
+  }), [room, voice, speaking, mics, micBusy, enter, refresh, clear, connect, toast]);
+
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}

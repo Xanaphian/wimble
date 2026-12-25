@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Wimble",
+    "slug": "wimble",
+    "scheme": "wimble",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FDF6F8",
+    "ios": {
+      "bundleIdentifier": "app.wimble",
+      "supportsTablet": false,
+      "infoPlist": { "UIBackgroundModes": ["audio"] }
+    },
+    "android": {
+      "package": "app.wimble",
+      "adaptiveIcon": {
+        "backgroundColor": "#B3123F",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": { "favicon": "./assets/favicon.png", "output": "single" },
+    "plugins": [
+      ["expo-router", { "asyncRoutes": false }],
+      "expo-font",
+      "expo-secure-store",
+      ["expo-splash-screen", { "backgroundColor": "#B3123F", "image": "./assets/splash-icon.png", "imageWidth": 180 }],
+      ["expo-image-picker", { "photosPermission": "Profiline fotoğraf ekleyebilmen için.", "cameraPermission": false, "microphonePermission": "Sesli odalarda konuşabilmen için." }],
+      "@livekit/react-native-expo-plugin",
+      ["@config-plugins/react-native-webrtc", { "microphonePermission": "Sesli odalarda konuşabilmen için.", "cameraPermission": "Wimble kameranı kullanmaz." }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

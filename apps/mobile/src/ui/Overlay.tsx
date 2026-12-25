@@ -1,0 +1,105 @@
+import type { LucideIcon } from '@/ui/icons';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { errorText } from '@/lib/api';
+import { haptic } from './haptics';
+import { color, radius } from './theme';
+import { Txt } from './Txt';
+
+export type SheetAction = { label: string; icon?: LucideIcon; danger?: boolean; onPress: () => unknown };
+type SheetContent = { title?: string; text?: string; header?: ReactNode; actions: SheetAction[] };
+type ToastContent = { text: string; action?: { label: string; onPress: () => void } };
+
+const Context = createContext<{ sheet: (s: SheetContent) => void; toast: (t: ToastContent | string) => void; clearToast: () => void } | null>(null);
+
+export function useOverlay() {
+  const overlay = useContext(Context);
+  if (!overlay) throw new Error('OverlayProvider eksik');
+  return overlay;
+}
+
+/** Bir isteği çalıştırır, başarısızsa sunucunun Türkçe iletisini gösterir. */
+export function useAttempt() {
+  const { toast } = useOverlay();
+  return useCallback(async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await work();
+    } catch (error) {
+      toast(errorText(error));
+      return undefined;
+    }
+  }, [toast]);
+}
+
+export function OverlayProvider({ children }: { children: ReactNode }) {
+  const [sheet, setSheet] = useState<SheetContent | null>(null);
+  const [toast, setToast] = useState<(ToastContent & { key: number }) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { top, bottom } = useSafeAreaInsets();
+
+  const value = useMemo(() => ({
+    sheet: setSheet,
+    clearToast: () => setToast(null),
+    toast: (t: ToastContent | string) => {
+      clearTimeout(timer.current);
+      setToast({ ...(typeof t === 'string' ? { text: t } : t), key: Date.now() });
+      timer.current = setTimeout(() => setToast(null), typeof t === 'string' ? 3500 : 8000);
+    },
+  }), []);
+
+  return (
+    <Context.Provider value={value}>
+      {children}
+      {sheet && (
+        <View style={StyleSheet.absoluteFill}>
+          <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
+            <Pressable accessibilityLabel="Kapat" style={styles.scrim} onPress={() => setSheet(null)} />
+          </Animated.View>
+          <Animated.View entering={SlideInDown.duration(260)} exiting={SlideOutDown.duration(180)} style={[styles.sheet, { paddingBottom: bottom + 12 }]} accessibilityViewIsModal>
+            {sheet.header}
+            {(sheet.title || sheet.text) && (
+              <View style={{ paddingHorizontal: 8, paddingBottom: 10, gap: 5 }}>
+                {sheet.title && <Txt v="heading">{sheet.title}</Txt>}
+                {sheet.text && <Txt c={color.muted}>{sheet.text}</Txt>}
+              </View>
+            )}
+            {[...sheet.actions, { label: 'Vazgeç', onPress: () => {} } as SheetAction].map((a, i) => (
+              <Pressable
+                key={a.label} accessibilityRole="button"
+                onPress={() => {
+                  haptic.tap();
+                  setSheet(null);
+                  a.onPress();
+                }}
+                style={({ pressed }) => [styles.action, i === sheet.actions.length && styles.cancel, pressed && { backgroundColor: color.cherrySoft }]}
+              >
+                {a.icon && <a.icon size={21} strokeWidth={2.3} color={a.danger ? color.cherry : color.ink} />}
+                <Txt v="label" c={a.danger ? color.cherry : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
+              </Pressable>
+            ))}
+          </Animated.View>
+        </View>
+      )}
+      {toast && (
+        <Animated.View key={toast.key} entering={SlideInUp.duration(220)} exiting={SlideOutUp.duration(180)} style={[styles.toast, { top: top + 10 }]} accessibilityLiveRegion="polite" role="alert">
+          <Txt v="small" c="#fff" style={{ flex: 1, fontSize: 15, lineHeight: 20 }}>{toast.text}</Txt>
+          {toast.action && (
+            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { setToast(null); toast.action!.onPress(); }}>
+              <Txt v="label" c={color.pistachio} style={{ fontSize: 15 }}>{toast.action.label}</Txt>
+            </Pressable>
+          )}
+        </Animated.View>
+      )}
+    </Context.Provider>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: 'rgba(42,10,24,0.55)' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14, paddingTop: 20 },
+  action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cancel: { justifyContent: 'center', marginTop: 4 },
+  toast: { position: 'absolute', left: 14, right: 14, minHeight: 52, borderRadius: radius.m, paddingHorizontal: 18, paddingVertical: 14, borderWidth: 1.5, borderColor: color.nightLine, backgroundColor: color.ink, flexDirection: 'row', alignItems: 'center', gap: 14 },
+});
