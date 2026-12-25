@@ -1,5 +1,5 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Heart, RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
@@ -17,6 +17,7 @@ import { useResource } from '@/lib/useResource';
 import { Button, glass, IconButton, RoundButton } from '@/ui/Button';
 import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
+import { StatusBar } from '@/ui/StatusBar';
 import { color, gutter, toneOf } from '@/ui/theme';
 import { ToneProvider, useToneFill } from '@/ui/tone';
 
@@ -29,6 +30,7 @@ export default function Discover() {
   const { toast, sheet } = useOverlay();
   const safety = useSafety();
   const { top } = useSafeAreaInsets();
+  const focused = useIsFocused();
   const [deck, setDeck] = useState<Candidate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canUndo, setCanUndo] = useState(false);
@@ -127,6 +129,7 @@ export default function Discover() {
       )}
       {first && (
         <ToneProvider tone={tone} blend={blend}>
+          {focused && <StatusBar style="light" />}
           <Ground />
           {deck.slice(0, 2).reverse().map((p) => (
             <SwipeCard key={p.id} ref={p === first ? card : null} top={p === first} person={p} room={roomOf(p.id)} motion={motion} height={height}

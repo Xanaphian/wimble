@@ -11,7 +11,7 @@ import { haptic } from '@/ui/haptics';
 import { Photo } from '@/ui/Photo';
 import { glass } from '@/ui/Button';
 import { color, font, gutter, radius, toneOf, type Tone } from '@/ui/theme';
-import { Curve, ToneProvider } from '@/ui/tone';
+import { Curve, ToneProvider, TopShade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 import { placeOf } from './ProfileView';
 import { VoiceIntro } from './VoiceIntro';
@@ -37,6 +37,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
     <ToneProvider tone={tone}>
       <View style={[styles.card, { backgroundColor: tone.ground }]}>
         <Photo url={person.photos[index]?.url ?? null} name={person.name} style={styles.photo} />
+        <TopShade height={top + 64} />
         {interactive && (
           <View style={[StyleSheet.absoluteFill, { bottom: ACTIONS + 130, flexDirection: 'row' }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Önceki fotoğraf" style={{ flex: 1 }} onPress={() => move(-1)} />

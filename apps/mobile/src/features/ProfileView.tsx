@@ -1,13 +1,15 @@
 import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile } from '@wimble/shared';
 import { Ellipsis, MapPin, Search, X } from '@/ui/icons';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppearance } from '@/lib/appearance';
 import { distance } from '@/lib/format';
 import { glass, IconButton } from '@/ui/Button';
 import { Photo } from '@/ui/Photo';
+import { StatusBar } from '@/ui/StatusBar';
 import { gutter, radius, toneOf } from '@/ui/theme';
-import { Curve, ToneProvider, useTone } from '@/ui/tone';
+import { Curve, ToneProvider, TopShade, useTone } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 export const placeOf = (person: Pick<PublicProfile, 'district'>, km?: number) =>
@@ -31,12 +33,17 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
   const [firstPrompt, ...prompts] = person.prompts;
   const tone = toneOf(cover?.url);
   const height = width * 1.16;
+  const { scheme } = useAppearance();
+  // Saat ve pil fotoğrafın üstünde beyaz, fotoğraf yukarı kayınca temanın renginde.
+  const [past, setPast] = useState(false);
   return (
     <ToneProvider tone={tone}>
       <View style={{ flex: 1, backgroundColor: tone.ground }}>
-        <ScrollView contentContainerStyle={{ paddingBottom: (actions ? 108 : 32) + bottom }}>
+        <StatusBar style={past && scheme === 'light' ? 'dark' : 'light'} />
+        <ScrollView scrollEventThrottle={32} onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > height - 90)} contentContainerStyle={{ paddingBottom: (actions ? 108 : 32) + bottom }}>
           <View style={{ height }}>
             <Photo url={cover?.url ?? null} name={person.name} style={{ height: height - 4 }} />
+            <TopShade height={top + 64} />
             <Curve width={width} height={150} depth={52} fade={98} tone={{ ...tone, card: tone.ground }} />
           </View>
           <View style={styles.content}>
@@ -62,6 +69,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
             ))}
           </View>
         </ScrollView>
+        {past && <View style={[StyleSheet.absoluteFill, { bottom: undefined, height: top, backgroundColor: tone.ground }]} pointerEvents="none" />}
         <View style={[styles.bar, { top: top + 10 }]} pointerEvents="box-none">
           <IconButton icon={X} label="Kapat" tint="#fff" ground={glass} onPress={onClose} />
           {onMore && <IconButton icon={Ellipsis} label="Seçenekler" tint="#fff" ground={glass} onPress={onMore} />}

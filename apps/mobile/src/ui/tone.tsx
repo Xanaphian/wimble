@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { color, type Tone } from './theme';
@@ -49,5 +49,23 @@ export function Curve({ width, height, depth, fade, tone, style }: { width: numb
       <Rect width={width} height={Math.min(height, edge + 1)} fill={`url(#f${id})`} />
       <Path d={`M0 ${edge} Q${width / 2} ${edge - depth * 2} ${width} ${edge} V${height} H0 Z`} fill={`url(#p${id})`} />
     </Svg>
+  );
+}
+
+/** Fotoğrafın tepesindeki hafif gölge; saat ve pil açık renkli fotoğrafta da okunur. */
+export function TopShade({ height }: { height: number }) {
+  const id = useId().replace(/\W/g, '');
+  return (
+    <View style={[StyleSheet.absoluteFill, { bottom: undefined, height }]} pointerEvents="none">
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#06080c" stopOpacity={0.42} />
+            <Stop offset="1" stopColor="#06080c" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={height} fill={`url(#${id})`} />
+      </Svg>
+    </View>
   );
 }

@@ -1,6 +1,6 @@
-import { StatusBar } from 'expo-status-bar';
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
+import { StatusBar } from '@/ui/StatusBar';
 import { setScheme, type Scheme } from '@/ui/theme';
 import { themeStore } from './storage';
 

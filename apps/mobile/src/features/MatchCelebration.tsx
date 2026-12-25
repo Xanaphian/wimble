@@ -4,12 +4,14 @@ import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppearance } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
 import { useSession } from '@/lib/session';
 import { Button, TextButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
 import { useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
+import { StatusBar } from '@/ui/StatusBar';
 import { toneOf } from '@/ui/theme';
 import { ToneProvider } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
@@ -19,6 +21,7 @@ export function MatchCelebration() {
   const { celebration, dismiss } = useInbox();
   const { me } = useSession();
   const { clearToast } = useOverlay();
+  const { scheme } = useAppearance();
   const { bottom } = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, 480);
   const meet = useSharedValue(0);
@@ -39,6 +42,7 @@ export function MatchCelebration() {
   return (
     <ToneProvider tone={tone}>
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, styles.back, { backgroundColor: tone.ground, paddingBottom: bottom + 20 }]} accessibilityViewIsModal>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.photos}>
         <Animated.View style={left}><Photo url={me.photos[0]?.url ?? null} name={me.name} style={[styles.photo, { width: size, height: size * 1.25 }]} /></Animated.View>
         <Animated.View style={[{ marginLeft: -size * 0.24, marginTop: size * 0.3 }, right]}><Photo url={person.photo} name={person.name} style={[styles.photo, { width: size, height: size * 1.25 }]} /></Animated.View>
