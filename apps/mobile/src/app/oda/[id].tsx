@@ -17,7 +17,7 @@ import { Composer } from '@/ui/Composer';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Avatar } from '@/ui/Photo';
 import { goBack } from '@/ui/Screen';
-import { color, radius, themed } from '@/ui/theme';
+import { alpha, color, radius, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 function useKeyboardOpen() {
@@ -131,10 +131,18 @@ export default function RoomScreen() {
 
       <FlatList
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 7 }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8, gap: 8 }}
         renderItem={({ item: m }) => (m.senderId
-          ? <Txt c={color.ink}><Txt v="strong" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
-          : <Txt v="small" c={color.muted}>{m.body}</Txt>)}
+          ? (
+            <View style={styles.line}>
+              <Avatar url={room.seats.find((s) => s.userId === m.senderId)?.photo ?? null} name={m.senderName} size={32} />
+              <View style={[styles.said, m.senderId === me.id && { backgroundColor: alpha(color.accent, 0.24) }]}>
+                <Txt v="tiny" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}</Txt>
+                <Txt c={color.ink}>{m.body}</Txt>
+              </View>
+            </View>
+          )
+          : <Txt v="small" center c={color.muted} style={{ paddingVertical: 4 }}>{m.body}</Txt>)}
       />
 
       <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: typing ? 10 : bottom + 12, gap: 12 }}>
@@ -158,5 +166,7 @@ export default function RoomScreen() {
 const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
   seatHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
+  line: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  said: { flexShrink: 1, backgroundColor: alpha(color.raised, 0.7), borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: 7 },
   request: { marginHorizontal: 14, marginVertical: 4, padding: 12, paddingBottom: 10, borderRadius: radius.m, backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 10 },
 }));

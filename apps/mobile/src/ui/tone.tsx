@@ -111,3 +111,8 @@ export function Fade({ height, color: tint }: { height: number; color: string })
     </View>
   );
 }
+
+/** Üstte duran saatin arkasında içerik yumuşakça kaybolur. */
+export const TopFade = ({ height, color: tint }: { height: number; color: string }) => (
+  <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height, transform: [{ rotate: '180deg' }] }} pointerEvents="none"><Fade height={height} color={tint} /></View>
+);

@@ -22,7 +22,7 @@ export function PromptCard({ id, answer }: { id: string; answer: string }) {
   return (
     <View style={[styles.prompt, { backgroundColor: tone.raised }]}>
       <Txt v="small" c={tone.accent}>{labelOf(PROMPTS, id)}</Txt>
-      <Txt v="heading">{answer}</Txt>
+      <Txt v="heading" c={tone.ink}>{answer}</Txt>
     </View>
   );
 }

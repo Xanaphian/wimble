@@ -6,6 +6,7 @@ import { useGlass } from '@/lib/appearance';
 import { IconButton, tinted } from './Button';
 import { Glass } from './Glass';
 import { haptic } from './haptics';
+import { Panel } from './Panel';
 import { color, radius, type, themed } from './theme';
 import { Txt } from './Txt';
 
@@ -80,13 +81,13 @@ export function Stepper({ label, value, min, max, step = 1, format = String, onC
 
 export function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 12 }}>
+    <Panel>
       <View style={{ gap: 2 }}>
         <Txt v="heading">{title}</Txt>
         {note && <Txt v="small" c={color.muted}>{note}</Txt>}
       </View>
       {children}
-    </View>
+    </Panel>
   );
 }
 

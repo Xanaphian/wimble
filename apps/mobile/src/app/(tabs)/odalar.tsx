@@ -4,6 +4,7 @@ import { DoorOpen, Lock, Plus } from '@/ui/icons';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLift } from '@/features/deckTone';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniTable } from '@/features/Table';
 import { useGlass } from '@/lib/appearance';
 import { api } from '@/lib/api';
@@ -18,7 +19,7 @@ import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
 import { Photo } from '@/ui/Photo';
 import { color, gutter, radius, toneOf } from '@/ui/theme';
-import { Curve, ToneProvider } from '@/ui/tone';
+import { Curve, ToneProvider, TopFade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
 function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting: boolean; busy: boolean; onEnter: () => void }) {
@@ -58,6 +59,7 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
 export default function Rooms() {
   const me = useMe();
   const lift = useLift();
+  const { top } = useSafeAreaInsets();
   const { toast } = useOverlay();
   const { enter } = useRoom();
   const { data, error, refresh } = useResource(api.rooms, ['room', 'room_left', 'room_accepted']);
@@ -86,10 +88,11 @@ export default function Rooms() {
     if (!result) void refresh();
   };
 
+  const header = <TabHeader title="Odalar" right={!ownRoom && !!data?.length && <Button compact title="Oda aç" icon={Plus} kind="live" onPress={() => router.push('/oda/yeni')} />} />;
   return (
     <View style={{ flex: 1 }}>
       <Ambient />
-      <TabHeader title="Odalar" right={!ownRoom && !!data?.length && <Button compact title="Oda aç" icon={Plus} kind="live" onPress={() => router.push('/oda/yeni')} />} />
+      {!data?.length && header}
       {!data && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {!data && error && <Empty title="Odalar açılamadı" text={error} action={<Button title="Yeniden dene" onPress={refresh} />} />}
       {data?.length === 0 && (
@@ -101,15 +104,16 @@ export default function Rooms() {
         <FlatList
           data={list} keyExtractor={(r) => r.id} contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 + lift, gap: 14 }}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.accent} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}
-          ListHeaderComponent={topics.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -gutter }} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingVertical: 4 }}>
+          ListHeaderComponent={<View style={{ marginHorizontal: -gutter }}>{header}{topics.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingVertical: 4 }}>
               <Chip label="Hepsi" on={!active} onPress={() => setTopic(null)} />
               {topics.map((t) => <Chip key={t.id} label={t.label} on={active === t.id} onPress={() => setTopic(t.id)} />)}
             </ScrollView>
-          ) : undefined}
+          )}</View>}
           renderItem={({ item }) => <RoomCard room={item} waiting={waiting.includes(item.id) && !item.seats.some((s) => s.userId === me.id)} busy={busy === item.id} onEnter={() => open(item)} />}
         />
       )}
+      {!!data?.length && <TopFade height={top + 14} color={color.ground} />}
     </View>
   );
 }
