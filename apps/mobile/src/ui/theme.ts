@@ -13,6 +13,8 @@ function oklch(l: number, c: number, h: number): string {
     -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
     -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
   ];
+  // Ekranın gösteremediği canlılık kırpılınca renk kayar; onun yerine doygunluk azaltılır.
+  if (c > 0.001 && channels.some((v) => v < -0.0005 || v > 1.0005)) return oklch(l, c * 0.95, h);
   return `#${channels.map((v) => {
     const s = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
     return Math.round(255 * Math.max(0, Math.min(1, s))).toString(16).padStart(2, '0');
@@ -34,17 +36,28 @@ const makeTone = {
     /** Beğenince ekranı kaplayan renk. */
     flow: oklch(0.865, 0.065 * k, hue),
     onAccent: oklch(0.21, 0.04 * k, hue),
+    /** Alt menüde açık olan sekme. */
+    chosen: oklch(0.975, 0.006, hue),
+    onChosen: oklch(0.21, 0.04 * k, hue),
+    /** Kubbenin ışık alan tepesi ve fotoğrafa düşen gölgesi. */
+    rim: oklch(0.345, 0.054 * k, hue),
+    shade: '#000000',
   }),
+  // Zeminler neredeyse beyaz: açık tonlar geniş alanda ten rengine kaçar. Fotoğrafın rengini vurgu taşır.
   light: (hue: number, k: number) => ({
-    ground: oklch(0.915, 0.036 * k, hue),
-    card: oklch(0.95, 0.025 * k, hue),
-    raised: oklch(0.855, 0.05 * k, hue),
-    line: oklch(0.77, 0.055 * k, hue),
-    muted: oklch(0.43, 0.05 * k, hue),
-    ink: oklch(0.25, 0.05 * k, hue),
-    accent: oklch(0.46, 0.1 * k, hue),
-    flow: oklch(0.83, 0.085 * k, hue),
-    onAccent: oklch(0.985, 0.006, hue),
+    ground: oklch(0.962, 0.009 * k, hue),
+    card: oklch(0.992, 0.003 * k, hue),
+    raised: oklch(0.918, 0.018 * k, hue),
+    line: oklch(0.84, 0.022 * k, hue),
+    muted: oklch(0.47, 0.03 * k, hue),
+    ink: oklch(0.22, 0.026 * k, hue),
+    accent: oklch(0.51, 0.16 * k, hue),
+    flow: oklch(0.86, 0.1 * k, hue),
+    onAccent: oklch(0.99, 0.003, hue),
+    chosen: '#FFFFFF',
+    onChosen: oklch(0.22, 0.026 * k, hue),
+    rim: '#FFFFFF',
+    shade: oklch(0.32, 0.03 * k, hue),
   }),
 };
 export type Tone = ReturnType<typeof makeTone.dark>;
@@ -96,7 +109,7 @@ export const type = {
 } satisfies Record<string, TextStyle>;
 
 /** Kubbeyle aynı kabartma: üst kenar ışık alır, altına gölge düşer. */
-export const relief = { boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18), 0 10px 24px rgba(0,0,0,0.24)' } as const;
+export const relief = { boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18), 0 8px 22px rgba(0,0,0,0.14)' } as const;
 
 export const radius = { s: 14, m: 20, l: 28, pill: 999 } as const;
 export const gutter = 20;

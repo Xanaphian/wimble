@@ -20,9 +20,9 @@ const TABS: Record<string, { label: string; icon: LucideIcon }> = {
 };
 
 function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; icon: LucideIcon; on: boolean; badge: number; tone: Tone; onPress: () => void }) {
-  const c = on ? tone.onAccent : tone.muted;
+  const c = on ? tone.onChosen : tone.muted;
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: tone.ink }]}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: tone.chosen }]}>
       <View>
         <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
         {badge > 0 && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}

@@ -60,7 +60,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
         </View>
         <View style={styles.voice} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={styles.name}>
-          <Txt v="hero" numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
+          <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" c={tone.ink} style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>
             <Txt v="small" c={tone.muted} numberOfLines={1}>{placeOf(person, person.distanceKm)}</Txt>
             <ChevronUp size={16} color={tone.muted} strokeWidth={2.6} />

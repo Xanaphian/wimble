@@ -44,15 +44,15 @@ export function Curve({ width, height, depth, shadow, tone, style }: { width: nu
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={[{ position: 'absolute', left: 0, bottom: 0 }, style]} pointerEvents="none">
       <Defs>
         <RadialGradient id={`s${id}`} gradientUnits="userSpaceOnUse" cx={width / 2} cy={outer} fx={width / 2} fy={outer} r={outer}>
-          {SHADOW.map((s) => <Stop key={s.at} offset={(r + s.at * shadow) / outer} stopColor="#000" stopOpacity={s.opacity} />)}
+          {SHADOW.map((s) => <Stop key={s.at} offset={(r + s.at * shadow) / outer} stopColor={tone.shade} stopOpacity={s.opacity} />)}
         </RadialGradient>
         <LinearGradient id={`p${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={edge} x2="0" y2={height}>
           <Stop offset="0" stopColor={tone.card} />
           <Stop offset="1" stopColor={tone.ground} />
         </LinearGradient>
         <LinearGradient id={`t${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={shadow} x2="0" y2={shadow + depth * 1.36}>
-          <Stop offset="0" stopColor={tone.raised} />
-          <Stop offset="1" stopColor={tone.raised} stopOpacity={0} />
+          <Stop offset="0" stopColor={tone.rim} />
+          <Stop offset="1" stopColor={tone.rim} stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id={`l${id}`} x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor="#fff" stopOpacity={0.03} />

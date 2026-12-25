@@ -75,7 +75,7 @@ export default function Welcome() {
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.welcome, { paddingBottom: bottom + 18 }]}>
         <View style={[styles.stage, { paddingTop: top + 24 }]}>
           <Mark size={190} />
-          <Curve width={width} height={76} depth={52} shadow={24} tone={{ ...toneOf(null), card: color.ground, raised: color.card }} />
+          <Curve width={width} height={76} depth={52} shadow={24} tone={{ ...toneOf(null), card: color.ground, rim: color.card }} />
         </View>
         <View style={{ gap: 8 }}>
           <Txt v="hero" center style={{ fontSize: 60, lineHeight: 64, letterSpacing: -2.5 }}>Wimble</Txt>
