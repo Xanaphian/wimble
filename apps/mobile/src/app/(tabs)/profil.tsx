@@ -29,7 +29,7 @@ export default function Profile() {
   const { signOut, deleteAccount } = useSession();
   const { sheet, toast } = useOverlay();
   const attempt = useAttempt();
-  const { theme, setTheme } = useAppearance();
+  const { theme, setTheme, glass, setGlass } = useAppearance();
   return (
     <View style={{ flex: 1 }}>
       <TabHeader title="Profil" />
@@ -47,6 +47,8 @@ export default function Profile() {
         <View style={[styles.card, { flexDirection: 'column', gap: 12, padding: 18 }]}>
           <Txt v="strong">Görünüm</Txt>
           <Chips options={THEMES} value={[theme]} max={1} onChange={([next]) => next && setTheme(next)} />
+          <Txt v="strong">Düğmeler</Txt>
+          <Chips options={[{ id: 'duz', label: 'Düz' }, { id: 'cam', label: 'Cam (deneme)' }]} value={[glass ? 'cam' : 'duz']} max={1} onChange={([next]) => setGlass(next === 'cam')} />
         </View>
         <View style={styles.list}>
           <Row icon={Eye} label="Başkaları seni nasıl görüyor?" onPress={() => router.push(`/kisi/${me.id}`)} />

@@ -6,11 +6,13 @@ import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DeckTone } from '@/features/deckTone';
+import { barHeight, DeckTone } from '@/features/deckTone';
 import { ProfileView } from '@/features/ProfileView';
 import { Flow, Pull, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
 import { useSafety } from '@/features/useSafety';
+import { useGlass } from '@/lib/appearance';
 import { api, errorText } from '@/lib/api';
+import { useRoom } from '@/lib/room';
 import { useMe, useSession } from '@/lib/session';
 import { useOnFocus } from '@/lib/useOnFocus';
 import { useResource } from '@/lib/useResource';
@@ -29,7 +31,9 @@ export default function Discover() {
   const { setMe } = useSession();
   const { toast, sheet } = useOverlay();
   const safety = useSafety();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
+  const inRoom = !!useRoom().room;
+  const lift = useGlass() ? barHeight(bottom, inRoom) : 0;
   const focused = useIsFocused();
   const [deck, setDeck] = useState<Candidate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +136,7 @@ export default function Discover() {
           {focused && <StatusBar style="light" />}
           <Ground />
           {deck.slice(0, 2).reverse().map((p) => (
-            <SwipeCard key={p.id} ref={p === first ? card : null} top={p === first} person={p} room={roomOf(p.id)} motion={motion} height={height}
+            <SwipeCard key={p.id} ref={p === first ? card : null} top={p === first} person={p} room={roomOf(p.id)} motion={motion} height={height} lift={lift}
               onSwiped={onSwiped} onOpen={() => setOpen(first)} onRoom={() => router.navigate('/odalar')} />
           ))}
           <Flow motion={motion} height={height} tone={settled === first.id ? nextTone : tone} />
@@ -140,7 +144,7 @@ export default function Discover() {
             {canUndo && <IconButton icon={RotateCcw} label="Son kaydırmayı geri al" tint="#fff" ground={glass} onPress={undo} />}
             <IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" tint="#fff" ground={glass} onPress={toFilters} />
           </View>
-          <View style={styles.actions}>
+          <View style={[styles.actions, { bottom: lift + 6 }]}>
             <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={54} onPress={() => act('pass')} /></Pull>
             <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" icon={Heart} iconColor={color.heart} height={54} onPress={() => act('like')} /></Pull>
             <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={54} filled onPress={() => act('super')} />
@@ -166,6 +170,6 @@ export default function Discover() {
 
 const styles = StyleSheet.create({
   top: { position: 'absolute', right: 16, flexDirection: 'row', gap: 8 },
-  actions: { position: 'absolute', left: gutter, right: gutter, bottom: 6, flexDirection: 'row', gap: 10 },
+  actions: { position: 'absolute', left: gutter, right: gutter, flexDirection: 'row', gap: 10 },
   modal: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
 });

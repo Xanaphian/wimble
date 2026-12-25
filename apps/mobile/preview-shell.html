@@ -25,13 +25,14 @@ body { background: var(--back); color: var(--ink); font-family: -apple-system, B
 #island::after { content: ''; position: absolute; right: 12px; top: 12.5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #25304d, #0a0c14 65%); }
 #home { left: 50%; bottom: 8px; width: 144px; height: 5px; margin-left: -72px; border-radius: 3px; background: #fff; transition: background-color .25s; }
 :root[data-scheme=light] #home { background: #0b0d12; }
-#toggle { position: absolute; right: 20px; top: 20px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-#toggle:hover { border-color: var(--ink); }
-#toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-#toggle[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--back); }
-@media (max-width: 860px) { #toggle { right: 8px; width: 44px; padding: 0; justify-content: center; } #toggle span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; } }
+#keys { position: absolute; right: 20px; top: 20px; display: grid; gap: 10px; justify-items: end; }
+.toggle { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.toggle:hover { border-color: var(--ink); }
+.toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.toggle[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--back); }
+@media (max-width: 860px) { #keys { right: 8px; } .toggle { width: 44px; padding: 0; justify-content: center; } .toggle span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; } }
 /* Gerçek telefonda çerçeveye gerek yok. */
-@media (max-width: 600px) { #toggle { display: none; } }
+@media (max-width: 600px) { #keys { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style></head><body>
 <div id="phone">
@@ -49,9 +50,10 @@ body { background: var(--back); color: var(--ink); font-family: -apple-system, B
   <div id="island" class="shell"></div>
   <div id="home" class="shell"></div>
 </div>
-<button id="toggle" type="button" aria-pressed="true"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="12" height="18" rx="3"/><path d="M5.500 4.200h3"/></svg><span>iPhone görünümü</span></button>
+<div id="keys"><button id="toggle" class="toggle" type="button" aria-pressed="true"><svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="12" height="18" rx="3"/><path d="M5.500 4.200h3"/></svg><span>iPhone görünümü</span></button>
+<button id="glass" class="toggle" type="button" aria-pressed="true"><svg width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5c3.5 4.2 6 7.200 6 10.500a6 6 0 0 1-12 0c0-3.300 2.500-6.300 6-10.500z"/><path d="M5.500 12.500a2.600 2.600 0 0 0 2.500 2.500"/></svg><span>Cam düğmeler</span></button></div>
 <script>
-const app = document.getElementById('app'), toggle = document.getElementById('toggle'), bar = document.getElementById('bar'), clock = document.getElementById('clock');
+const app = document.getElementById('app'), toggle = document.getElementById('toggle'), bar = document.getElementById('bar'), clock = document.getElementById('clock'), glass = document.getElementById('glass');
 let wanted = true;
 const isOn = () => wanted && innerWidth > 600;
 function layout() {
@@ -69,9 +71,11 @@ function tick() {
 addEventListener('message', (e) => {
   if (e.source !== app.contentWindow || !e.data) return;
   bar.classList.toggle('dark', e.data.bar === 'dark');
+  if (e.data.glass) glass.setAttribute('aria-pressed', e.data.glass);
   document.documentElement.dataset.scheme = e.data.scheme === 'light' ? 'light' : 'dark';
 });
 toggle.onclick = () => { wanted = !wanted; layout(); };
+glass.onclick = () => app.contentWindow.postMessage({ phone: isOn(), glass: glass.getAttribute('aria-pressed') !== 'true' }, '*');
 addEventListener('resize', layout);
 tick();
 app.srcdoc = (/*APP*/'').replace('<html', isOn() ? '<html data-phone' : '<html');

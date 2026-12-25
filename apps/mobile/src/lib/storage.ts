@@ -7,6 +7,11 @@ export const tokenStore = {
   clear: () => SecureStore.deleteItemAsync('wimble.token'),
 };
 
+export const glassStore = {
+  get: () => SecureStore.getItemAsync('wimble.glass'),
+  set: (on: boolean) => SecureStore.setItemAsync('wimble.glass', on ? '1' : '0'),
+};
+
 export const themeStore = {
   get: () => SecureStore.getItemAsync('wimble.theme'),
   set: (theme: string) => SecureStore.setItemAsync('wimble.theme', theme),

@@ -2,8 +2,10 @@ import type { LucideIcon } from '@/ui/icons';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { useGlass } from '@/lib/appearance';
+import { Glass } from './Glass';
 import { haptic } from './haptics';
-import { color, type Tone, themed } from './theme';
+import { alpha, color, type Tone, themed } from './theme';
 import { useTone, useToneFill } from './tone';
 import { Txt } from './Txt';
 
@@ -16,10 +18,12 @@ const look = {
 export type ButtonKind = keyof typeof look;
 
 /** Bütün ana düğmeler basınca aynı biçimde içeri çöker, bırakınca yaylanır. */
-function Pressed({ kind, disabled, onPress, label, selected, children, style, height }: {
-  kind: ButtonKind; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
+function Pressed({ kind, clear, disabled, onPress, label, selected, children, style, height }: {
+  kind: ButtonKind; /** Cam görünümde renksiz cam. */ clear: boolean; disabled?: boolean; onPress: () => void; label: string; selected?: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; height: number;
 }) {
   const down = useSharedValue(0);
+  const cam = useGlass();
+  const tone = useTone();
   const fill = useToneFill((t) => look[kind](t).face);
   const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 - down.get() * 0.045 }] }));
   return (
@@ -37,7 +41,7 @@ function Pressed({ kind, disabled, onPress, label, selected, children, style, he
       onPress={onPress}
       style={[{ height, opacity: disabled ? 0.45 : 1 }, style]}
     >
-      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, fill, press]}>{children}</Animated.View>
+      <Animated.View style={[styles.face, { height, borderRadius: height / 2 }, cam ? null : fill, press]}>{cam && <Glass radius={height / 2} tint={clear ? undefined : alpha(look[kind](tone).face, 0.93)} />}{children}</Animated.View>
     </Pressable>
   );
 }
@@ -46,9 +50,11 @@ export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor
   title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Dolu simge rengi. */ iconColor?: string; disabled?: boolean; busy?: boolean;
   style?: StyleProp<ViewStyle>; compact?: boolean; height?: number; mark?: ReactNode;
 }) {
-  const { text } = look[kind](useTone());
+  // Kalpli düğmenin rengi kalptedir, camı renksiz kalır.
+  const clear = kind === 'quiet' || !!iconColor;
+  const { text } = look[useGlass() && clear ? 'quiet' : kind](useTone());
   return (
-    <Pressed kind={kind} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
+    <Pressed kind={kind} clear={clear} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
         <View style={[styles.row, compact && { paddingHorizontal: 18 }]}>
           {mark}
@@ -65,7 +71,7 @@ export function RoundButton({ icon: Icon, label, onPress, kind = 'quiet', size =
 }) {
   const { text } = look[kind](useTone());
   return (
-    <Pressed kind={kind} height={size} onPress={onPress} label={label} disabled={disabled} selected={selected} style={{ width: size }}>
+    <Pressed kind={kind} clear={kind === 'quiet'} height={size} onPress={onPress} label={label} disabled={disabled} selected={selected} style={{ width: size }}>
       <Icon size={size * 0.42} color={text} fill={filled ? text : 'none'} strokeWidth={2.6} />
     </Pressed>
   );
@@ -74,10 +80,14 @@ export function RoundButton({ icon: Icon, label, onPress, kind = 'quiet', size =
 /** Fotoğrafın üstünde duran düğme ve etiketlerin zemini. */
 export const glass = 'rgba(12,14,18,0.56)';
 
+/** Cam görünümde fotoğrafın üstünde duranlar; beyaz yazı açık fotoğrafta da okunsun diye hafif koyu. */
+export const glassOverPhoto = 'rgba(12,14,18,0.34)';
+
 /** Kenarsız, sessiz düğme: geri, kapat, menü. */
 export function IconButton({ icon: Icon, label, onPress, tint = color.ink, ground, badge }: {
   icon: LucideIcon; label: string; onPress: () => void; tint?: string; ground?: string; badge?: number;
 }) {
+  const cam = useGlass() && !!ground;
   return (
     <Pressable
       accessibilityRole="button"
@@ -86,8 +96,9 @@ export function IconButton({ icon: Icon, label, onPress, tint = color.ink, groun
         haptic.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.icon, { backgroundColor: ground ?? 'transparent', transform: [{ scale: pressed ? 0.9 : 1 }] }]}
+      style={({ pressed }) => [styles.icon, { backgroundColor: cam ? 'transparent' : ground ?? 'transparent', transform: [{ scale: pressed ? 0.9 : 1 }] }]}
     >
+      {cam && <Glass radius={22} tint={ground === glass ? glassOverPhoto : tint === color.onAccent ? alpha(ground, 0.8) : undefined} />}
       <Icon size={23} color={tint} strokeWidth={2.3} />
       {!!badge && <View style={styles.badge}><Txt v="tiny" c={color.onAccent}>{badge}</Txt></View>}
     </Pressable>

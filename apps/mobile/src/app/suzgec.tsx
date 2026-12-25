@@ -3,16 +3,18 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toInput } from '@/features/profileForm';
-import { Radar } from '@/features/Radar';
+import { CityMap } from '@/features/CityMap';
+import { useGlass } from '@/lib/appearance';
 import { api } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
 import { Button, IconButton } from '@/ui/Button';
+import { Glass } from '@/ui/Glass';
 import { haptic } from '@/ui/haptics';
 import { Check, X } from '@/ui/icons';
 import { useAttempt } from '@/ui/Overlay';
 import { goBack } from '@/ui/Screen';
 import { Slider } from '@/ui/Slider';
-import { color, font, gutter, relief, themed } from '@/ui/theme';
+import { alpha, color, font, gutter, relief, themed } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
 
 const Row = ({ title, value }: { title: string; value: string }) => (
@@ -23,6 +25,7 @@ const Row = ({ title, value }: { title: string; value: string }) => (
 export default function FiltersScreen() {
   const me = useMe();
   const { setMe } = useSession();
+  const cam = useGlass();
   const attempt = useAttempt();
   const { top, bottom } = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, 480);
@@ -45,7 +48,7 @@ export default function FiltersScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: color.ground }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <Radar width={width} height={top + 276} top={top} district={form.district} photo={me.photos[0]?.url ?? null} name={me.name} km={maxKm} min={5} step={5} onChange={(n) => set({ maxKm: n })} />
+        <CityMap width={width} height={top + 280} top={top} district={form.district} photo={me.photos[0]?.url ?? null} name={me.name} km={maxKm} min={5} step={5} onChange={(n) => set({ maxKm: n })} />
         <Txt v="title" center style={styles.sentence}>
           {who ? <><Txt style={styles.soft}>{maxKm} km içinde, {ages}{'\n'}</Txt>{who}</> : 'Kimi görmek istediğini seç'}
         </Txt>
@@ -56,7 +59,8 @@ export default function FiltersScreen() {
               return (
                 <Pressable key={g.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={g.plural}
                   onPress={() => { haptic.select(); set({ interestedIn: on ? interestedIn.filter((i) => i !== g.id) : [...interestedIn, g.id] }); }}
-                  style={({ pressed }) => [styles.tile, on ? styles.tileOn : styles.tileOff, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+                  style={({ pressed }) => [styles.tile, on ? styles.tileOn : styles.tileOff, { transform: [{ scale: pressed ? 0.96 : 1 }] }, cam && { backgroundColor: 'transparent', boxShadow: 'none' }]}>
+                  {cam && <Glass radius={22} tint={on ? alpha(color.accent, 0.8) : undefined} />}
                   <View style={[styles.tick, on && { backgroundColor: color.onAccent, borderColor: color.onAccent }]}>{on && <Check size={13} color={color.accent} strokeWidth={4} />}</View>
                   <Txt v="strong" c={on ? color.onAccent : color.ink} numberOfLines={1} style={{ fontSize: 14.5, letterSpacing: -0.3 }}>{g.plural.replace(' kişiler', '')}</Txt>
                 </Pressable>
@@ -71,7 +75,7 @@ export default function FiltersScreen() {
             <Row title="Uzaklık" value={`${maxKm} km`} />
             <Slider label={['En fazla uzaklık']} value={[maxKm]} min={5} max={100} step={5} format={(n) => `${n} km`} onChange={([n]) => set({ maxKm: n! })} />
           </View>
-          <Txt v="small" c={color.muted}>Keşfet için geçerli. Odalarda herkes aynı masaya oturabilir.</Txt>
+          <Txt v="small" c={color.muted}>Odalarda filtre yok, herkese açık.</Txt>
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottom + 14 }]}><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>

@@ -3,13 +3,14 @@ import { Check, Ellipsis, X } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppearance } from '@/lib/appearance';
+import { useAppearance, useGlass } from '@/lib/appearance';
 import { distance } from '@/lib/format';
 import { useMe } from '@/lib/session';
+import { Glass } from '@/ui/Glass';
 import { glass, IconButton } from '@/ui/Button';
 import { Avatar, Photo } from '@/ui/Photo';
 import { StatusBar } from '@/ui/StatusBar';
-import { font, gutter, radius, relief, toneOf } from '@/ui/theme';
+import { alpha, font, gutter, radius, relief, toneOf } from '@/ui/theme';
 import { Fade, ToneProvider, TopShade, useTone } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
@@ -57,6 +58,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
   const width = Math.min(window.width, 480);
   const me = useMe();
   const { scheme } = useAppearance();
+  const cam = useGlass();
   const [cover, ...rest] = person.photos;
   const [firstPrompt, ...prompts] = person.prompts;
   const tone = toneOf(cover?.url);
@@ -126,8 +128,8 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
         </View>
         {actions && (
           <View style={[styles.actions, { paddingBottom: Math.max(bottom - 6, 12) }]} pointerEvents="box-none">
-            <Fade height={118 + bottom} color={tone.ground} />
-            <View style={[styles.dock, { backgroundColor: tone.raised }]}>{actions}</View>
+            <Fade height={(cam ? 92 : 118) + bottom} color={tone.ground} />
+            <View style={[styles.dock, cam ? { boxShadow: 'none' } : { backgroundColor: tone.raised }]}>{cam && <Glass radius={33} tint={alpha(tone.card, 0.6)} />}{actions}</View>
           </View>
         )}
       </View>

@@ -31,7 +31,7 @@ for (const name of ['pushState', 'replaceState']) {
 }
 const root = document.documentElement;
 addEventListener('message', (e) => { if (e.source === parent && e.data) root.toggleAttribute('data-phone', !!e.data.phone); });
-new MutationObserver(() => parent.postMessage({ bar: root.dataset.bar, scheme: root.dataset.scheme }, '*')).observe(root, { attributeFilter: ['data-bar', 'data-scheme'] });
+new MutationObserver(() => parent.postMessage({ bar: root.dataset.bar, scheme: root.dataset.scheme, glass: root.dataset.glass }, '*')).observe(root, { attributeFilter: ['data-bar', 'data-scheme', 'data-glass'] });
 </script></head><body><div id="root"></div>
 ${scripts.map((f) => `<script>${inline(readFileSync(f, 'utf8'))}</script>`).join('\n')}
 </body></html>`;

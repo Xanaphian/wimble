@@ -21,6 +21,9 @@ function oklch(l: number, c: number, h: number): string {
   }).join('')}`;
 }
 
+/** `#rrggbb` rengin saydam hali. */
+export const alpha = (hex: string, a: number) => `${hex}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
+
 export type Scheme = 'light' | 'dark';
 
 /** Aydınlıklar sabit, yalnızca açı değişir; bu yüzden yazı her tonda aynı rahatlıkta okunur. */
@@ -68,6 +71,7 @@ const palettes = {
 };
 let scheme: Scheme = 'dark';
 /** Yalnızca Appearance çağırır; ardından ekranlar yeniden çizilir. */
+export const isLight = () => scheme === 'light';
 export const setScheme = (next: Scheme) => { scheme = next; };
 
 /** Fotoğrafsız ekranların renkleri. Değerler o anki temadan okunur, bu yüzden bir değişkene kopyalanıp saklanmaz. */

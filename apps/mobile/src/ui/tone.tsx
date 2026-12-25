@@ -2,7 +2,8 @@ import { createContext, useContext, useId, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { color, type Tone } from './theme';
+import { canBlur, DomeBlur } from './Glass';
+import { color, isLight, type Tone } from './theme';
 
 /** Sürüklerken sıradaki kişinin tonuna geçiş. `owner` başkasına aitse çekme değeri eskidir, sayılmaz. */
 export type Blend = { id: string; to: Tone; owner: SharedValue<string>; drag: SharedValue<number> };
@@ -33,25 +34,28 @@ const SHADOW = Array.from({ length: 9 }, (_, i) => ({ at: i / 8, opacity: 0.62 *
  * Alt kısmı fotoğrafın üstünde kabartma gibi duran kubbe: gölgesi `shadow` kadar uzağa düşer, tepesi ışık alır.
  * Kubbe `depth` kadar yükselir.
  */
-export function Curve({ width, height, depth, shadow, tone, style }: { width: number; height: number; depth: number; shadow: number; tone: Tone; style?: StyleProp<ViewStyle> }) {
+export function Curve({ width, height, depth, shadow, tone, glass, style }: { width: number; height: number; depth: number; shadow: number; tone: Tone; /** Arkasındaki fotoğraf buğulu görünür. */ glass?: boolean; style?: StyleProp<ViewStyle> }) {
   const id = useId().replace(/\W/g, '');
   const edge = shadow + depth;
   const r = (width * width / 4 + depth * depth) / (2 * depth);
   const outer = r + shadow;
   const line = `M0 ${edge} A${r} ${r} 0 0 1 ${width} ${edge}`;
   const dome = `${line} V${height} H0 Z`;
+  const solid = !glass ? 1 : !canBlur ? 0.86 : isLight() ? 0.8 : 0.62;
   return (
+    <>
+    {glass && <DomeBlur top={shadow} r={r} width={width} height={height} />}
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={[{ position: 'absolute', left: 0, bottom: 0 }, style]} pointerEvents="none">
       <Defs>
         <RadialGradient id={`s${id}`} gradientUnits="userSpaceOnUse" cx={width / 2} cy={outer} fx={width / 2} fy={outer} r={outer}>
-          {SHADOW.map((s) => <Stop key={s.at} offset={(r + s.at * shadow) / outer} stopColor={tone.shade} stopOpacity={s.opacity} />)}
+          {[{ at: -1 / shadow, opacity: glass ? 0 : SHADOW[0]!.opacity }, ...SHADOW].map((s) => <Stop key={s.at} offset={(r + s.at * shadow) / outer} stopColor={tone.shade} stopOpacity={s.opacity} />)}
         </RadialGradient>
         <LinearGradient id={`p${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={edge} x2="0" y2={height}>
-          <Stop offset="0" stopColor={tone.card} />
-          <Stop offset="1" stopColor={tone.ground} />
+          <Stop offset="0" stopColor={tone.card} stopOpacity={solid} />
+          <Stop offset="1" stopColor={tone.ground} stopOpacity={solid} />
         </LinearGradient>
         <LinearGradient id={`t${id}`} gradientUnits="userSpaceOnUse" x1="0" y1={shadow} x2="0" y2={shadow + depth * 1.36}>
-          <Stop offset="0" stopColor={tone.rim} />
+          <Stop offset="0" stopColor={tone.rim} stopOpacity={glass ? 0.4 : 1} />
           <Stop offset="1" stopColor={tone.rim} stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id={`l${id}`} x1="0" y1="0" x2="1" y2="0">
@@ -65,6 +69,7 @@ export function Curve({ width, height, depth, shadow, tone, style }: { width: nu
       <Path d={dome} fill={`url(#t${id})`} />
       <Path d={line} fill="none" stroke={`url(#l${id})`} strokeWidth={2} />
     </Svg>
+    </>
   );
 }
 

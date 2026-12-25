@@ -6,9 +6,11 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomBar } from '@/features/RoomBar';
 import { DeckTone, type Deck } from '@/features/deckTone';
+import { useGlass } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
 import { haptic } from '@/ui/haptics';
-import { color, gutter, type Tone } from '@/ui/theme';
+import { Glass } from '@/ui/Glass';
+import { alpha, color, gutter, type Tone } from '@/ui/theme';
 import { ToneProvider, useToneFill } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 
@@ -20,9 +22,11 @@ const TABS: Record<string, { label: string; icon: LucideIcon }> = {
 };
 
 function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; icon: LucideIcon; on: boolean; badge: number; tone: Tone; onPress: () => void }) {
-  const c = on ? tone.onChosen : tone.muted;
+  const cam = useGlass();
+  const c = cam ? tone.ink : on ? tone.onChosen : tone.muted;
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: tone.chosen }]}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
+      {cam && on && <Glass radius={22} tint={alpha(tone.rim, 0.5)} />}
       <View>
         <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
         {badge > 0 && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
@@ -32,8 +36,9 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
   );
 }
 
-function Fill({ from, style, children }: { from: 'ground' | 'raised'; style?: ViewStyle; children: ReactNode }) {
-  return <Animated.View style={[style, useToneFill((t) => t[from])]}>{children}</Animated.View>;
+function Fill({ from, clear, style, children }: { from: 'ground' | 'raised'; clear: boolean; style?: ViewStyle; children: ReactNode }) {
+  const fill = useToneFill((t) => t[from]);
+  return <Animated.View style={[style, !clear && fill]}>{children}</Animated.View>;
 }
 
 function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { deck: Deck | null }) {
@@ -42,12 +47,15 @@ function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { d
   // Keşfet'te menü, kartın zeminiyle tek parça görünsün diye o kişinin tonunu alır.
   const here = state.routes[state.index]?.name === 'index' ? deck : null;
   const tone = here?.tone ?? color;
+  const cam = useGlass();
+  const floating = cam && !!here;
   return (
     <ToneProvider tone={tone} blend={here?.blend}>
-    <Fill from="ground">
+    <Fill from="ground" clear={floating} style={floating ? styles.floating : undefined}>
       <RoomBar />
       <View style={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: Math.max(bottom - 8, 10) }}>
-      <Fill from="raised" style={styles.pill}>
+      <Fill from="raised" clear={cam} style={styles.pill}>
+      {cam && <Glass radius={27} />}
       <View style={{ flexDirection: 'row' }} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
           const tab = TABS[route.name];
@@ -84,6 +92,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   pill: { borderRadius: 27, padding: 5 },
   tab: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   badge: { position: 'absolute', top: -6, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
