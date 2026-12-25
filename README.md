@@ -43,6 +43,11 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 
 ## Yayına çıkmadan önce
 
+- **Apple ile giriş:** Apple Developer hesabında `app.wimble` kimliğine "Sign in with Apple" açılmalı, sunucuda `APPLE_CLIENT_IDS=app.wimble` olmalı. Yalnızca iPhone'da çalışır. Apple, hesap silinince Apple bağlantısının da iptal edilmesini ister; bu henüz yok.
+- **Google ile giriş:** Google Cloud'da web, iOS ve Android istemcileri açılmalı (Android'de özel adres şeması izinli). Kimlikler uygulamaya `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, sunucuya `GOOGLE_CLIENT_IDS` ile verilir.
+- **Hızlı giriş:** Bir alan adı gerekir. Alan adı `PASSKEY_DOMAIN` ve `PASSKEY_ORIGINS` ile verilir; telefonda çalışması için aynı alan adında Apple ve Android ilişkilendirme dosyaları ile `app.json` içinde `associatedDomains` olmalı.
+- `kosullar.tsx` ve `gizlilik.tsx` taslaktır; bir hukukçu görmeli.
+
 - `apps/server/src/main.ts` içindeki `sendCode` gerçek bir SMS sağlayıcısına bağlanmalı. Bağlanana kadar sunucu `NODE_ENV=production` ile açılmaz.
 - LiveKit webhook adresi `https://<sunucu>/livekit/webhook` olmalı; masadan çıkarılan birinin sese geri dönmesini bu engeller.
 - Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.

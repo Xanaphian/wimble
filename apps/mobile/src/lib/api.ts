@@ -4,6 +4,7 @@ import type {
 } from '@wimble/shared';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import type * as Passkeys from 'react-native-passkeys';
 
 /** Sunucusuz önizleme: istekler cihazdaki uydurma veriye gider. */
 export const isDemo = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -59,6 +60,11 @@ export type PickedPhoto = { uri: string; mimeType?: string; file?: File };
 export const api = {
   requestCode: (phone: string) => request<{ sent: true; devCode?: string }>('POST', '/auth/code', { phone }),
   verifyCode: (phone: string, code: string) => request<{ token: string }>('POST', '/auth/verify', { phone, code }),
+  signInWith: (provider: 'apple' | 'google', idToken: string) => request<{ token: string }>('POST', `/auth/${provider}`, { idToken }),
+  passkeyQuestion: () => request<Parameters<typeof Passkeys.get>[0]>('POST', '/auth/passkey/options', {}),
+  passkeyAnswer: (answer: object) => request<{ token: string }>('POST', '/auth/passkey', answer),
+  passkeySetupQuestion: () => request<Parameters<typeof Passkeys.create>[0]>('POST', '/me/passkeys/options', {}),
+  savePasskey: (answer: object) => request('POST', '/me/passkeys', answer),
   logout: () => request('POST', '/auth/logout'),
 
   me: () => request<Me>('GET', '/me'),

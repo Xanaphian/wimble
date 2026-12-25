@@ -49,15 +49,16 @@ function Pressed({ kind, round, disabled, onPress, label, selected, children, st
   );
 }
 
-export function Button({ title, onPress, kind = 'primary', icon: Icon, disabled, busy, style, compact }: {
+export function Button({ title, onPress, kind = 'primary', icon: Icon, disabled, busy, style, compact, mark }: {
   title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; disabled?: boolean; busy?: boolean;
-  style?: StyleProp<ViewStyle>; compact?: boolean;
+  style?: StyleProp<ViewStyle>; compact?: boolean; mark?: ReactNode;
 }) {
   const { text } = kinds[kind];
   return (
     <Pressed kind={kind} round={compact ? 15 : radius.m} height={compact ? 44 : 56} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
         <View style={[styles.row, compact && { paddingHorizontal: 16 }]}>
+          {mark}
           {Icon && <Icon size={compact ? 18 : 21} color={text} strokeWidth={2.4} />}
           <Txt v="label" c={text} numberOfLines={1} style={compact && { fontSize: 15 }}>{title}</Txt>
         </View>

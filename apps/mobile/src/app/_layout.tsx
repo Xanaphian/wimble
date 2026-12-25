@@ -47,6 +47,8 @@ function Screens() {
         <Stack.Screen name="suzgec" options={{ presentation: 'modal' }} />
         <Stack.Screen name="duzenle" />
       </Stack.Protected>
+      <Stack.Screen name="kosullar" />
+      <Stack.Screen name="gizlilik" />
     </Stack>
   );
 }

@@ -34,7 +34,7 @@ const profileSchema = z.object({
 });
 
 type UserRow = {
-  id: string; phone: string; name: string; birthdate: string | null; gender: Gender; intent: Intent; bio: string;
+  id: string; phone: string | null; name: string; birthdate: string | null; gender: Gender; intent: Intent; bio: string;
   prompts: PromptAnswer[]; interests: string[]; district: DistrictId; onboarded: boolean;
   min_age: number; max_age: number; max_km: number; interested_in: Gender[];
   photos: { id: string; file: string }[];
@@ -112,6 +112,7 @@ export function profileRoutes(app: FastifyInstance) {
     const files = await rows<{ file: string }>(pool, 'select file from photos where user_id = $1', [request.userId]);
     const partners = await rows<{ id: string; other: string }>(
       pool, 'select id, case when a = $1 then b else a end as other from matches where a = $1 or b = $1', [request.userId]);
+    await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
     for (const m of partners) hub.send(m.other, { type: 'unmatch', matchId: m.id });
     hub.disconnect(request.userId);

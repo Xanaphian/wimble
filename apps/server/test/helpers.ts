@@ -4,16 +4,17 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import WebSocket from 'ws';
 import { buildApp } from '../src/app.ts';
 import { migrate, pool } from '../src/db.ts';
+import type { ProviderKeys } from '../src/identity.ts';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let port = 0;
 let phoneCounter = 0;
 const open: WebSocket[] = [];
 
-export function useApp() {
+export function useApp(options: { keys?: ProviderKeys } = {}) {
   beforeAll(async () => {
     await migrate();
-    app = await buildApp({ sendCode: async () => {}, revealCode: true, rateLimit: 100_000, authRateLimit: 100_000 });
+    app = await buildApp({ sendCode: async () => {}, revealCode: true, rateLimit: 100_000, authRateLimit: 100_000, ...options });
     await app.listen({ port: 0 });
     port = (app.server.address() as { port: number }).port;
   });

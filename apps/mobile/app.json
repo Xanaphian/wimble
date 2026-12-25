@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wimble",
     "slug": "wimble",
-    "scheme": "wimble",
+    "scheme": ["wimble", "app.wimble"],
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,6 +11,7 @@
     "ios": {
       "bundleIdentifier": "app.wimble",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "infoPlist": { "UIBackgroundModes": ["audio"] }
     },
     "android": {
@@ -24,6 +25,8 @@
     "plugins": [
       ["expo-router", { "asyncRoutes": false }],
       "expo-font",
+      "expo-web-browser",
+      "expo-apple-authentication",
       "expo-secure-store",
       ["expo-splash-screen", { "backgroundColor": "#B3123F", "image": "./assets/splash-icon.png", "imageWidth": 180 }],
       ["expo-image-picker", { "photosPermission": "Profiline fotoğraf ekleyebilmen için.", "cameraPermission": false, "microphonePermission": "Sesli odalarda konuşabilmen için." }],

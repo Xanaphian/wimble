@@ -140,7 +140,8 @@ export type Candidate = PublicProfile & { distanceKm: number; superLikedYou: boo
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
 
 export type Me = Omit<PublicProfile, 'age'> & {
-  phone: string;
+  /** Apple ya da Google ile girenlerde boş olabilir. */
+  phone: string | null;
   birthdate: string | null;
   filters: Filters;
   onboarded: boolean;

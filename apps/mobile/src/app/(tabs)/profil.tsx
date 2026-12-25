@@ -1,8 +1,10 @@
 import { ageFrom, DISTRICTS, labelOf } from '@wimble/shared';
 import { router } from 'expo-router';
-import { ChevronRight, Eye, LogOut, Pencil, SlidersHorizontal, Trash2, type LucideIcon } from '@/ui/icons';
+import { ChevronRight, Eye, LogOut, Pencil, ScanFace, SlidersHorizontal, Trash2, type LucideIcon } from '@/ui/icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { isDemo } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
+import { passkeySupported, setUpPasskey } from '@/lib/signIn';
 import { Button } from '@/ui/Button';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
@@ -23,7 +25,7 @@ function Row({ icon: Icon, label, onPress, danger }: { icon: LucideIcon; label: 
 export default function Profile() {
   const me = useMe();
   const { signOut, deleteAccount } = useSession();
-  const { sheet } = useOverlay();
+  const { sheet, toast } = useOverlay();
   const attempt = useAttempt();
   return (
     <View style={{ flex: 1 }}>
@@ -42,6 +44,9 @@ export default function Profile() {
         <View style={styles.list}>
           <Row icon={Eye} label="Başkaları seni nasıl görüyor?" onPress={() => router.push(`/kisi/${me.id}`)} />
           <Row icon={SlidersHorizontal} label="Kimi göreceğin" onPress={() => router.push('/suzgec')} />
+          {!isDemo && passkeySupported() && (
+            <Row icon={ScanFace} label="Hızlı girişi kur" onPress={() => attempt(async () => { if (await setUpPasskey()) toast('Hazır. Artık yüzünle, parmak izinle ya da ekran kilidinle girebilirsin.'); })} />
+          )}
           <Row icon={LogOut} label="Çıkış yap" onPress={() => sheet({ title: 'Çıkış yapılsın mı?', text: 'Profilin ve eşleşmelerin durur. Bir masadaysan kalkarsın.', actions: [{ label: 'Çıkış yap', onPress: signOut }] })} />
           <Row icon={Trash2} label="Hesabı sil" danger onPress={() => sheet({
             title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',

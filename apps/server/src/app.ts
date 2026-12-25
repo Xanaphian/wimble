@@ -11,6 +11,7 @@ import { authRoutes, requireUser, userIdForToken, type SendCode } from './auth.t
 import { config, isProduction } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
+import { identityRoutes, passkeySetupRoutes, type ProviderKeys } from './identity.ts';
 import { hub } from './hub.ts';
 import { matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
@@ -18,7 +19,7 @@ import { roomRoutes, startRoomKeeper } from './rooms.ts';
 import { safetyRoutes } from './safety.ts';
 import { voiceWebhook } from './voice.ts';
 
-export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number }) {
+export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number; keys?: ProviderKeys }) {
   const app = Fastify({ logger: options.logger ?? false });
 
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
@@ -84,11 +85,13 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   authRoutes(app, options);
+  identityRoutes(app, options);
   voiceWebhook(app);
 
   await app.register(async (secured) => {
     secured.addHook('preHandler', requireUser);
     profileRoutes(secured);
+    passkeySetupRoutes(secured);
     await secured.register(async (complete) => {
       complete.addHook('preHandler', async (request) => {
         if (!(await one(pool, 'select 1 from users where id = $1 and onboarded', [request.userId]))) {

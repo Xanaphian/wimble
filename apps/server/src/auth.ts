@@ -23,6 +23,15 @@ declare module 'fastify' {
   }
 }
 
+export async function createSession(userId: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  await pool.query(
+    'insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => $3))',
+    [sha(token), userId, SESSION_DAYS],
+  );
+  return token;
+}
+
 export async function userIdForToken(token: string): Promise<string | null> {
   const session = await one<{ user_id: string }>(
     pool,
@@ -93,12 +102,7 @@ export function authRoutes(app: FastifyInstance, options: { sendCode: SendCode; 
       'insert into users (phone) values ($1) on conflict (phone) do update set last_active_at = now() returning id',
       [phone],
     );
-    const token = randomBytes(32).toString('base64url');
-    await pool.query(
-      'insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => $3))',
-      [sha(token), user!.id, SESSION_DAYS],
-    );
-    return { token };
+    return { token: await createSession(user!.id) };
   });
 
   app.post('/auth/logout', { preHandler: requireUser }, async (request) => {
