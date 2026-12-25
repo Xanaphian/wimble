@@ -7,6 +7,7 @@ import { Glass } from './Glass';
 import { haptic } from './haptics';
 import { alpha, color, isLight, type Tone, themed } from './theme';
 import { useTone, useToneFill } from './tone';
+import { RedHeart } from './RedHeart';
 import { Txt } from './Txt';
 
 /** primary: ekrandaki asıl iş. live: ses ve odalar. quiet: geri kalan her şey. */
@@ -46,19 +47,20 @@ function Pressed({ kind, clear, vivid, disabled, onPress, label, selected, child
   );
 }
 
-export function Button({ title, onPress, kind = 'primary', icon: Icon, iconColor, disabled, busy, vivid, style, compact, height = compact ? 44 : 56, mark }: {
-  title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Dolu simge rengi. */ iconColor?: string; disabled?: boolean; busy?: boolean; vivid?: boolean;
+export function Button({ title, onPress, kind = 'primary', icon: Icon, heart, disabled, busy, vivid, style, compact, height = compact ? 44 : 56, mark }: {
+  title: string; onPress: () => void; kind?: ButtonKind; icon?: LucideIcon; /** Simge yerine kırmızı kalp. */ heart?: boolean; disabled?: boolean; busy?: boolean; vivid?: boolean;
   style?: StyleProp<ViewStyle>; compact?: boolean; height?: number; mark?: ReactNode;
 }) {
   // Kalpli düğmenin rengi kalptedir, camı renksiz kalır.
-  const clear = kind === 'quiet' || !!iconColor;
+  const clear = kind === 'quiet' || !!heart;
   const { text } = look[useGlass() && !vivid ? 'quiet' : kind](useTone());
   return (
     <Pressed kind={kind} clear={clear} vivid={vivid} height={height} onPress={onPress} label={title} disabled={disabled || busy} style={style}>
       {busy ? <ActivityIndicator color={text} /> : (
         <View style={[styles.row, compact && { paddingHorizontal: 18 }]}>
           {mark}
-          {Icon && <Icon size={compact ? 18 : iconColor ? 25 : 21} color={iconColor ?? text} fill={iconColor ?? 'none'} strokeWidth={2.4} />}
+          {heart && <RedHeart size={27} />}
+          {Icon && <Icon size={compact ? 18 : 21} color={text} strokeWidth={2.4} />}
           <Txt v="label" c={text} numberOfLines={1} style={compact ? { fontSize: 15 } : height > 60 && { fontSize: 19 }}>{title}</Txt>
         </View>
       )}

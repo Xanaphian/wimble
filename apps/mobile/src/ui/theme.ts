@@ -66,8 +66,8 @@ const makeTone = {
 export type Tone = ReturnType<typeof makeTone.dark>;
 
 const palettes = {
-  dark: { ...makeTone.dark(262, 0.7), heart: '#D93A4C', danger: '#FF9DA3' },
-  light: { ...makeTone.light(262, 0.6), heart: '#D93A4C', danger: '#A81E33' },
+  dark: { ...makeTone.dark(262, 0.7), danger: '#FF9DA3' },
+  light: { ...makeTone.light(262, 0.6), danger: '#A81E33' },
 };
 let scheme: Scheme = 'dark';
 /** Yalnızca Appearance çağırır; ardından ekranlar yeniden çizilir. */

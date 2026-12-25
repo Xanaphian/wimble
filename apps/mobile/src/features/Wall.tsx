@@ -1,5 +1,5 @@
 import type { Seat } from '@wimble/shared';
-import { Crown, Heart, MicOff, SwitchCamera, Video } from '@/ui/icons';
+import { Crown, MicOff, SwitchCamera, Video } from '@/ui/icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -8,6 +8,7 @@ import { IconButton, glass } from '@/ui/Button';
 import { CamView } from '@/ui/CamView';
 import { Photo } from '@/ui/Photo';
 import { Fade } from '@/ui/tone';
+import { RedHeart } from '@/ui/RedHeart';
 import { Txt } from '@/ui/Txt';
 
 const slow = { duration: 420, easing: Easing.inOut(Easing.cubic) };
@@ -62,7 +63,7 @@ function Tile({ seat, cam, isMe, micOn, liked, state, small, onPress, onFlip }: 
         <View pointerEvents="none" style={[styles.name, small && { left: 8, bottom: 6 }]}>
           <Txt v="label" c="#fff" numberOfLines={1} style={[{ flexShrink: 1 }, small && { fontSize: 13, lineHeight: 17 }]}>{name}</Txt>
           {!small && seat.isOwner && <Crown size={14} color="#fff" strokeWidth={2.4} />}
-          {!small && liked && <Heart size={14} color="#fff" fill="#fff" />}
+          {!small && liked && <RedHeart size={16} />}
           {!small && cam && <Video size={15} color="#fff" strokeWidth={2.4} />}
           {!small && !micOn && <MicOff size={14} color="#fff" strokeWidth={2.4} />}
         </View>

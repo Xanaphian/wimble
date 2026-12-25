@@ -1,5 +1,5 @@
 import { type BottomTabBarProps, Tabs } from 'expo-router/js-tabs';
-import { Armchair, Flame, Heart, MessageCircle, User, type LucideIcon } from '@/ui/icons';
+import { Armchair, Heart, MessageCircle, User, type LucideIcon } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -13,24 +13,27 @@ import { tinted } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
 import { alpha, color, gutter, type Tone } from '@/ui/theme';
 import { Fade, ToneProvider, useToneFill } from '@/ui/tone';
+import { DeckIcon } from '@/ui/DeckIcon';
+import { RedHeart } from '@/ui/RedHeart';
 import { Txt } from '@/ui/Txt';
 
-const TABS: Record<string, { label: string; icon: LucideIcon }> = {
-  index: { label: 'Keşfet', icon: Flame },
+type TabIcon = LucideIcon | typeof DeckIcon;
+const TABS: Record<string, { label: string; icon: TabIcon }> = {
+  index: { label: 'Keşfet', icon: DeckIcon },
   begenenler: { label: 'Beğenenler', icon: Heart },
   odalar: { label: 'Odalar', icon: Armchair },
   mesajlar: { label: 'Mesajlar', icon: MessageCircle },
   profil: { label: 'Profil', icon: User },
 };
 
-function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; icon: LucideIcon; on: boolean; badge: number; tone: Tone; onPress: () => void }) {
+function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; icon: TabIcon; on: boolean; badge: number; tone: Tone; onPress: () => void }) {
   const cam = useGlass();
   const c = cam ? tone.ink : on ? tone.onChosen : tone.muted;
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} yeni` : label} onPress={onPress} style={[styles.tab, on && { flex: 2.5, backgroundColor: cam ? 'transparent' : tone.chosen }]}>
       {cam && on && <Glass radius={22} tint={tinted(tone)} />}
       <View>
-        <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
+        {on && Icon === Heart ? <RedHeart size={23} /> : <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />}
         {badge > 0 && !on && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
       </View>
       {on && <Txt v="small" c={c} numberOfLines={1}>{label}</Txt>}

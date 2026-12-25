@@ -1,5 +1,5 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { BadgeCheck, ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
+import { BadgeCheck, ChevronUp, Mic, Star, X } from '@/ui/icons';
 import { useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,6 +16,7 @@ import { color, font, gutter, radius, toneOf, type Tone } from '@/ui/theme';
 import { Curve, ToneProvider, TopShade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 import { placeOf } from './ProfileView';
+import { RedHeart } from '@/ui/RedHeart';
 import { VoiceIntro } from './VoiceIntro';
 
 export type SwipeHandle = { fling: (kind: SwipeKind) => void };
@@ -64,7 +65,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive, lift = 0 }
           )}
           {person.superLikedYou && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Star size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Seni süper beğendi</Txt></View>}
         </View>
-        <View style={[styles.voice, { bottom: base + 66 }]} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
+        <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={[styles.name, { bottom: base + 2 }]}>
           <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" c={tone.ink} style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>
@@ -204,7 +205,7 @@ export function Flow({ motion, height, tone }: { motion: Motion; height: number;
         <Animated.View style={[StyleSheet.absoluteFill, pale]}><Svg width={width} height={height}><FlowPath animatedProps={props} fill={tone.flow} /></Svg></Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, dark]}><Svg width={width} height={height}><FlowPath animatedProps={props} fill={tone.ground} /></Svg></Animated.View>
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.middle, heart]}><Heart size={96} color={color.heart} fill={color.heart} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.middle, heart]}><RedHeart size={108} /></Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, styles.middle, cross]}><X size={96} color={tone.ink} strokeWidth={2.6} /></Animated.View>
     </View>
   );

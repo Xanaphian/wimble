@@ -14,7 +14,6 @@ export { default as DoorOpen } from 'lucide-react-native/icons/door-open';
 export { default as Ellipsis } from 'lucide-react-native/icons/ellipsis';
 export { default as Eye } from 'lucide-react-native/icons/eye';
 export { default as Flag } from 'lucide-react-native/icons/flag';
-export { default as Flame } from 'lucide-react-native/icons/flame';
 export { default as Heart } from 'lucide-react-native/icons/heart';
 export { default as HeartCrack } from 'lucide-react-native/icons/heart-crack';
 export { default as ImageUp } from 'lucide-react-native/icons/image-up';
@@ -25,8 +24,6 @@ export { default as MessageCircle } from 'lucide-react-native/icons/message-circ
 export { default as Mic } from 'lucide-react-native/icons/mic';
 export { default as MicOff } from 'lucide-react-native/icons/mic-off';
 export { default as Minus } from 'lucide-react-native/icons/minus';
-export { default as Pause } from 'lucide-react-native/icons/pause';
-export { default as Play } from 'lucide-react-native/icons/play';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as Phone } from 'lucide-react-native/icons/phone';
 export { default as Plus } from 'lucide-react-native/icons/plus';

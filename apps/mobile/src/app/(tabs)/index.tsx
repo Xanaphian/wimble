@@ -1,6 +1,6 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
-import { Heart, RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
+import { RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -118,7 +118,7 @@ export default function Discover() {
   // Menü kartla aynı karede değişsin diye boyamadan önce bildirilir.
   useLayoutEffect(() => setDeckTone(first ? { tone, blend: { id: first.id, to: nextTone, owner, drag } } : null), [first?.id, tone, nextTone, setDeckTone, owner, drag]);
   const toFilters = () => router.push('/suzgec');
-  const likeButton = (after?: () => void) => <Button title="Beğen" icon={Heart} iconColor={color.heart} height={54} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
+  const likeButton = (after?: () => void) => <Button title="Beğen" heart height={54} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
@@ -145,7 +145,7 @@ export default function Discover() {
           </View>
           <View style={[styles.actions, { bottom: lift + 6 }]}>
             <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={54} onPress={() => act('pass')} /></Pull>
-            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" icon={Heart} iconColor={color.heart} height={54} onPress={() => act('like')} /></Pull>
+            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" heart height={54} onPress={() => act('like')} /></Pull>
             <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={54} filled onPress={() => act('super')} />
           </View>
         </ToneProvider>

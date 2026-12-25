@@ -1,6 +1,6 @@
 import { ageFrom, type Candidate } from '@wimble/shared';
 import { useLocalSearchParams } from 'expo-router';
-import { Heart, X } from '@/ui/icons';
+import { X } from '@/ui/icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ export default function Person() {
     return (
       <ProfileView person={person} km={isMe ? undefined : person.distanceKm} onClose={() => goBack()}
         onMore={isMe ? undefined : () => sheet({ title: person.name, actions: safety(person, goBack, oda) })}
-        actions={yanit ? <><RoundButton icon={X} label="Geç" size={54} onPress={() => void answer('pass')} /><Button title="Sen de beğen" icon={Heart} iconColor={color.heart} height={54} busy={busy} style={{ flex: 1 }} onPress={() => void answer('like')} /></> : undefined} />
+        actions={yanit ? <><RoundButton icon={X} label="Geç" size={54} onPress={() => void answer('pass')} /><Button title="Sen de beğen" heart height={54} busy={busy} style={{ flex: 1 }} onPress={() => void answer('like')} /></> : undefined} />
     );
   }
   return (
