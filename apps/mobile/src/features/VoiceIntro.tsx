@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { haptic } from '@/ui/haptics';
 import { ChevronUp, Pause, Play } from '@/ui/icons';
-import { useTone } from '@/ui/tone';
+import { Halo, useTone } from '@/ui/tone';
 
 const RING = 2 * Math.PI * 44;
 
@@ -31,8 +31,9 @@ export function VoiceIntro({ name, seconds, onOpen }: { name: string; seconds?: 
         if (seconds) setPlaying(!playing);
         else onOpen?.();
       }}
-      style={({ pressed }) => [styles.ring, { backgroundColor: tone.card, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+      style={({ pressed }) => [styles.ring, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
+      <Halo size={156} inner={100} tone={tone} />
       <Svg width={100} height={100} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
         <Circle cx={50} cy={50} r={44} fill="none" stroke={tone.line} strokeWidth={3} />
         {!!seconds && time > 0 && <Circle cx={50} cy={50} r={44} fill="none" stroke={tone.accent} strokeWidth={3} strokeLinecap="round" strokeDasharray={[(time / seconds) * RING, RING]} />}
