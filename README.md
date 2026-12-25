@@ -7,7 +7,7 @@ Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. 
 | `apps/mobile` | iOS, Android ve web uygulaması (Expo, React Native) |
 | `apps/server` | API ve canlı bağlantı (Fastify, WebSocket, PostgreSQL) |
 | `packages/shared` | Ortak kurallar, listeler ve API tipleri |
-| `packages/demo` | Çizilmiş portreli uydurma kişiler ve odalar |
+| `packages/demo` | Uydurma kişiler, yapay zekâ üretimi yüzler ve odalar |
 
 Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts` içindeki `ROOM_RULES`.
 

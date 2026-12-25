@@ -8,7 +8,10 @@ const out = process.argv[2] ?? 'preview.html';
 const dir = mkdtempSync(join(tmpdir(), 'wimble-'));
 execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', dir], { stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_DEMO: '1' } });
 
-const inline = (code) => code.replace(/"(\/assets\/[^"]+\.ttf)[^"]*"/g, (_, path) => `"data:font/ttf;base64,${readFileSync(join(dir, path)).toString('base64')}"`).replace(/<\/script/gi, '<\\/script');
+const types = { ttf: 'font/ttf', jpg: 'image/jpeg' };
+const inline = (code) => code
+  .replace(/"(\/assets\/[^"]+\.(ttf|jpg))"/g, (_, path, ext) => `"data:${types[ext]};base64,${readFileSync(join(dir, path)).toString('base64')}"`)
+  .replace(/<\/script/gi, '<\\/script');
 const html = readFileSync(join(dir, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => join(dir, m[1]));
 const style = html.match(/<style id="expo-reset">[\s\S]*?<\/style>/)?.[0] ?? '';

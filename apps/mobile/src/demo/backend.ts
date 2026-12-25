@@ -1,16 +1,16 @@
 // Sunucusuz önizleme (EXPO_PUBLIC_DEMO=1). Sunucunun davranışını bellekte taklit eder, kişiler uydurmadır.
 // Kuralların asıl yeri sunucudur; burada yalnızca ekranların gezilebilmesi için gereken kadarı var.
-import { PEOPLE, portrait, ROOMS } from '@wimble/demo';
+import { PEOPLE, ROOMS } from '@wimble/demo';
 import {
   ageFrom, DISTRICTS, LIMITS, ROOM_RULES,
   type Candidate, type DistrictId, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult,
 } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
+import { demoPhotos } from './photos';
 
 type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
 type DemoRoom = RoomDetail & { approved: boolean; removed: string[] };
 
-const picture = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 const now = () => new Date().toISOString();
 const soon = (seconds: number, work: () => void) => setTimeout(work, seconds * 1000);
 let counter = 1;
@@ -22,7 +22,7 @@ function km(a: DistrictId, b: DistrictId) {
 
 const people: Candidate[] = PEOPLE.map((p, i) => ({
   id: `kisi-${i}`, name: p.name, age: p.age, gender: p.gender, intent: p.intent, bio: p.bio, prompts: p.prompts, interests: p.interests, district: p.district,
-  photos: p.looks.map((look, n) => ({ id: `foto-${i}-${n}`, url: picture(portrait(look, n ? 1.12 : 1)) })),
+  photos: demoPhotos(p.photo).map((url, n) => ({ id: `foto-${i}-${n}`, url })),
   distanceKm: 0, superLikedYou: i === 2,
 }));
 /** Seni zaten beğenmiş olanlar: önizlemede eşleşme ekranı görülebilsin diye. */
@@ -32,7 +32,7 @@ const replies = ['Ha şöyle, sonunda biri sordu!', 'Bunu yüz yüze anlatmam la
 let me: Me = {
   id: 'ben', phone: '', name: 'Misafir', birthdate: '1998-04-02', gender: 'woman', intent: 'open', bio: 'Wimble’ı deniyorum.', prompts: [{ id: 'table', answer: 'Bu masaya seni ne getirdi?' }],
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
-  photos: [{ id: 'ben-0', url: picture(portrait({ skin: '#e8b48f', hair: '#7a2f1d', style: 'bob', top: '#c5dc7e', bg: ['#2a0a18', '#57203a', '#b3123f'], scene: 'sun', glasses: true })) }],
+  photos: [{ id: 'ben-0', url: demoPhotos('misafir')[0]! }],
   filters: { minAge: 18, maxAge: 99, maxKm: 30, interestedIn: ['woman', 'man', 'nonbinary'] },
 };
 let swiped: string[] = [];
