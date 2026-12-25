@@ -24,7 +24,7 @@ function Tab({ label, icon: Icon, on, badge, tone, onPress }: { label: string; i
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge ? `${label}, ${badge} okunmamış` : label} onPress={onPress} style={[styles.tab, on && { flex: 1.7, backgroundColor: tone.ink }]}>
       <View>
-        <Icon size={24} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
+        <Icon size={22} color={c} fill={on ? c : 'none'} strokeWidth={2.2} />
         {badge > 0 && <View style={[styles.badge, { backgroundColor: tone.accent }]}><Txt v="tiny" c={tone.onAccent} style={{ fontSize: 11, lineHeight: 14 }}>{badge}</Txt></View>}
       </View>
       {on && <Txt v="small" c={c}>{label}</Txt>}
@@ -46,7 +46,7 @@ function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { d
     <ToneProvider tone={tone} blend={here?.blend}>
     <Fill from="ground">
       <RoomBar />
-      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: Math.max(bottom - 8, 12) }}>
+      <View style={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: Math.max(bottom - 8, 10) }}>
       <Fill from="raised" style={styles.pill}>
       <View style={{ flexDirection: 'row' }} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
@@ -84,7 +84,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  pill: { borderRadius: 32, padding: 6 },
-  tab: { flex: 1, height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pill: { borderRadius: 27, padding: 5 },
+  tab: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   badge: { position: 'absolute', top: -6, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
 });

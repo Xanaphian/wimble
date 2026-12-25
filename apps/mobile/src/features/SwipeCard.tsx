@@ -19,7 +19,7 @@ import { VoiceIntro } from './VoiceIntro';
 export type SwipeHandle = { fling: (kind: SwipeKind) => void };
 
 /** Kartın alt kısmı ekrandaki düğmelerin arkasına uzanır; düğmelere kalan yükseklik. */
-export const ACTIONS = 76;
+export const ACTIONS = 64;
 
 /** Kartın yüzü: fotoğraf, kavis, kavisin tepesinde ses. Fotoğraf değişince ton aynı kalır. */
 export function CardFace({ person, room, onOpen, onRoom, interactive }: { person: Candidate; room?: string; onOpen?: () => void; onRoom?: () => void; interactive?: boolean }) {
@@ -39,12 +39,12 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
         <Photo url={person.photos[index]?.url ?? null} name={person.name} style={styles.photo} />
         <TopShade height={top + 64} />
         {interactive && (
-          <View style={[StyleSheet.absoluteFill, { bottom: ACTIONS + 130, flexDirection: 'row' }]}>
+          <View style={[StyleSheet.absoluteFill, { bottom: ACTIONS + 104, flexDirection: 'row' }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Önceki fotoğraf" style={{ flex: 1 }} onPress={() => move(-1)} />
             <Pressable accessibilityRole="button" accessibilityLabel="Sonraki fotoğraf" style={{ flex: 1 }} onPress={() => move(1)} />
           </View>
         )}
-        <Curve width={width} height={ACTIONS + 256} depth={62} fade={124} tone={tone} />
+        <Curve width={width} height={ACTIONS + 166} depth={44} fade={66} tone={tone} />
         {count > 1 && (
           <View style={[styles.bars, { top: top + 8 }]} pointerEvents="none">
             {person.photos.map((p, i) => <View key={p.id} style={[styles.bar, i === index && { backgroundColor: '#fff' }]} />)}
@@ -60,10 +60,10 @@ export function CardFace({ person, room, onOpen, onRoom, interactive }: { person
         </View>
         <View style={styles.voice} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={styles.name}>
-          <Txt v="hero" numberOfLines={1} adjustsFontSizeToFit>{person.name} <Txt v="hero" style={{ fontFamily: font.body }}>{person.age}</Txt></Txt>
+          <Txt v="hero" numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>
-            <Txt v="strong" c={tone.muted} numberOfLines={1}>{placeOf(person, person.distanceKm)}</Txt>
-            <ChevronUp size={18} color={tone.muted} strokeWidth={2.6} />
+            <Txt v="small" c={tone.muted} numberOfLines={1}>{placeOf(person, person.distanceKm)}</Txt>
+            <ChevronUp size={16} color={tone.muted} strokeWidth={2.6} />
           </View>
         </Pressable>
       </View>
@@ -211,13 +211,14 @@ export function Pull({ motion, side, style, children }: { motion: Motion; side: 
 
 const styles = StyleSheet.create({
   card: { flex: 1, overflow: 'hidden' },
-  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: ACTIONS + 44 },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: ACTIONS + 40 },
   bars: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 5 },
   bar: { flex: 1, height: 3.5, borderRadius: 2, backgroundColor: 'rgba(12,14,18,0.4)' },
   tags: { position: 'absolute', left: 16, right: 120, alignItems: 'flex-start', gap: 8 },
   tag: { height: 44, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: glass, paddingHorizontal: 15, borderRadius: radius.pill },
-  voice: { position: 'absolute', left: 0, right: 0, bottom: ACTIONS + 87, alignItems: 'center' },
-  name: { position: 'absolute', left: gutter, right: gutter, bottom: ACTIONS + 6, alignItems: 'center' },
+  voice: { position: 'absolute', left: 0, right: 0, bottom: ACTIONS + 66, alignItems: 'center' },
+  name: { position: 'absolute', left: gutter, right: gutter, bottom: ACTIONS + 2, alignItems: 'center' },
+  big: { fontSize: 35, lineHeight: 40, letterSpacing: -1.2 },
   place: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   middle: { alignItems: 'center', justifyContent: 'center' },
 });

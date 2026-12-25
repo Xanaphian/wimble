@@ -116,7 +116,7 @@ export default function Discover() {
   // Menü kartla aynı karede değişsin diye boyamadan önce bildirilir.
   useLayoutEffect(() => setDeckTone(first ? { tone, blend: { id: first.id, to: nextTone, owner, drag } } : null), [first?.id, tone, nextTone, setDeckTone, owner, drag]);
   const toFilters = () => router.push('/suzgec');
-  const likeButton = (after?: () => void) => <Button title="Beğen" icon={Heart} iconColor={color.heart} height={64} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
+  const likeButton = (after?: () => void) => <Button title="Beğen" icon={Heart} iconColor={color.heart} height={54} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
@@ -141,9 +141,9 @@ export default function Discover() {
             <IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" tint="#fff" ground={glass} onPress={toFilters} />
           </View>
           <View style={styles.actions}>
-            <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={64} onPress={() => act('pass')} /></Pull>
-            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" icon={Heart} iconColor={color.heart} height={64} onPress={() => act('like')} /></Pull>
-            <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={64} filled onPress={() => act('super')} />
+            <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={54} onPress={() => act('pass')} /></Pull>
+            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" icon={Heart} iconColor={color.heart} height={54} onPress={() => act('like')} /></Pull>
+            <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={54} filled onPress={() => act('super')} />
           </View>
         </ToneProvider>
       )}
@@ -156,7 +156,7 @@ export default function Discover() {
                 setOpen(null);
                 sheet({ title: person.name, actions: safety(person, () => setDeck((d) => (d ?? []).filter((p) => p.id !== person.id))) });
               }}
-              actions={<><RoundButton icon={X} label="Geç" size={64} onPress={() => { setOpen(null); act('pass'); }} />{likeButton(() => setOpen(null))}</>} />
+              actions={<><RoundButton icon={X} label="Geç" size={54} onPress={() => { setOpen(null); act('pass'); }} />{likeButton(() => setOpen(null))}</>} />
           </View>
         )}
       </Modal>

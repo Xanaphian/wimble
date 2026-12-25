@@ -5,7 +5,7 @@ import { haptic } from '@/ui/haptics';
 import { ChevronUp, Pause, Play } from '@/ui/icons';
 import { Halo, useTone } from '@/ui/tone';
 
-const RING = 2 * Math.PI * 44;
+const RING = 2 * Math.PI * 33;
 
 /** Kavisin tepesindeki düğme: sesli tanıtımı oynatır, çevresindeki halka dinledikçe dolar. Ses yoksa profili açar. */
 export function VoiceIntro({ name, seconds, onOpen }: { name: string; seconds?: number; onOpen?: () => void }) {
@@ -33,19 +33,19 @@ export function VoiceIntro({ name, seconds, onOpen }: { name: string; seconds?: 
       }}
       style={({ pressed }) => [styles.ring, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
-      <Halo size={156} inner={100} tone={tone} />
-      <Svg width={100} height={100} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
-        <Circle cx={50} cy={50} r={44} fill="none" stroke={tone.line} strokeWidth={3} />
-        {!!seconds && time > 0 && <Circle cx={50} cy={50} r={44} fill="none" stroke={tone.accent} strokeWidth={3} strokeLinecap="round" strokeDasharray={[(time / seconds) * RING, RING]} />}
+      <Halo size={118} inner={76} tone={tone} />
+      <Svg width={76} height={76} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
+        <Circle cx={38} cy={38} r={33} fill="none" stroke={tone.line} strokeWidth={2.5} />
+        {!!seconds && time > 0 && <Circle cx={38} cy={38} r={33} fill="none" stroke={tone.accent} strokeWidth={2.5} strokeLinecap="round" strokeDasharray={[(time / seconds) * RING, RING]} />}
       </Svg>
       <View style={[styles.face, { backgroundColor: tone.accent }]}>
-        <Icon size={32} color={tone.onAccent} fill={seconds ? tone.onAccent : 'none'} strokeWidth={seconds ? 1.5 : 2.6} />
+        <Icon size={25} color={tone.onAccent} fill={seconds ? tone.onAccent : 'none'} strokeWidth={seconds ? 1.5 : 2.6} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  ring: { width: 100, height: 100, borderRadius: 50, alignItems: 'center', justifyContent: 'center' },
-  face: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
+  face: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });
