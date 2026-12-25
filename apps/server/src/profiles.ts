@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -13,6 +13,7 @@ import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
 import { closeOwnRoom, leaveCurrentRoom } from './rooms.ts';
+import { photoFile, photoHue } from './tone.ts';
 
 const ids = <T extends string>(list: readonly { id: T }[]) => z.enum(list.map((x) => x.id) as [T, ...T[]]);
 
@@ -123,13 +124,15 @@ export function profileRoutes(app: FastifyInstance) {
   app.post('/me/photos', async (request) => {
     const upload = await request.file();
     if (!upload) throw new HttpError(400, 'Fotoğraf seçilmedi.');
-    const file = `${randomUUID()}.jpg`;
     const data = await upload.toBuffer();
     await mkdir(config.uploadDir, { recursive: true });
+    let file: string;
     try {
       // Yeniden kodlama, konum gibi gömülü bilgileri (EXIF) da siler.
-      await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
-        .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toFile(join(config.uploadDir, file));
+      const image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
+        .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
+      file = photoFile(randomUUID(), await photoHue(image));
+      await writeFile(join(config.uploadDir, file), image);
     } catch {
       throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
     }

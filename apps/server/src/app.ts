@@ -53,7 +53,7 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
 
   app.get<{ Params: { file: string } }>('/photos/:file', async (request, reply) => {
     const { file } = request.params;
-    if (!/^[\w-]+\.jpg$/.test(file)) throw new HttpError(404, 'Fotoğraf bulunamadı.');
+    if (!/^[\w-]+(\.h\d{1,3})?\.jpg$/.test(file)) throw new HttpError(404, 'Fotoğraf bulunamadı.');
     const path = join(config.uploadDir, file);
     if (!(await stat(path).catch(() => null))) throw new HttpError(404, 'Fotoğraf bulunamadı.');
     return reply.type('image/jpeg').header('cache-control', 'public, max-age=31536000, immutable').send(createReadStream(path));

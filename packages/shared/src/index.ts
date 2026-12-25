@@ -120,6 +120,7 @@ export function normalizePhone(input: string): string | null {
   return /^5\d{9}$/.test(digits) ? `+90${digits}` : null;
 }
 
+/** Adres, varsa fotoğrafın baskın rengini de taşır: `….h248.jpg`. */
 export type Photo = { id: string; url: string };
 export type PromptAnswer = { id: PromptId; answer: string };
 
@@ -135,7 +136,12 @@ export type PublicProfile = {
   district: DistrictId;
   photos: Photo[];
 };
-export type Candidate = PublicProfile & { distanceKm: number; superLikedYou: boolean };
+export type Candidate = PublicProfile & {
+  distanceKm: number;
+  superLikedYou: boolean;
+  /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
+  voiceSeconds?: number;
+};
 
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
 

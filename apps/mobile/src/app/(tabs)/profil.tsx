@@ -14,9 +14,9 @@ import { Txt } from '@/ui/Txt';
 
 function Row({ icon: Icon, label, onPress, danger }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.cherrySoft }]}>
-      <Icon size={21} color={danger ? color.cherry : color.ink} strokeWidth={2.2} />
-      <Txt v="strong" c={danger ? color.cherry : color.ink} style={{ flex: 1 }}>{label}</Txt>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.raised }]}>
+      <Icon size={21} color={danger ? color.danger : color.ink} strokeWidth={2.2} />
+      <Txt v="strong" c={danger ? color.danger : color.ink} style={{ flex: 1 }}>{label}</Txt>
       {!danger && <ChevronRight size={20} color={color.muted} />}
     </Pressable>
   );
@@ -59,8 +59,8 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 18, backgroundColor: color.card, borderRadius: radius.l, borderWidth: 2, borderColor: color.line, padding: 14 },
+  card: { flexDirection: 'row', gap: 18, backgroundColor: color.card, borderRadius: radius.l, padding: 14 },
   photo: { width: 124, height: 162, borderRadius: radius.m },
-  list: { backgroundColor: color.card, borderRadius: radius.l, borderWidth: 2, borderColor: color.line, overflow: 'hidden' },
+  list: { backgroundColor: color.card, borderRadius: radius.l, overflow: 'hidden' },
   row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
 });

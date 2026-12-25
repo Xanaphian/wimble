@@ -20,7 +20,7 @@ export default function Chats() {
   return (
     <View style={{ flex: 1 }}>
       <TabHeader title="Mesajlar" />
-      {!matches && !error && <ActivityIndicator style={{ flex: 1 }} color={color.cherry} />}
+      {!matches && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {!matches && error && <Empty title="Mesajlar açılamadı" text={error} action={<Button title="Yeniden dene" onPress={refresh} />} />}
       {matches?.length === 0 && <Empty title="Henüz eşleşmen yok" text="Biriyle karşılıklı beğenince sohbetiniz burada açılır." action={<Button title="Keşfet’e dön" onPress={() => router.navigate('/')} />} />}
       {!!matches?.length && (
@@ -34,7 +34,7 @@ export default function Chats() {
                   <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.person.name} ile yazış`} onPress={() => open(m)} style={({ pressed }) => ({ width: 104, gap: 6, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
                     <Photo url={m.person.photo} name={m.person.name} style={styles.fresh} />
                     <Txt v="label" numberOfLines={1}>{m.person.name}</Txt>
-                    <Txt v="tiny" c={m.source === 'room' ? color.cherry : color.muted} numberOfLines={1} style={{ marginTop: -5 }}>{m.source === 'room' ? 'Odadan' : shortTime(m.createdAt)}</Txt>
+                    <Txt v="tiny" c={m.source === 'room' ? color.accent : color.muted} numberOfLines={1} style={{ marginTop: -5 }}>{m.source === 'room' ? 'Odadan' : shortTime(m.createdAt)}</Txt>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -44,7 +44,7 @@ export default function Chats() {
           renderItem={({ item: m }) => {
             const mine = m.lastMessage!.senderId === me.id;
             return (
-              <Pressable accessibilityRole="button" onPress={() => open(m)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.cherrySoft }]}>
+              <Pressable accessibilityRole="button" onPress={() => open(m)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.raised }]}>
                 <Avatar url={m.person.photo} name={m.person.name} size={60} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt v="label">{m.person.name}</Txt>
@@ -52,7 +52,7 @@ export default function Chats() {
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   <Txt v="tiny" c={color.muted}>{shortTime(m.lastMessage!.createdAt)}</Txt>
-                  <View style={m.unread ? styles.count : { height: 22 }}>{m.unread > 0 && <Txt v="tiny" c="#fff">{m.unread}</Txt>}</View>
+                  <View style={m.unread ? styles.count : { height: 22 }}>{m.unread > 0 && <Txt v="tiny" c={color.onAccent}>{m.unread}</Txt>}</View>
                 </View>
               </Pressable>
             );
@@ -66,5 +66,5 @@ export default function Chats() {
 const styles = StyleSheet.create({
   fresh: { width: 104, height: 134, borderRadius: radius.m },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: gutter, paddingVertical: 11 },
-  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: color.cherry, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
 });

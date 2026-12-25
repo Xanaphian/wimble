@@ -4,65 +4,67 @@ export type DemoPerson = {
   name: string; age: number; gender: Gender; intent: Intent; district: DistrictId; bio: string;
   interests: string[]; prompts: PromptAnswer[]; /** photos/ klasöründeki dosya adının başı: <photo>-1.jpg, <photo>-2.jpg */
   photo: string;
+  /** Fotoğrafın baskın rengi; sunucudaki photoHue ile ölçüldü. */
+  hue: number | null;
 };
 
 export const PEOPLE: DemoPerson[] = [
   {
-    name: 'Defne', photo: 'defne', age: 27, gender: 'woman', intent: 'open', district: 'moda',
+    name: 'Defne', photo: 'defne', hue: 55, age: 27, gender: 'woman', intent: 'open', district: 'moda',
     bio: 'Gündüz mimarım, akşamları seramik çamuruna bulanıyorum. Vapurda hep dışarıda otururum.',
     interests: ['Kahve', 'Resim', 'Yürüyüş', 'Plak', 'Kediler'],
     prompts: [{ id: 'sunday', answer: 'Moda sahilinde yürüyüş, geç kahvaltı, kimseye cevap vermeden kitap.' }, { id: 'talk', answer: 'Neden bütün güzel apartmanların adı kadın adı.' }],
   },
   {
-    name: 'Kerem', photo: 'kerem', age: 29, gender: 'man', intent: 'serious', district: 'besiktas',
+    name: 'Kerem', photo: 'kerem', hue: 245, age: 29, gender: 'man', intent: 'serious', district: 'besiktas',
     bio: 'Ses mühendisiyim. Bir mekâna girince önce akustiğine bakarım, sonra menüye.',
     interests: ['Konser', 'Müzik yapmak', 'Plak', 'Futbol', 'Meyhane'],
     prompts: [{ id: 'song', answer: 'Selda Bağcan, Yaz Gazeteci Yaz. Üç haftadır.' }, { id: 'green', answer: 'Konserde telefonunu cebinden çıkarmıyorsan.' }],
   },
   {
-    name: 'Zeynep', photo: 'zeynep', age: 25, gender: 'woman', intent: 'serious', district: 'uskudar',
+    name: 'Zeynep', photo: 'zeynep', hue: 245, age: 25, gender: 'woman', intent: 'serious', district: 'uskudar',
     bio: 'Çocuk kitapları çiziyorum. Kuzguncuk’ta bir sokağı tek tek kapılarıyla çizme projem var.',
     interests: ['Resim', 'Kitap', 'Fotoğraf', 'Kahve', 'Seyahat'],
     prompts: [{ id: 'spot', answer: 'Fethi Paşa Korusu’nun en üst bankı.' }, { id: 'secret', answer: 'Tek nefeste altı tekerleme.' }],
   },
   {
-    name: 'Mert', photo: 'mert', age: 31, gender: 'man', intent: 'open', district: 'cihangir',
+    name: 'Mert', photo: 'mert', hue: 265, age: 31, gender: 'man', intent: 'open', district: 'cihangir',
     bio: 'Belgesel kurgucusu. Sabahları koşar, geceleri render beklerim.',
     interests: ['Sinema', 'Koşu', 'Kahve', 'Podcast', 'Köpekler'],
     prompts: [{ id: 'table', answer: 'En son hangi filmden yarıda çıktın?' }, { id: 'sunday', answer: 'Erken koşu, uzun simit kuyruğu, daha uzun film.' }],
   },
   {
-    name: 'Elif', photo: 'elif', age: 28, gender: 'woman', intent: 'casual', district: 'karakoy',
+    name: 'Elif', photo: 'elif', hue: 45, age: 28, gender: 'woman', intent: 'casual', district: 'karakoy',
     bio: 'Pastacıyım, yani sabah beşte uyanığım. Akşam planı teklif ederken bunu hesaba kat.',
     interests: ['Yemek yapmak', 'Dans', 'Bisiklet', 'Seyahat', 'Dizi'],
     prompts: [{ id: 'green', answer: 'Son dilimi bana bırakıyorsan.' }, { id: 'secret', answer: 'Kokudan un markası bilirim.' }],
   },
   {
-    name: 'Ozan', photo: 'ozan', age: 26, gender: 'man', intent: 'friends', district: 'kadikoy',
+    name: 'Ozan', photo: 'ozan', hue: null, age: 26, gender: 'man', intent: 'friends', district: 'kadikoy',
     bio: 'Oyun tasarımcısı. Masa oyunu getirip kuralları anlatırken yorulan kişi benim.',
     interests: ['Oyun', 'Tavla', 'Bisiklet', 'Kediler', 'Teknoloji'],
     prompts: [{ id: 'talk', answer: 'Tavlada zar mı, ustalık mı.' }, { id: 'spot', answer: 'Yeldeğirmeni’nde duvar resimlerinin arası.' }],
   },
   {
-    name: 'İpek', photo: 'ipek', age: 30, gender: 'woman', intent: 'open', district: 'nisantasi',
+    name: 'İpek', photo: 'ipek', hue: 25, age: 30, gender: 'woman', intent: 'open', district: 'nisantasi',
     bio: 'Çevirmenim. Üç dilde kavga edebilir, tek dilde özür dilerim.',
     interests: ['Kitap', 'Tiyatro', 'Yoga', 'Meyhane', 'Sinema'],
     prompts: [{ id: 'talk', answer: 'Çevrilemeyen kelimeler. “Gönül” mesela.' }, { id: 'table', answer: 'Hangi kelimeyi yanlış biliyordun yıllarca?' }],
   },
   {
-    name: 'Baran', photo: 'baran', age: 33, gender: 'man', intent: 'serious', district: 'balat',
+    name: 'Baran', photo: 'baran', hue: 255, age: 33, gender: 'man', intent: 'serious', district: 'balat',
     bio: 'Ahşap atölyem var. Yaptığım sandalyeye oturmadan kimseyle ciddi konuşmam.',
     interests: ['Kamp', 'Müzik yapmak', 'Yemek yapmak', 'Köpekler', 'Yürüyüş'],
     prompts: [{ id: 'sunday', answer: 'Fener’de kahvaltı, atölyede radyo.' }, { id: 'secret', answer: 'Annemden iyi mantı kapatırım, ona söylemeyin.' }],
   },
   {
-    name: 'Selin', photo: 'selin', age: 24, gender: 'woman', intent: 'friends', district: 'sisli',
+    name: 'Selin', photo: 'selin', hue: 55, age: 24, gender: 'woman', intent: 'friends', district: 'sisli',
     bio: 'Tıp öğrencisiyim. Uyku düzenim yok ama sohbetim var.',
     interests: ['Podcast', 'Dizi', 'Koşu', 'Konser', 'Gönüllülük'],
     prompts: [{ id: 'green', answer: 'Sesli mesajı iki dakikayı geçmiyorsa.' }, { id: 'song', answer: 'Manuş Baba’dan ne çıkarsa.' }],
   },
   {
-    name: 'Deniz', photo: 'deniz', age: 28, gender: 'nonbinary', intent: 'open', district: 'kuzguncuk',
+    name: 'Deniz', photo: 'deniz', hue: 265, age: 28, gender: 'nonbinary', intent: 'open', district: 'kuzguncuk',
     bio: 'Podcast yapıyorum, konusu şehirdeki sesler. Martılar başrolde.',
     interests: ['Podcast', 'Fotoğraf', 'Yürüyüş', 'Plak', 'Tiyatro'],
     prompts: [{ id: 'talk', answer: 'Çocukluğunun sokağı nasıl bir ses çıkarırdı.' }, { id: 'spot', answer: 'Kuzguncuk bostanı, akşamüstü.' }],

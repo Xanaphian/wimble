@@ -101,13 +101,13 @@ export default function RoomScreen() {
   const answer = (accept: boolean) => attempt(async () => { await api.answerRequest(room.id, request!.userId, accept); await refresh(); });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.night }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: top + 6 }]}>
         <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint="#fff" onPress={goBack} />
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Txt v="label" c="#fff" numberOfLines={1}>{room.title}</Txt>
-          <Txt v="small" c={color.nightMuted}>{labelOf(ROOM_TOPICS, room.topic)}, {room.seats.length} kişi</Txt>
+          <Txt v="small" c={color.muted}>{labelOf(ROOM_TOPICS, room.topic)}, {room.seats.length} kişi</Txt>
         </View>
         <IconButton icon={Ellipsis} label="Oda seçenekleri" tint="#fff" onPress={menu} />
       </View>
@@ -124,7 +124,7 @@ export default function RoomScreen() {
             <Txt v="label" onPress={() => router.push(`/kisi/${request.userId}?oda=${room.id}`)}>{request.name}, {request.age}</Txt>
             <Txt v="small" c={color.muted}>Masaya oturmak istiyor{room.requests.length > 1 ? ` (+${room.requests.length - 1})` : ''}</Txt>
           </View>
-          <Button compact kind="light" title="Geç" onPress={() => answer(false)} />
+          <Button compact kind="quiet" title="Geç" onPress={() => answer(false)} />
           <Button compact title="Kabul et" onPress={() => answer(true)} />
         </View>
       )}
@@ -133,21 +133,21 @@ export default function RoomScreen() {
         inverted style={{ flex: 1 }} data={[...room.messages].reverse()} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 7 }}
         renderItem={({ item: m }) => (m.senderId
-          ? <Txt c="#fff"><Txt v="strong" c={m.senderId === me.id ? color.pistachio : '#F3A9BF'}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
-          : <Txt v="small" c={color.nightMuted}>{m.body}</Txt>)}
+          ? <Txt c="#fff"><Txt v="strong" c={m.senderId === me.id ? color.accent : color.muted}>{m.senderId === me.id ? 'Sen' : m.senderName}  </Txt>{m.body}</Txt>
+          : <Txt v="small" c={color.muted}>{m.body}</Txt>)}
       />
 
       <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: typing ? 10 : bottom + 12, gap: 12 }}>
-        <Composer dark value={draft} onChange={setDraft} placeholder="Masaya yaz"
+        <Composer live value={draft} onChange={setDraft} placeholder="Masaya yaz"
           onSend={async (text) => !!(await attempt(() => api.sendRoomMessage(room.id, text)))} />
         {!typing && (
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <RoundButton icon={LogOut} label="Masadan kalk" kind="night" size={56} onPress={exit} />
+            <RoundButton icon={LogOut} label="Masadan kalk" kind="quiet" size={56} onPress={exit} />
             {voice === 'failed'
-              ? <Button style={{ flex: 1 }} kind="light" icon={RefreshCw} title="Sese yeniden bağlan" onPress={reconnectVoice} />
+              ? <Button style={{ flex: 1 }} kind="quiet" icon={RefreshCw} title="Sese yeniden bağlan" onPress={reconnectVoice} />
               : muted
-                ? <Button style={{ flex: 1 }} kind="night" icon={MicOff} title="Oda sahibi seni susturdu" disabled onPress={() => {}} />
-                : <Button style={{ flex: 1 }} kind={micOn ? 'live' : 'light'} icon={micOn ? Mic : MicOff} title={micOn ? 'Mikrofonun açık' : 'Mikrofonu aç'} busy={micBusy} disabled={voice !== 'connected'} onPress={() => void setMic(!micOn)} />}
+                ? <Button style={{ flex: 1 }} kind="quiet" icon={MicOff} title="Oda sahibi seni susturdu" disabled onPress={() => {}} />
+                : <Button style={{ flex: 1 }} kind={micOn ? 'live' : 'primary'} icon={micOn ? Mic : MicOff} title={micOn ? 'Mikrofonun açık' : 'Mikrofonu aç'} busy={micBusy} disabled={voice !== 'connected'} onPress={() => void setMic(!micOn)} />}
           </View>
         )}
       </View>

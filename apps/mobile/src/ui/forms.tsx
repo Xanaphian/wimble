@@ -15,8 +15,8 @@ export function Field({ label, hint, counter, style, ref, ...rest }: TextInputPr
       <TextInput
         ref={ref}
         accessibilityLabel={label}
-        placeholderTextColor="#A98796"
-        selectionColor={color.cherry}
+        placeholderTextColor={color.muted}
+        selectionColor={color.accent}
         {...rest}
         onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }}
         onBlur={(e) => { setFocused(false); rest.onBlur?.(e); }}
@@ -39,7 +39,7 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on: bool
       onPress={() => { haptic.select(); onPress(); }}
       style={({ pressed }) => [styles.chip, on && styles.chipOn, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
-      <Txt v="strong" c={on ? '#fff' : color.ink} style={{ fontSize: 15, lineHeight: 20 }}>{label}</Txt>
+      <Txt v="strong" c={on ? color.onAccent : color.ink} style={{ fontSize: 15, lineHeight: 20 }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -67,9 +67,9 @@ export function Stepper({ label, value, min, max, step = 1, format = String, onC
   return (
     <View style={styles.stepper} accessibilityLabel={`${label}: ${format(value)}`}>
       <Txt v="strong" style={{ flex: 1 }}>{label}</Txt>
-      <IconButton icon={Minus} label={`${label} azalt`} onPress={() => set(value - step)} ground={color.cherrySoft} tint={color.cherry} />
+      <IconButton icon={Minus} label={`${label} azalt`} onPress={() => set(value - step)} ground={color.raised} tint={color.accent} />
       <Txt v="label" center style={{ minWidth: 66 }}>{format(value)}</Txt>
-      <IconButton icon={Plus} label={`${label} artır`} onPress={() => set(value + step)} ground={color.cherrySoft} tint={color.cherry} />
+      <IconButton icon={Plus} label={`${label} artır`} onPress={() => set(value + step)} ground={color.raised} tint={color.accent} />
     </View>
   );
 }
@@ -88,14 +88,14 @@ export function Section({ title, note, children }: { title: string; note?: strin
 
 const styles = StyleSheet.create({
   input: {
-    ...type.body, minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.m, borderWidth: 2, borderColor: color.line,
+    ...type.body, minHeight: 54, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.m, borderWidth: 1.5, borderColor: color.line,
     backgroundColor: color.card, color: color.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
   multiline: { minHeight: 104, textAlignVertical: 'top' },
-  focused: { borderColor: color.cherry },
+  focused: { borderColor: color.accent },
   under: { flexDirection: 'row', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
-  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 2, borderColor: color.line, backgroundColor: color.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: color.cherry, borderColor: color.cherry },
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card, justifyContent: 'center' },
+  chipOn: { backgroundColor: color.ink, borderColor: color.ink },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

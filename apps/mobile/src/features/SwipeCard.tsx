@@ -1,67 +1,76 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { ChevronUp, Heart, Star, X } from '@/ui/icons';
+import { ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
 import { useImperativeHandle, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { labelOf, PROMPTS } from '@wimble/shared';
 import { haptic } from '@/ui/haptics';
 import { Photo } from '@/ui/Photo';
-import { color, radius } from '@/ui/theme';
+import { glass } from '@/ui/Button';
+import { color, font, gutter, radius, toneOf } from '@/ui/theme';
+import { Curve, ToneProvider } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
-import { Facts } from './ProfileView';
+import { placeOf } from './ProfileView';
+import { VoiceIntro } from './VoiceIntro';
 
 export type SwipeHandle = { fling: (kind: SwipeKind) => void };
 
-/** Kartın yüzü. Fotoğraf değiştikçe alttaki söz de değişir. */
-export function CardFace({ person, onOpen, interactive }: { person: Candidate; onOpen?: () => void; interactive?: boolean }) {
+/** Kartın alt kısmı ekrandaki düğmelerin arkasına uzanır; düğmelere kalan yükseklik. */
+export const ACTIONS = 76;
+
+/** Kartın yüzü: fotoğraf, kavis, kavisin tepesinde ses. Fotoğraf değişince ton aynı kalır. */
+export function CardFace({ person, room, onOpen, onRoom, interactive }: { person: Candidate; room?: string; onOpen?: () => void; onRoom?: () => void; interactive?: boolean }) {
   const [index, setIndex] = useState(0);
+  const { top } = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, 480);
+  const tone = toneOf(person.photos[0]?.url);
   const count = person.photos.length;
-  const prompt = person.prompts[index - 1];
   const move = (by: number) => {
     const next = Math.max(0, Math.min(count - 1, index + by));
     if (next !== index) haptic.select();
     setIndex(next);
   };
   return (
-    <View style={styles.card}>
-      <View style={{ flex: 1 }}>
-        <Photo url={person.photos[index]?.url ?? null} name={person.name} style={{ flex: 1 }} />
+    <ToneProvider tone={tone}>
+      <View style={[styles.card, { backgroundColor: tone.ground }]}>
+        <Photo url={person.photos[index]?.url ?? null} name={person.name} style={styles.photo} />
         {interactive && (
-          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+          <View style={[StyleSheet.absoluteFill, { bottom: ACTIONS + 130, flexDirection: 'row' }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Önceki fotoğraf" style={{ flex: 1 }} onPress={() => move(-1)} />
             <Pressable accessibilityRole="button" accessibilityLabel="Sonraki fotoğraf" style={{ flex: 1 }} onPress={() => move(1)} />
           </View>
         )}
+        <Curve width={width} height={ACTIONS + 256} depth={62} fade={124} tone={tone} />
         {count > 1 && (
-          <View style={styles.bars} pointerEvents="none">
+          <View style={[styles.bars, { top: top + 8 }]} pointerEvents="none">
             {person.photos.map((p, i) => <View key={p.id} style={[styles.bar, i === index && { backgroundColor: '#fff' }]} />)}
           </View>
         )}
-        {person.superLikedYou && (
-          <View style={styles.super} pointerEvents="none">
-            <Star size={15} color={color.ink} fill={color.ink} />
-            <Txt v="tiny">Seni süper beğendi</Txt>
-          </View>
-        )}
-      </View>
-      <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={styles.panel}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Txt v="title" numberOfLines={1} style={{ flex: 1 }}>{person.name}, {person.age}</Txt>
-          <View style={styles.open}><ChevronUp size={22} color={color.cherry} strokeWidth={2.6} /></View>
+        <View style={[styles.tags, { top: top + 22 }]} pointerEvents="box-none">
+          {room && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Şu an ${room} masasında, odalara git`} onPress={onRoom} style={styles.tag}>
+              <Mic size={16} color="#fff" strokeWidth={2.6} /><Txt v="small" c="#fff">Şu an bir masada</Txt>
+            </Pressable>
+          )}
+          {person.superLikedYou && <View style={styles.tag} pointerEvents="none"><Star size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Seni süper beğendi</Txt></View>}
         </View>
-        <Facts person={person} km={person.distanceKm} />
-        <Txt numberOfLines={2} style={{ minHeight: 46 }}>
-          {prompt ? <><Txt v="strong" c={color.cherry}>{labelOf(PROMPTS, prompt.id)}: </Txt>{prompt.answer}</> : person.bio}
-        </Txt>
-      </Pressable>
-    </View>
+        <View style={styles.voice} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
+        <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={styles.name}>
+          <Txt v="hero" numberOfLines={1} adjustsFontSizeToFit>{person.name} <Txt v="hero" style={{ fontFamily: font.body }}>{person.age}</Txt></Txt>
+          <View style={styles.place}>
+            <Txt v="strong" c={tone.muted} numberOfLines={1}>{placeOf(person, person.distanceKm)}</Txt>
+            <ChevronUp size={18} color={tone.muted} strokeWidth={2.6} />
+          </View>
+        </Pressable>
+      </View>
+    </ToneProvider>
   );
 }
 
-export function SwipeCard({ person, ref, progress, onSwiped, onOpen }: {
-  person: Candidate; ref: Ref<SwipeHandle>; progress: SharedValue<number>; onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void;
+export function SwipeCard({ person, room, ref, progress, onSwiped, onOpen, onRoom }: {
+  person: Candidate; room?: string; onRoom: () => void; ref: Ref<SwipeHandle>; progress: SharedValue<number>; onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void;
 }) {
   const width = Math.min(useWindowDimensions().width, 480);
   const x = useSharedValue(0);
@@ -108,26 +117,29 @@ export function SwipeCard({ person, ref, progress, onSwiped, onOpen }: {
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[StyleSheet.absoluteFill, card]}>
-        <CardFace person={person} interactive onOpen={onOpen} />
-        <Animated.View pointerEvents="none" style={[styles.stamp, { left: 22, backgroundColor: color.cherry }, like]}><Heart size={46} color="#fff" fill="#fff" /></Animated.View>
-        <Animated.View pointerEvents="none" style={[styles.stamp, { right: 22, backgroundColor: '#fff' }, pass]}><X size={50} color={color.ink} strokeWidth={3} /></Animated.View>
+        <CardFace person={person} room={room} interactive onOpen={onOpen} onRoom={onRoom} />
+        <Animated.View pointerEvents="none" style={[styles.stamp, { left: 22, backgroundColor: color.heart }, like]}><Heart size={46} color="#fff" fill="#fff" /></Animated.View>
+        <Animated.View pointerEvents="none" style={[styles.stamp, { right: 22, backgroundColor: color.ink }, pass]}><X size={50} color={color.onAccent} strokeWidth={3} /></Animated.View>
       </Animated.View>
     </GestureDetector>
   );
 }
 
 /** Alttaki kart, üstteki uzaklaştıkça öne gelir. */
-export function NextCard({ person, progress }: { person: Candidate; progress: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(progress.get(), [0, 1], [0.94, 1]) }, { translateY: interpolate(progress.get(), [0, 1], [14, 0]) }] }));
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}><CardFace person={person} /></Animated.View>;
+export function NextCard({ person, room, progress }: { person: Candidate; room?: string; progress: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(progress.get(), [0, 1], [0.94, 1]) }] }));
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}><CardFace person={person} room={room} /></Animated.View>;
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, borderRadius: radius.l, overflow: 'hidden', backgroundColor: color.card, borderWidth: 2, borderColor: color.line },
-  bars: { position: 'absolute', top: 12, left: 14, right: 14, flexDirection: 'row', gap: 5 },
-  bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(42,10,24,0.35)' },
-  super: { position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: color.gold, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-  panel: { padding: 18, paddingTop: 14, gap: 6, backgroundColor: color.card },
-  open: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.cherrySoft, alignItems: 'center', justifyContent: 'center' },
-  stamp: { position: 'absolute', top: 40, width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center' },
+  card: { flex: 1, overflow: 'hidden' },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: ACTIONS + 44 },
+  bars: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 5 },
+  bar: { flex: 1, height: 3.5, borderRadius: 2, backgroundColor: 'rgba(12,14,18,0.4)' },
+  tags: { position: 'absolute', left: 16, right: 120, alignItems: 'flex-start', gap: 8 },
+  tag: { height: 44, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: glass, paddingHorizontal: 15, borderRadius: radius.pill },
+  voice: { position: 'absolute', left: 0, right: 0, bottom: ACTIONS + 87, alignItems: 'center' },
+  name: { position: 'absolute', left: gutter, right: gutter, bottom: ACTIONS + 6, alignItems: 'center' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  stamp: { position: 'absolute', top: 130, width: 100, height: 100, borderRadius: 50, alignItems: 'center', justifyContent: 'center' },
 });

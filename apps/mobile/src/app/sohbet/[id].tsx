@@ -117,7 +117,7 @@ export default function Chat() {
         )}
       </View>
       {error && !messages && <Empty title="Sohbet açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}
-      {!messages && !error && <ActivityIndicator style={{ flex: 1 }} color={color.cherry} />}
+      {!messages && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {messages?.length === 0 && (
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }}>
           <Txt v="heading">{name} bunları anlatmış</Txt>
@@ -139,7 +139,7 @@ export default function Chat() {
             return (
               <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginBottom: last ? 10 : 3 }}>
                 <View style={[styles.bubble, mine ? styles.mine : styles.theirs, last && (mine ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 })]}>
-                  <Txt c={mine ? '#fff' : color.ink}>{m.body}</Txt>
+                  <Txt c={mine ? color.onAccent : color.ink}>{m.body}</Txt>
                 </View>
                 {last && <Txt v="tiny" c={color.muted} style={{ marginTop: 3, marginHorizontal: 6 }}>{clock(m.createdAt)}{m.id === lastRead ? ', görüldü' : ''}</Txt>}
               </View>
@@ -156,6 +156,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 9, backgroundColor: color.card, borderBottomWidth: 1, borderColor: color.line },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   bubble: { maxWidth: '80%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 22 },
-  mine: { backgroundColor: color.cherry },
-  theirs: { backgroundColor: color.card, borderWidth: 2, borderColor: color.line },
+  mine: { backgroundColor: color.accent },
+  theirs: { backgroundColor: color.raised },
 });

@@ -87,7 +87,7 @@ export default function Onboarding() {
         footer={
           <View style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`${steps.length} adımdan ${step + 1}.`}>
-              {steps.map((s, i) => <View key={s.title} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? color.cherry : color.line }} />)}
+              {steps.map((s, i) => <View key={s.title} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= step ? color.accent : color.line }} />)}
             </View>
             <Button title={last ? 'Wimble’a gir' : 'Devam et'} onPress={next} disabled={!current.ready} busy={busy} />
           </View>

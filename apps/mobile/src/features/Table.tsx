@@ -19,8 +19,8 @@ export function MiniTable({ seats, capacity, size = 104 }: { seats: Seat[]; capa
   const ring = (size - seat) / 2;
   return (
     <View style={{ width: size, height: size }} accessible accessibilityLabel={`${capacity} sandalyeden ${seats.length} dolu`}>
-      <View style={[styles.disc, { inset: seat * 1.02, borderRadius: size, backgroundColor: color.pistachio }]}>
-        <Txt v="label" style={{ fontSize: 15, lineHeight: 18 }}>{seats.length}/{capacity}</Txt>
+      <View style={[styles.disc, { inset: seat * 1.02, borderRadius: size, backgroundColor: color.accent }]}>
+        <Txt v="label" c={color.onAccent} style={{ fontSize: 15, lineHeight: 18 }}>{seats.length}/{capacity}</Txt>
       </View>
       {Array.from({ length: capacity }, (_, i) => {
         const { x, y } = chair(i, capacity, size, ring);
@@ -47,12 +47,12 @@ function Chair({ person, level, micOn, liked, isMe, size, onPress }: {
       accessibilityLabel={[person.name, person.age, isMe && 'sen', person.isOwner && 'oda sahibi', talking ? 'konuşuyor' : !micOn && 'mikrofonu kapalı', liked && 'beğendin'].filter(Boolean).join(', ')}
       style={({ pressed }) => ({ alignItems: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}
     >
-      <Animated.View style={[{ position: 'absolute', width: size, height: size, borderRadius: size, backgroundColor: color.pistachio }, halo]} />
-      <Avatar url={person.photo} name={person.name} size={size} border={talking ? color.pistachio : color.nightLine} />
-      {person.isOwner && <View style={[styles.tag, { left: -3, top: -3, backgroundColor: color.gold }]}><Crown size={12} color={color.ink} fill={color.ink} /></View>}
-      {liked && <View style={[styles.tag, { right: -3, top: -3, backgroundColor: color.cherry }]}><Heart size={12} color="#fff" fill="#fff" /></View>}
-      {!micOn && <View style={[styles.tag, { right: -3, top: size - 21, backgroundColor: color.nightLine }]}><MicOff size={12} color="#fff" strokeWidth={2.6} /></View>}
-      <Txt v="tiny" c={talking ? color.pistachio : '#fff'} numberOfLines={1} style={{ marginTop: 5, maxWidth: size + 22 }}>{isMe ? 'Sen' : person.name}</Txt>
+      <Animated.View style={[{ position: 'absolute', width: size, height: size, borderRadius: size, backgroundColor: color.accent }, halo]} />
+      <Avatar url={person.photo} name={person.name} size={size} border={talking ? color.accent : color.line} />
+      {person.isOwner && <View style={[styles.tag, { left: -3, top: -3, backgroundColor: color.accent }]}><Crown size={12} color={color.onAccent} fill={color.onAccent} /></View>}
+      {liked && <View style={[styles.tag, { right: -3, top: -3, backgroundColor: color.heart }]}><Heart size={12} color="#fff" fill="#fff" /></View>}
+      {!micOn && <View style={[styles.tag, { right: -3, top: size - 21, backgroundColor: color.line }]}><MicOff size={12} color="#fff" strokeWidth={2.6} /></View>}
+      <Txt v="tiny" c={talking ? color.accent : '#fff'} numberOfLines={1} style={{ marginTop: 5, maxWidth: size + 22 }}>{isMe ? 'Sen' : person.name}</Txt>
     </Pressable>
   );
 }
@@ -68,11 +68,11 @@ export function Table({ seats, capacity, myId, speaking, mics, likedIds, size, s
   const live = !status && talkers.length > 0;
   return (
     <View style={{ width: size, height: size + 14, alignSelf: 'center' }}>
-      <View style={[styles.disc, { top: size * 0.29, left: size * 0.285, width: size * 0.43, height: size * 0.43, borderRadius: size, backgroundColor: live ? color.pistachio : color.nightRaised, borderBottomWidth: 6, borderColor: live ? color.pistachioEdge : '#1B0510', padding: 14 }]}>
-        <Txt v="label" center c={live ? color.ink : '#fff'} numberOfLines={3} style={{ fontSize: 16, lineHeight: 20 }}>
+      <View style={[styles.disc, { top: size * 0.29, left: size * 0.285, width: size * 0.43, height: size * 0.43, borderRadius: size, backgroundColor: live ? color.accent : color.raised, padding: 14 }]}>
+        <Txt v="label" center c={live ? color.onAccent : '#fff'} numberOfLines={3} style={{ fontSize: 16, lineHeight: 20 }}>
           {status ?? (live ? talkers.slice(0, 2).join(' ve ') : 'Masa sessiz')}
         </Txt>
-        {!status && <Txt v="tiny" center c={live ? color.ink : color.nightMuted}>{live ? 'konuşuyor' : 'Sözü sen aç'}</Txt>}
+        {!status && <Txt v="tiny" center c={live ? color.onAccent : color.muted}>{live ? 'konuşuyor' : 'Sözü sen aç'}</Txt>}
       </View>
       {Array.from({ length: capacity }, (_, i) => {
         const { x, y } = chair(i, capacity, size, ring);
@@ -96,7 +96,7 @@ export function Table({ seats, capacity, myId, speaking, mics, likedIds, size, s
 
 const styles = StyleSheet.create({
   disc: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  empty: { borderWidth: 2, borderStyle: 'dashed', borderColor: color.nightLine },
-  emptyMini: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#CFA9B7' },
-  tag: { position: 'absolute', width: 23, height: 23, borderRadius: 12, borderWidth: 2, borderColor: color.night, alignItems: 'center', justifyContent: 'center' },
+  empty: { borderWidth: 2, borderStyle: 'dashed', borderColor: color.line },
+  emptyMini: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.line },
+  tag: { position: 'absolute', width: 23, height: 23, borderRadius: 12, borderWidth: 2, borderColor: color.ground, alignItems: 'center', justifyContent: 'center' },
 });

@@ -21,21 +21,21 @@ export function RoomBar() {
   return (
     <View style={styles.bar}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${room.title} odasına dön`} onPress={() => router.push(`/oda/${room.id}`)} style={styles.main}>
-        {shown && <Avatar url={shown.photo} name={shown.name} size={40} border={talker ? color.pistachio : color.nightLine} />}
+        {shown && <Avatar url={shown.photo} name={shown.name} size={40} border={talker ? color.accent : color.line} />}
         <View style={{ flex: 1 }}>
           <Txt v="label" c="#fff" numberOfLines={1} style={{ fontSize: 15, lineHeight: 19 }}>{room.title}</Txt>
-          <Txt v="small" c={talker || room.requests.length ? color.pistachio : color.nightMuted} numberOfLines={1}>{line}</Txt>
+          <Txt v="small" c={talker || room.requests.length ? color.accent : color.muted} numberOfLines={1}>{line}</Txt>
         </View>
       </Pressable>
       {!muted && voice === 'connected' && (
-        <IconButton icon={micOn ? Mic : MicOff} label={micOn ? 'Mikrofonu kapat' : 'Mikrofonu aç'} tint={micOn ? color.ink : '#fff'} ground={micOn ? color.pistachio : color.nightRaised} onPress={() => { if (!micBusy) void setMic(!micOn); }} />
+        <IconButton icon={micOn ? Mic : MicOff} label={micOn ? 'Mikrofonu kapat' : 'Mikrofonu aç'} tint={micOn ? color.onAccent : '#fff'} ground={micOn ? color.accent : color.raised} onPress={() => { if (!micBusy) void setMic(!micOn); }} />
       )}
-      <IconButton icon={LogOut} label="Masadan kalk" tint="#fff" ground={color.nightRaised} onPress={() => void leave()} />
+      <IconButton icon={LogOut} label="Masadan kalk" tint="#fff" ground={color.raised} onPress={() => void leave()} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: color.night, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9 },
+  bar: { backgroundColor: color.card, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 44 },
 });

@@ -57,8 +57,8 @@ export default function NewRoomScreen() {
           {ENTRIES.map(({ id, icon: Icon, title, text }) => {
             const on = form.entry === id;
             return (
-              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.cherry, backgroundColor: color.cherrySoft }]}>
-                <Icon size={26} color={on ? color.cherry : color.muted} strokeWidth={2.3} />
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { haptic.select(); set({ entry: id }); }} style={[styles.entry, on && { borderColor: color.accent, backgroundColor: color.raised }]}>
+                <Icon size={26} color={on ? color.accent : color.muted} strokeWidth={2.3} />
                 <Txt v="label">{title}</Txt>
                 <Txt v="small" c={color.muted}>{text}</Txt>
               </Pressable>

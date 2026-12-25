@@ -14,4 +14,5 @@ const files: Record<string, [number, number]> = {
   deniz: [require('@wimble/demo/photos/deniz-1.jpg'), require('@wimble/demo/photos/deniz-2.jpg')],
   misafir: [require('@wimble/demo/photos/misafir-1.jpg'), require('@wimble/demo/photos/misafir-2.jpg')],
 };
-export const demoPhotos = (name: string) => files[name]!.map((file) => Asset.fromModule(file).uri);
+/** Renk, sunucudaki gibi adresin sonunda taşınır. */
+export const demoPhotos = (name: string, hue: number | null) => files[name]!.map((file) => Asset.fromModule(file).uri + (hue === null ? '' : `#.h${hue}.jpg`));

@@ -6,11 +6,11 @@ import { Txt } from './Txt';
 
 export function Photo({ url, name, style, blur }: { url: string | null; name: string; style?: StyleProp<ViewStyle>; blur?: number }) {
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor: color.cherrySoft, alignItems: 'center', justifyContent: 'center' }, style]}>
+    <View style={[{ overflow: 'hidden', backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center' }, style]}>
       {url ? (
         <Image source={{ uri: photoUri(url) }} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="top" transition={150} blurRadius={blur} accessibilityLabel={name} />
       ) : (
-        <Txt v="heading" c={color.cherry}>{name.slice(0, 1)}</Txt>
+        <Txt v="heading" c={color.accent}>{name.slice(0, 1)}</Txt>
       )}
     </View>
   );

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { IconButton } from '@/ui/Button';
+import { glass, IconButton } from '@/ui/Button';
 import { Chips, Field } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
 import { Photo } from '@/ui/Photo';
@@ -57,8 +57,8 @@ export function PromptEditor({ value, onChange }: Props) {
       {value.prompts.length < LIMITS.maxPrompts && (
         <Pressable accessibilityRole="button" style={styles.add}
           onPress={() => sheet({ title: 'Hangi soruya cevap vereceksin?', actions: free.map((p) => ({ label: p.label, onPress: () => onChange({ prompts: [...value.prompts, { id: p.id, answer: '' }] }) })) })}>
-          <Plus size={20} color={color.cherry} strokeWidth={2.6} />
-          <Txt v="label" c={color.cherry}>Soru ekle</Txt>
+          <Plus size={20} color={color.accent} strokeWidth={2.6} />
+          <Txt v="label" c={color.accent}>Soru ekle</Txt>
         </Pressable>
       )}
     </View>
@@ -104,8 +104,8 @@ export function PhotoGrid() {
         }
         const next = i === photos.length;
         return (
-          <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.slot, styles.emptySlot, next && { borderColor: color.cherry, backgroundColor: color.cherrySoft }]}>
-            {next && busy ? <ActivityIndicator color={color.cherry} /> : <ImageUp size={24} color={next ? color.cherry : '#D9B5C2'} strokeWidth={2.2} />}
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.slot, styles.emptySlot, next && { borderColor: color.accent, backgroundColor: color.raised }]}>
+            {next && busy ? <ActivityIndicator color={color.ink} /> : <ImageUp size={24} color={next ? color.accent : color.muted} strokeWidth={2.2} />}
           </Pressable>
         );
       })}
@@ -117,6 +117,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   slot: { width: '31%', flexGrow: 1, aspectRatio: 3 / 4 },
   emptySlot: { borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center' },
-  first: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: color.ink, borderRadius: 10, paddingVertical: 4, alignItems: 'center' },
-  add: { minHeight: 56, borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: '#E3A9BC', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  first: { position: 'absolute', left: 6, right: 6, bottom: 6, backgroundColor: glass, borderRadius: 10, paddingVertical: 4, alignItems: 'center' },
+  add: { minHeight: 56, borderRadius: radius.m, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
 });

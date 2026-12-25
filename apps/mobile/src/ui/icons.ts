@@ -25,6 +25,8 @@ export { default as MessageCircle } from 'lucide-react-native/icons/message-circ
 export { default as Mic } from 'lucide-react-native/icons/mic';
 export { default as MicOff } from 'lucide-react-native/icons/mic-off';
 export { default as Minus } from 'lucide-react-native/icons/minus';
+export { default as Pause } from 'lucide-react-native/icons/pause';
+export { default as Play } from 'lucide-react-native/icons/play';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as Phone } from 'lucide-react-native/icons/phone';
 export { default as Plus } from 'lucide-react-native/icons/plus';

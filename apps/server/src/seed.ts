@@ -6,6 +6,7 @@ import { PEOPLE, ROOMS } from '@wimble/demo';
 import { DISTRICTS, ROOM_RULES } from '@wimble/shared';
 import { config, isProduction } from './config.ts';
 import { migrate, one, pool } from './db.ts';
+import { photoFile } from './tone.ts';
 
 if (isProduction) throw new Error('Deneme verisi yayındaki veritabanına yazılamaz.');
 
@@ -26,7 +27,7 @@ for (const [i, p] of PEOPLE.entries()) {
     [`+90500000${String(i).padStart(4, '0')}`, p.name, `${birthYear}-12-31`, p.gender, p.intent, p.bio, JSON.stringify(p.prompts), p.interests, p.district, place.lat, place.lng]);
   ids.push(user!.id);
   for (const n of [1, 2]) {
-    const file = `${randomUUID()}.jpg`;
+    const file = photoFile(randomUUID(), p.hue);
     await copyFile(new URL(`${p.photo}-${n}.jpg`, photos), join(config.uploadDir, file));
     await pool.query('insert into photos (user_id, file, position) values ($1, $2, $3)', [user!.id, file, n]);
   }

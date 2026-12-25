@@ -22,8 +22,8 @@ function km(a: DistrictId, b: DistrictId) {
 
 const people: Candidate[] = PEOPLE.map((p, i) => ({
   id: `kisi-${i}`, name: p.name, age: p.age, gender: p.gender, intent: p.intent, bio: p.bio, prompts: p.prompts, interests: p.interests, district: p.district,
-  photos: demoPhotos(p.photo).map((url, n) => ({ id: `foto-${i}-${n}`, url })),
-  distanceKm: 0, superLikedYou: i === 2,
+  photos: demoPhotos(p.photo, p.hue).map((url, n) => ({ id: `foto-${i}-${n}`, url })),
+  distanceKm: 0, superLikedYou: i === 2, voiceSeconds: 9 + (i * 5) % 8,
 }));
 /** Seni zaten beğenmiş olanlar: önizlemede eşleşme ekranı görülebilsin diye. */
 const likesYou = new Set(['kisi-0', 'kisi-2', 'kisi-3', 'kisi-7']);
@@ -32,7 +32,7 @@ const replies = ['Ha şöyle, sonunda biri sordu!', 'Bunu yüz yüze anlatmam la
 let me: Me = {
   id: 'ben', phone: '', name: 'Misafir', birthdate: '1998-04-02', gender: 'woman', intent: 'open', bio: 'Wimble’ı deniyorum.', prompts: [{ id: 'table', answer: 'Bu masaya seni ne getirdi?' }],
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
-  photos: [{ id: 'ben-0', url: demoPhotos('misafir')[0]! }],
+  photos: [{ id: 'ben-0', url: demoPhotos('misafir', null)[0]! }],
   filters: { minAge: 18, maxAge: 99, maxKm: 30, interestedIn: ['woman', 'man', 'nonbinary'] },
 };
 let swiped: string[] = [];
