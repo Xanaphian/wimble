@@ -67,7 +67,7 @@ export function adminRoutes(app: FastifyInstance) {
       reports: await rows(
         pool,
         `select r.id, r.reason, r.note, r.created_at as at, r.evidence, a.name as reporter, r.reported_id as user_id, b.name, ${FACES('r.reported_id')} as photos,
-           b.closed_at is not null as closed, (select count(*) from reports x where x.reported_id = r.reported_id) as total
+           '/tanitim/' || b.intro_file as intro, b.closed_at is not null as closed, (select count(*) from reports x where x.reported_id = r.reported_id) as total
          from reports r left join users a on a.id = r.reporter_id left join users b on b.id = r.reported_id
          where r.resolved_at is null
          -- Önce çocuk güvenliği, sonra birden çok kişinin şikâyet ettiği hesaplar.
@@ -77,7 +77,7 @@ export function adminRoutes(app: FastifyInstance) {
       weeks: await weeks(),
       appeals: await rows(
         pool,
-        `select a.id, a.body, a.created_at as at, u.name, u.closed_reason as reason, u.closed_at, ${FACES('u.id')} as photos,
+        `select a.id, a.body, a.created_at as at, '/tanitim/' || u.intro_file as intro, u.name, u.closed_reason as reason, u.closed_at, ${FACES('u.id')} as photos,
            (select coalesce(json_agg(json_build_object('reason', r.reason, 'note', r.note, 'evidence', r.evidence) order by r.created_at), '[]') from reports r where r.reported_id = u.id) as reports
          from appeals a join users u on u.id = a.user_id where a.decided_at is null order by a.created_at limit 50`),
       selfies: await rows(

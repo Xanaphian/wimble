@@ -39,6 +39,11 @@ export async function web(method: 'GET' | 'POST', url: string) {
   const res = await app.inject({ method, url, ...(method === 'POST' ? { payload: '', headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}) });
   return { status: res.statusCode, text: res.body };
 }
+/** Dosyayı olduğu gibi, istenen başlıklarla ister. */
+export async function file(url: string, headers: Record<string, string> = {}) {
+  const res = await app.inject({ method: 'GET', url, headers });
+  return { status: res.statusCode, headers: res.headers, data: res.rawPayload };
+}
 export async function upload(path: string, image: Buffer, fields: Record<string, string>, token?: string) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.append(name, value);

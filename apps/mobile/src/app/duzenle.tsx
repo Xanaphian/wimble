@@ -1,4 +1,5 @@
 import { LIMITS } from '@wimble/shared';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { BioField, DistrictPicker, GenderPicker, IntentPicker, InterestPicker, PhotoGrid, PromptEditor, toInput } from '@/features/profileForm';
@@ -9,6 +10,7 @@ import { useMe, useSession } from '@/lib/session';
 import { Button } from '@/ui/Button';
 import { Field, Section } from '@/ui/forms';
 import { useAttempt, useOverlay } from '@/ui/Overlay';
+import { Mic } from '@/ui/icons';
 import { Panel } from '@/ui/Panel';
 import { FormScreen, goBack } from '@/ui/Screen';
 import { color } from '@/ui/theme';
@@ -40,6 +42,9 @@ export default function EditProfile() {
         <View style={{ flex: 1 }}><Txt v="strong">{next ?? 'Profilin tamam'}</Txt><Txt v="small" c={color.muted}>{next ? 'Dolu profil, konuşacak konu demek.' : 'Eline sağlık, her şey dolu.'}</Txt></View>
       </Panel>
       <Section title="Fotoğraflar" note="Fotoğraf değişiklikleri hemen kaydedilir."><PhotoGrid /></Section>
+      <Section title="Sesli tanıtım" note={me.voiceIntro ? `Profilinde ${me.voiceIntro.seconds} saniyelik kaydın var.` : 'İstersen kendini birkaç saniyede sesinle anlat.'}>
+        <Button title={me.voiceIntro ? 'Dinle ya da değiştir' : 'Kaydet'} kind="quiet" icon={Mic} height={48} onPress={() => router.push('/ses')} />
+      </Section>
       <Section title="Hakkında">
         <Field label="Adın" value={form.name} onChangeText={(name) => props.onChange({ name })} maxLength={30} />
         <BioField {...props} />

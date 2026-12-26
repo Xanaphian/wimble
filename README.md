@@ -14,7 +14,7 @@ Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts`
 
 ## Çalıştırma
 
-Gerekenler: Node 22, PostgreSQL 16 ve sesli odalar için [LiveKit sunucusu](https://docs.livekit.io/home/self-hosting/local/).
+Gerekenler: Node 22, PostgreSQL 16, sesli tanıtımlar için `ffmpeg` ve sesli odalar için [LiveKit sunucusu](https://docs.livekit.io/home/self-hosting/local/).
 
 ```sh
 npm install
@@ -33,7 +33,7 @@ Sesli odalar yerel kod kullandığı için Expo Go yetmez, geliştirme derlemesi
 
 ### Sunucusuz önizleme
 
-`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır, ses ve başkalarının kamerası yalnızca canlandırılır.
+`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır; odalardaki ses ve başkalarının kamerası yalnızca canlandırılır, sesli tanıtımları cihazın Türkçe okuma sesi okur.
 
 ## Eşleştirme algoritması
 
@@ -62,7 +62,8 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 
 - `apps/server/src/main.ts` içindeki `sendCode` gerçek bir SMS sağlayıcısına bağlanmalı. Bağlanana kadar sunucu `NODE_ENV=production` ile açılmaz.
 - LiveKit webhook adresi `https://<sunucu>/livekit/webhook` olmalı; masadan çıkarılan birinin sese geri dönmesini bu engeller.
-- Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
+- **Sesli tanıtım:** Sunucuda `ffmpeg` kurulu olmalı; her kaydı bütün telefonların çaldığı m4a biçimine çevirir. Yoksa kayıt eklenemez, geri kalan her şey çalışır. Süre sınırı `LIMITS.introMinSeconds` ve `introMaxSeconds`.
+- Fotoğraflar ve ses kayıtları şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
 - **Yönetim sayfası:** şikâyet, itiraz, selfie ve fotoğraf başvurularına `https://<sunucu>/yonetim` adresinden bakılır. Yayında `ADMIN_KEY` ile uzun, rastgele bir anahtar verilmeli; verilmezse sayfa kapalıdır. Fotoğraf başvurusunun sonucu başvurana elle yazılır, e-posta gönderimi yok.
 - **Vekil sunucu:** Sunucu nginx ya da Cloudflare arkasındaysa `TRUST_PROXY` ile vekilin adresleri verilmeli (aynı makinedeyse `loopback`). Verilmezse bütün kullanıcılar tek adres sayılır ve hız sınırına birlikte takılır.
 - **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.

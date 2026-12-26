@@ -48,6 +48,7 @@ function Screens() {
         <Stack.Screen name="kisi/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="suzgec" options={{ presentation: 'modal' }} />
         <Stack.Screen name="duzenle" />
+        <Stack.Screen name="ses" />
         <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bulusma/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="biten" />

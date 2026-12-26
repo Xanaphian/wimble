@@ -7,13 +7,14 @@ export default function Privacy() {
       ['Öneriler', 'Keşfet sırasını kaydırmalarından, profilinden ve gelen mesajlara yanıt verip vermediğinden hesaplıyoruz. Bu hesap hesabın silinince silinir. Mesajlarının içeriğine bakmıyoruz.'],
       ['Konum', 'Telefonunun konumunu almıyoruz. Uzaklık, seçtiğin semtin ya da şehrin merkezinden hesaplanır.'],
       ['Ses', 'Odalardaki ve iki kişilik masalardaki sesi kaydetmiyoruz. Odaya yazılanlar, şikâyetler incelenebilsin diye oda kapandıktan sonra da saklanır.'],
+      ['Sesli tanıtım', 'Profiline sesli tanıtım eklersen kaydı saklarız ve profilini görebilen herkes dinleyebilir. Sesini tanıma ya da kişilik çıkarma için kullanmayız. Kaydı ya da hesabını silince dosya da hemen silinir.'],
       ['Biten sohbetler', 'Eşleşme kaldırılınca sohbet iki taraftan da kalkar. Şikâyet edilebilmesi için bizde 30 gün daha durur, sonra silinir.'],
       ['Şikâyetler', 'Birini şikâyet ettiğinde son yazışmalarınızın bir kopyası incelemeye eklenir. Karar verildikten 180 gün sonra bu kopya silinir.'],
       ['Selfie', 'Doğrulama için çektiğin selfie’ye bir insan bakar, yüz tanıma yapılmaz. Onaylanınca ya da reddedilince selfie silinir.'],
       ['Para ve bağlantı uyarısı', 'Mesajda IBAN, para isteği ya da bağlantı olup olmadığına yalnızca mesajı alan kişinin telefonunda bakılır.'],
       ['Hızlı giriş', 'Yüzün ve parmak izin cihazından çıkmaz. Bize yalnızca cihazının ürettiği açık anahtar gelir.'],
-      ['Başkaları ne görür?', 'Adın, yaşın, seçtiğin semt ya da şehir, fotoğrafların ve profil cevapların görünür. Numaran görünmez.'],
-      ['Silmek', 'Hesabını sildiğinde fotoğrafların, eşleşmelerin, sohbetlerin ve odalara yazdıkların hemen silinir. Hakkında açılmış şikâyetlerin kaydı durabilir.'],
+      ['Başkaları ne görür?', 'Adın, yaşın, seçtiğin semt ya da şehir, fotoğrafların, profil cevapların ve eklediysen sesli tanıtımın görünür. Numaran görünmez.'],
+      ['Silmek', 'Hesabını sildiğinde fotoğrafların, sesli tanıtımın, eşleşmelerin, sohbetlerin ve odalara yazdıkların hemen silinir. Hakkında açılmış şikâyetlerin kaydı durabilir.'],
     ]} />
   );
 }

@@ -13,6 +13,7 @@ import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
 import { identityRoutes, passkeySetupRoutes, type ProviderKeys } from './identity.ts';
 import { hub } from './hub.ts';
+import { introFiles, introRoutes } from './intro.ts';
 import { adminRoutes } from './admin.ts';
 import { likeRoutes } from './likes.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
@@ -105,12 +106,14 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   identityRoutes(app, options);
   voiceWebhook(app);
   claimRoutes(app);
+  introFiles(app);
   adminRoutes(app);
 
   await app.register(async (secured) => {
     secured.addHook('preHandler', requireUser);
     profileRoutes(secured, options);
     selfieRoutes(secured);
+    introRoutes(secured);
     appealRoutes(secured);
     passkeySetupRoutes(secured);
     await secured.register(async (complete) => {

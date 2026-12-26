@@ -9,6 +9,7 @@ import {
 import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from './config.ts';
+import { dropIntro, toIntro, type IntroRow } from './intro.ts';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
@@ -45,7 +46,7 @@ type UserRow = {
   min_age: number; max_age: number; max_km: number; interested_in: Gender[];
   photos: { id: string; file: string }[];
   verified_at: Date | null; plus_until: Date | null; closed_at: Date | null; closed_reason: ReportReason | null;
-};
+} & IntroRow;
 type CandidateRow = UserRow & { km: number; super_liked_you: boolean };
 
 const PHOTOS = `(select coalesce(json_agg(json_build_object('id', p.id, 'file', p.file) order by p.position), '[]')
@@ -58,7 +59,7 @@ function toPublic(row: UserRow): PublicProfile {
   return {
     id: row.id, name: row.name, age: ageFrom(row.birthdate!), gender: row.gender, intent: row.intent, bio: row.bio,
     prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
-    verified: !!row.verified_at,
+    verified: !!row.verified_at, voiceIntro: toIntro(row),
   };
 }
 const toCandidate = (row: CandidateRow): Candidate => ({
@@ -90,6 +91,7 @@ export async function loadMe(userId: string): Promise<Me> {
     superLikesLeft: await superLikesLeft(pool, userId),
     verified: !!row.verified_at, shownThisWeek: row.shown, selfie: row.selfie,
     plusUntil: row.plus_until && row.plus_until > new Date() ? row.plus_until.toISOString() : null,
+    voiceIntro: toIntro(row),
     closed: row.closed_at && { rule: row.closed_reason ?? 'other', at: row.closed_at.toISOString(), appeal: row.appeal },
   };
 }
@@ -144,6 +146,7 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
       pool, 'select id, case when a = $1 then b else a end as other from matches where (a = $1 or b = $1) and ended_at is null', [request.userId]);
     await withdrawRequests(request.userId);
     await dropSelfie(request.userId);
+    await dropIntro(request.userId);
     await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
     for (const m of partners) hub.send(m.other, { type: 'unmatch', matchId: m.id });

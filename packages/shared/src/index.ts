@@ -62,6 +62,8 @@ export const LIMITS = {
   superLikesPerDay: 3,
   appeal: 600,
   codesPerDay: 3,
+  introMinSeconds: 3,
+  introMaxSeconds: 20,
 } as const;
 
 export const GENDERS = [
@@ -306,6 +308,7 @@ export function normalizePhone(input: string): string | null {
 export type Photo = { id: string; url: string };
 export type PromptAnswer = { id: PromptId; answer: string };
 
+export type VoiceIntro = { url: string; seconds: number };
 export type PublicProfile = {
   id: string;
   name: string;
@@ -319,6 +322,8 @@ export type PublicProfile = {
   photos: Photo[];
   /** Selfie'si bir insan tarafından fotoğraflarıyla karşılaştırıldı. */
   verified: boolean;
+  /** Kendi sesiyle kısa tanıtım. Eklemek zorunlu değil. */
+  voiceIntro: VoiceIntro | null;
 };
 /** Keşfet'te bir kişinin neden çıktığı. Gizli beğeniler burada hiçbir zaman yer almaz. */
 export type Why =
@@ -335,8 +340,6 @@ export type Candidate = PublicProfile & {
   why?: Why[];
   /** Yalnızca bu beğeniyi görmeye hakkın varsa doğru gelir. */
   superLikedYou: boolean;
-  /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
-  voiceSeconds?: number;
 };
 
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
