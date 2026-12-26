@@ -28,6 +28,7 @@
       "expo-web-browser",
       "expo-apple-authentication",
       "expo-secure-store",
+      ["expo-notifications", { "icon": "./assets/bildirim.png", "color": "#44639F" }],
       ["expo-splash-screen", { "backgroundColor": "#0C111B", "image": "./assets/splash-icon.png", "imageWidth": 180 }],
       ["expo-image-picker", { "photosPermission": "Profiline fotoğraf ekleyebilmen için.", "cameraPermission": "Odalarda istersen kameranı açabilmen için.", "microphonePermission": "Sesli odalarda konuşabilmen için." }],
       "@livekit/react-native-expo-plugin",

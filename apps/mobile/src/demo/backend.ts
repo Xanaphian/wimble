@@ -6,6 +6,7 @@ import {
   type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, kmBetween,
 } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
+import type { NoticeSettings } from '@wimble/shared';
 import { demoPhotos } from './photos';
 
 type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
@@ -30,6 +31,7 @@ const revealed = new Set<string>();
 const likedAt = (i: number) => new Date(Date.now() - (i * 5 + 1) * 3_100_000).toISOString();
 const replies = ['Ha şöyle, sonunda biri sordu!', 'Bunu yüz yüze anlatmam lazım aslında.', 'Peki sen? Aynı soruyu sana soruyorum.', 'Bir masa açsana, sesli konuşalım.'];
 
+let notices: NoticeSettings = { on: ['message', 'match', 'like', 'room'], showText: false };
 let me: Me = {
   id: 'ben', phone: '', name: 'Misafir', birthdate: '1998-04-02', gender: 'woman', intent: 'open', bio: 'Wimble’ı deniyorum.', prompts: [{ id: 'table', answer: 'Bu masaya seni ne getirdi?' }],
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
@@ -223,6 +225,8 @@ function route(method: string, path: string, body: any): unknown {
     return { item: likeItem(person, [...likesYou].indexOf(person)), reveals: revealsNow() };
   }
   if (area === 'me') {
+    if (id === 'device') return { ok: true };
+    if (id === 'notices') return (notices = body ?? notices);
     if (id === 'plus') return (me = { ...me, plusUntil: new Date(Math.max(Date.now(), me.plusUntil ? Date.parse(me.plusUntil) : 0) + PLUS_PACKS.find((p) => p.id === body.pack)!.days * 86_400_000).toISOString() });
     if (id === 'appeal') {
       me = { ...me, closed: { ...me.closed!, appeal: 'waiting' } };

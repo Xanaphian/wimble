@@ -19,3 +19,7 @@ export const themeStore = {
   get: async () => attempt(() => localStorage.getItem('wimble.theme')),
   set: async (theme: string) => void attempt(() => localStorage.setItem('wimble.theme', theme)),
 };
+export const noticeStore = {
+  get: async () => attempt(() => localStorage.getItem('wimble.bildirim')),
+  dismiss: async () => void attempt(() => localStorage.setItem('wimble.bildirim', '1')),
+};

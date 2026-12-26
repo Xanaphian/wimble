@@ -27,6 +27,8 @@ export const config = {
     rpId: required('PASSKEY_DOMAIN', 'localhost'),
     origins: list(required('PASSKEY_ORIGINS', 'http://localhost:8081')),
   },
+  /** Expo hesabında "enhanced push security" açıldıysa verilen anahtar. Açılmadıysa boş kalır. */
+  expoAccessToken: env.EXPO_ACCESS_TOKEN ?? '',
   livekit: {
     url: required('LIVEKIT_URL', 'ws://localhost:7880'),
     apiKey: required('LIVEKIT_API_KEY', 'devkey'),

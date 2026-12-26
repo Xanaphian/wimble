@@ -356,6 +356,18 @@ export type ProfileInput = {
   filters: Filters;
 };
 
+/** Kişinin ayrı ayrı kapatabildiği telefon bildirimleri. */
+export const NOTICE_KINDS = [
+  { id: 'message', label: 'Mesajlar', text: 'Eşleştiğin biri yazınca' },
+  { id: 'match', label: 'Eşleşmeler', text: 'Biriyle karşılıklı beğenince' },
+  { id: 'like', label: 'Beğeniler', text: 'Gündüz, birkaç saatte bir toplu gelir. Kimin beğendiği yazmaz.' },
+  { id: 'room', label: 'Masalar', text: 'Seni masaya çağıran, odana oturmak isteyen olunca ya da isteğin kabul edilince' },
+] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number]['id'];
+export type NoticeSettings = { on: NoticeKind[]; /** Mesajın metni bildirimde görünsün mü. */ showText: boolean };
+/** Bildirime dokununca açılacak yer. */
+export type NoticeTarget = { to: 'chat'; id: string } | { to: 'room'; id: string; /** Uygulama açıkken de gösterilir: ekranda karşılığı olmayabilir. */ banner?: true } | { to: 'likes' | 'selfie' | 'home' };
+
 export type SwipeKind = 'like' | 'pass' | 'super';
 export type SwipeResult = { match: MatchSummary | null; superLikesLeft: number };
 

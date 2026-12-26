@@ -9,6 +9,7 @@ import { config } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { notices } from './notices.ts';
 import { loadMe } from './profiles.ts';
 import { fingerprint } from './tone.ts';
 
@@ -72,6 +73,7 @@ export async function decideSelfie(userId: string, accept: boolean) {
     await drop(selfie.file);
   }
   hub.send(userId, { type: 'me' });
+  notices.selfie(userId, accept);
 }
 
 /** "Bu benim fotoğrafım": üye olmayan biri de fotoğrafının kullanıldığını bildirebilir. */

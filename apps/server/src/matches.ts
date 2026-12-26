@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { one, pool, rows, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { notices } from './notices.ts';
 import { closePairTable, openPairTable } from './rooms.ts';
 import { loadCandidate, photoUrl, superLikesLeft } from './profiles.ts';
 
@@ -80,7 +81,10 @@ export async function recordSwipe(
     match = (await loadMatches(fromId, matchId))[0] ?? null;
     if (match) hub.send(fromId, { type: 'match', match });
     const theirs = (await loadMatches(toId, matchId))[0];
-    if (theirs) hub.send(toId, { type: 'match', match: theirs });
+    if (theirs) {
+      hub.send(toId, { type: 'match', match: theirs });
+      notices.match(toId, matchId, theirs.person.name);
+    }
   }
   // Kimden geldiği yazılmaz. Odadan gizlice beğenen ise hiç haber verilmeyen beğenidir.
   if (!match && kind !== 'pass' && origin.source === 'swipe') hub.send(toId, { type: 'liked' });
@@ -173,6 +177,7 @@ export function matchRoutes(app: FastifyInstance) {
     });
     await closePairTable(matchId);
     hub.send(partner, { type: 'message', message });
+    notices.message(partner, matchId);
     hub.send(request.userId, { type: 'unmatch', matchId });
     return { ok: true };
   });
@@ -199,6 +204,7 @@ export function matchRoutes(app: FastifyInstance) {
       pool, 'insert into messages (match_id, sender_id, body) values ($1, $2, $3) returning *',
       [request.params.id, request.userId, body.body]))!);
     hub.send([partner, request.userId], { type: 'message', message });
+    notices.message(partner, request.params.id);
     return message;
   });
 

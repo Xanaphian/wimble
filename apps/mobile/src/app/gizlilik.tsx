@@ -10,6 +10,7 @@ export default function Privacy() {
       ['Şikâyetler', 'Birini şikâyet ettiğinde son yazışmalarınızın bir kopyası incelemeye eklenir. Karar verildikten 180 gün sonra bu kopya silinir.'],
       ['Selfie', 'Doğrulama için çektiğin selfie’ye bir insan bakar, yüz tanıma yapılmaz. Onaylanınca ya da reddedilince selfie silinir.'],
       ['Para ve bağlantı uyarısı', 'Mesajda IBAN, para isteği ya da bağlantı olup olmadığına yalnızca mesajı alan kişinin telefonunda bakılır.'],
+      ['Bildirimler', 'İzin verirsen telefonunun bildirim adresini oturumun açık kaldığı sürece tutarız. Bildirimler Expo’nun, Apple’ın ve Google’ın sunucularından geçer. Mesajın metni yalnızca sen açarsan bildirime eklenir; seni beğenenin kim olduğu hiç yazılmaz.'],
       ['Hızlı giriş', 'Yüzün ve parmak izin cihazından çıkmaz. Bize yalnızca cihazının ürettiği açık anahtar gelir.'],
       ['Başkaları ne görür?', 'Adın, yaşın, seçtiğin semt ya da şehir, fotoğrafların ve profil cevapların görünür. Numaran görünmez.'],
       ['Silmek', 'Hesabını sildiğinde fotoğrafların, eşleşmelerin, sohbetlerin ve odalara yazdıkların hemen silinir. Hakkında açılmış şikâyetlerin kaydı durabilir.'],

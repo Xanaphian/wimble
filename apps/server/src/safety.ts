@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { one, pool, rows } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { notices } from './notices.ts';
 import { endMatch } from './matches.ts';
 import { closeOwnRoom, leaveCurrentRoom, separate } from './rooms.ts';
 
@@ -45,6 +46,7 @@ export async function closeAccount(userId: string, rule: ReportReason): Promise<
 export async function reopenAccount(userId: string): Promise<void> {
   await pool.query('update users set closed_at = null, closed_reason = null where id = $1', [userId]);
   hub.send(userId, { type: 'me' });
+  notices.reopened(userId);
 }
 
 /** Hesabı kapatılmış kişi de ulaşabilsin diye ayrı durur. */
