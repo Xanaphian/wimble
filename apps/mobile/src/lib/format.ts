@@ -7,6 +7,13 @@ export function shortTime(iso: string, now = new Date()): string {
   const days = Math.floor(minutes / 1440);
   return days < 7 ? date.toLocaleDateString('tr-TR', { weekday: 'short' }) : date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 }
+/** "14:05", dün ve öncesi için "dün 14:05", "12 Ara 14:05" */
+export function when(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  if (date.toDateString() === now.toDateString()) return clock(iso);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return `${date.toDateString() === yesterday.toDateString() ? 'dün' : date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} ${clock(iso)}`;
+}
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
 export function closesIn(iso: string, now = Date.now()): string {

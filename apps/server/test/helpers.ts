@@ -83,9 +83,11 @@ export async function person(name: string, over: object = {}) {
   return { token, id: body.id as string, name };
 }
 
+export const socketUrl = () => `ws://127.0.0.1:${port}/live`;
+
 export async function live(token: string) {
   const events: ServerEvent[] = [];
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/live`);
+  const socket = new WebSocket(socketUrl());
   open.push(socket);
   socket.on('message', (raw) => events.push(JSON.parse(raw.toString())));
   await new Promise((resolve) => socket.on('open', resolve));

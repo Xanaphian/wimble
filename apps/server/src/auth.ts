@@ -60,6 +60,13 @@ export async function requireUser(request: FastifyRequest): Promise<void> {
   request.userId = session.user_id;
 }
 
+/** Süresi geçmiş oturum, kod ve doğrulama kayıtlarını siler. Numarasını kapatanın kaydı durur. */
+export async function forgetSignIns(): Promise<void> {
+  await pool.query('delete from sessions where expires_at < now()');
+  await pool.query('delete from passkey_challenges where expires_at < now()');
+  await pool.query(`delete from login_codes where stopped_at is null and sent_at < now() - interval '30 days'`);
+}
+
 function parsePhone(input: string): string {
   const phone = normalizePhone(input);
   if (!phone) throw new HttpError(400, 'Telefon numarasını 5XX XXX XX XX biçiminde yaz.');
@@ -106,11 +113,13 @@ export function authRoutes(app: FastifyInstance, options: { sendCode: SendCode; 
     if (!found) return reply.code(404).type('text/html').send(page('Bağlantı geçersiz', '<p>Bu bağlantı eskimiş. Son SMS’teki bağlantıyı dene.</p>'));
     const end = found.phone.slice(-2);
     return reply.type('text/html').send(found.stopped
-      ? page('Numaran kapalı', `<p>Sonu ${end} ile biten numaraya Wimble kodu gönderilmiyor.</p><form method="post"><button>Yeniden aç</button></form>`)
+      ? page('Numaran kapalı', `<p>Sonu ${end} ile biten numaraya Wimble kodu gönderilmiyor.</p><form method="post" action="?ac=1"><button>Yeniden aç</button></form>`)
       : page('Kod istemiyor musun?', `<p>Sonu ${end} ile biten numaraya bir daha Wimble kodu göndermeyiz. Bu numarayla giriş de yapılamaz.</p><form method="post"><button>Numaramı kapat</button></form>`));
   });
-  app.post<Token>('/kapat/:token', limited, async (request, reply) => {
-    await pool.query('update login_codes set stopped_at = case when stopped_at is null then now() end, expires_at = now() where stop_token = $1', [request.params.token]);
+  // Ne istendiği adreste yazar: düğmeye iki kez basmak numarayı kapatıp yeniden açmasın.
+  app.post<Token & { Querystring: { ac?: string } }>('/kapat/:token', limited, async (request, reply) => {
+    await pool.query('update login_codes set stopped_at = case when $2 then null else coalesce(stopped_at, now()) end, expires_at = now() where stop_token = $1',
+      [request.params.token, request.query.ac === '1']);
     return reply.redirect(`/kapat/${request.params.token}`, 303);
   });
 

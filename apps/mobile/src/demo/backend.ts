@@ -9,7 +9,7 @@ import { ApiError, type NewRoom } from '@/lib/api';
 import { demoPhotos } from './photos';
 
 type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
-type DemoRoom = RoomDetail & { approved: boolean; removed: string[] };
+type DemoRoom = Omit<RoomDetail, 'mine'> & { approved: boolean; asked?: boolean; removed: string[] };
 
 const now = () => new Date().toISOString();
 const soon = (seconds: number, work: () => void) => setTimeout(work, seconds * 1000);
@@ -55,6 +55,7 @@ let matches: MatchSummary[] = oldChats.map(([person, lines], n) => {
   return { id, createdAt: ago(3000), source: 'swipe', roomTitle: null, person: personOf(person), lastMessage: list.at(-1)!, unread: n === 0 ? 1 : 0, farewell: false, table: null };
 });
 let swiped: string[] = oldChats.map(([id]) => id);
+const superSwiped = new Set<string>();
 let ended: EndedMatch[] = [];
 const revealsNow = () => {
   const left = Math.min(REVEAL.max, Math.floor((Date.now() - revealFrom) / STEP));
@@ -241,7 +242,7 @@ function route(method: string, path: string, body: any): unknown {
         if (photos.length === 1) throw new ApiError(400, 'Profilinde en az bir fotoğraf kalmalı.');
         photos = photos.filter((p) => p.id !== photoId);
       } else photos = [...photos.filter((p) => p.id === photoId), ...photos.filter((p) => p.id !== photoId)];
-      return (me = { ...me, photos, verified: me.verified && method !== 'POST' });
+      return (me = { ...me, photos, verified: me.verified && (method !== 'POST' || !!photoId) });
     }
     if (method === 'PUT') me = { ...me, ...(body as ProfileInput) };
     return me;
@@ -256,11 +257,14 @@ function route(method: string, path: string, body: any): unknown {
   if (area === 'people') return candidate(id!);
   if (area === 'swipes') {
     if (id === 'undo') {
-      const last = swiped.pop();
-      swiped = [...swiped];
-      return { person: people.find((p) => p.id === last) ?? null, superLikesLeft: me.superLikesLeft };
+      const last = swiped.at(-1);
+      if (!last || last !== body?.userId || matches.some((m) => m.person.id === last)) throw new ApiError(409, 'Geri alınacak bir kaydırma yok.');
+      swiped = swiped.slice(0, -1);
+      if (superSwiped.delete(last)) me = { ...me, superLikesLeft: me.superLikesLeft + 1 };
+      return { person: hidden.has(last) ? null : candidate(last), superLikesLeft: me.superLikesLeft };
     }
     swiped = [...swiped, body.userId];
+    if (body.kind === 'super') superSwiped.add(body.userId);
     return body.kind === 'pass' ? { match: null, superLikesLeft: me.superLikesLeft } : like(body.userId, body.kind);
   }
   if (area === 'blocks' || area === 'reports') {
@@ -306,7 +310,7 @@ function route(method: string, path: string, body: any): unknown {
   }
 
   // Odalar
-  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: kmBetween(me.district, r.district) });
+  const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: kmBetween(me.district, r.district), mine: r.asked ? 'pending' : r.entry === 'approval' && r.approved ? 'approved' : null });
   if (!id) {
     if (method === 'GET') return rooms.filter((r) => (!r.pair || r.seats.some((s) => s.userId === me.id)) && !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary).sort((a, b) => Number(b.ownerId === me.id) - Number(a.ownerId === me.id) || a.distanceKm - b.distanceKm);
     if (rooms.some((r) => r.ownerId === me.id && !r.pair)) throw new ApiError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');
@@ -327,7 +331,9 @@ function route(method: string, path: string, body: any): unknown {
     case 'POST rooms/join': {
       if (room.seats.some((s) => s.userId === me.id)) return { status: 'in' };
       if (!room.approved) {
+        room.asked = true;
         soon(3, () => {
+          room.asked = false;
           room.approved = true;
           emit({ type: 'room_accepted', roomId: room.id, title: room.title });
         });

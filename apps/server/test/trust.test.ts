@@ -85,7 +85,11 @@ test('numaraya günde üç kod gider ve sahibi SMS bağlantısından kapatabilir
   expect((await ask()).status).toBe(200);
   expect((await web('POST', path)).status).toBe(303);
   expect((await ask()).status).toBe(403);
+  // Kapatma düğmesine ikinci kez basmak numarayı yeniden açmaz.
   await web('POST', path);
+  expect((await ask()).status).toBe(403);
+  expect((await web('GET', path)).text).toContain('?ac=1');
+  await web('POST', `${path}?ac=1`);
   expect((await ask()).status).toBe(200);
   expect((await web('GET', '/kapat/uydurma')).status).toBe(404);
 });

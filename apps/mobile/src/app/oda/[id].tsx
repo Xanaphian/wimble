@@ -1,8 +1,8 @@
-import { DISTRICTS, labelOf, ROOM_TOPICS, type Seat } from '@wimble/shared';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { DISTRICTS, labelOf, PAIR_TABLE, type Seat } from '@wimble/shared';
+import { Redirect, router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshCw, User, UserX, Video, VideoOff } from '@/ui/icons';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Wall } from '@/features/Wall';
 import { useSafety } from '@/features/useSafety';
@@ -47,8 +47,9 @@ export default function RoomScreen() {
   const now = useNow(1000);
   const pair = useRef(false);
   const gone = !room || room.id !== id;
-  // İki kişilik masa kapanınca sohbete dönülür.
-  const back = gone && pair.current && !leaving.current;
+  // İki kişilik masa kapanınca sohbete dönülür. Üstte bir profil açıksa o kapanana kadar beklenir.
+  const focused = useIsFocused();
+  const back = gone && pair.current && !leaving.current && focused;
   useEffect(() => { if (back) goBack(); }, [back]);
   if (gone) return leaving.current || pair.current ? null : <Redirect href="/odalar" />;
   pair.current = room.pair;
@@ -121,13 +122,13 @@ export default function RoomScreen() {
   const answer = (accept: boolean) => attempt(async () => { await api.answerRequest(room.id, request!.userId, accept); await refresh(); });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior="padding">
       <View style={[styles.header, { paddingTop: top + 4 }]}>
         <IconButton icon={ChevronDown} label="Küçült, sohbet sürsün" tint={color.ink} onPress={() => goBack('/odalar')} />
         <View style={{ flex: 1 }}>
           <Txt v="label" c={color.ink} numberOfLines={1}>{room.pair ? other : room.title}</Txt>
           <Txt v="small" c={color.muted} numberOfLines={1}>{talk
-            ? status ?? (!talk.started ? 'Gelmesi bekleniyor' : talk.extended ? 'Süre sınırı kalktı' : `${countdown(room.closesAt, now)} kaldı`)
+            ? status ?? (!talk.started ? 'Gelmesi bekleniyor' : `${countdown(room.closesAt, now)} kaldı`)
             : `${status ?? (free ? `${free} yer boş` : 'Masa dolu')}, ${closesIn(room.closesAt)}`}</Txt>
         </View>
         <IconButton icon={Ellipsis} label="Oda seçenekleri" tint={color.ink} onPress={menu} />
@@ -149,7 +150,7 @@ export default function RoomScreen() {
       {talk && !talk.extended && !typing && (
         <View style={styles.talk}>
           <Txt c={color.muted} style={{ flex: 1 }}>
-            {!talk.started ? `${other} oturunca 10 dakika başlar.` : talk.wants ? `Bunu ${other} görmedi. O da isterse süre sınırı kalkar.` : 'Süre dolunca masa kapanır. İkiniz de isterseniz sürer.'}
+            {!talk.started ? `${other} oturunca ${PAIR_TABLE.minutes} dakika başlar.` : talk.wants ? `Bunu ${other} görmedi. O da isterse süre uzar.` : 'Süre dolunca masa kapanır. İkiniz de isterseniz sürer.'}
           </Txt>
           {talk.started && !talk.wants && <Button compact title="Devam edelim" onPress={() => attempt(async () => { await api.continueTalk(room.id); await refresh(); })} />}
         </View>

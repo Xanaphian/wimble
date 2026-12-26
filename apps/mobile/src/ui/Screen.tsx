@@ -1,7 +1,7 @@
 import { ArrowLeft, X } from '@/ui/icons';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ambient } from './Ambient';
 import { IconButton } from './Button';
@@ -26,13 +26,13 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
   );
 }
 
-/** Üstte geri düğmesi, altta sabit eylem alanı olan form ekranı. */
+/** Android ekranı kenardan kenara çizilir, klavye açılınca pencere küçülmez; orada da "padding" gerekir. Üstte geri düğmesi, altta sabit eylem alanı olan form ekranı. */
 export function FormScreen({ title, note, children, footer, close, onBack, bare }: {
   title: string; note?: string; children: ReactNode; footer?: ReactNode; close?: boolean; onBack?: () => void; /** Gidilecek başka ekran yoksa geri düğmesi olmaz. */ bare?: boolean;
 }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.ground }} behavior="padding">
       <Ambient />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: gutter, paddingTop: top + (bare ? 34 : 62), paddingBottom: footer ? bottom + 104 : bottom + 32, gap: 18 }}>
         <View style={{ gap: 6, paddingBottom: 6 }}>
@@ -50,7 +50,8 @@ export function FormScreen({ title, note, children, footer, close, onBack, bare 
       {footer && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: bottom + 14 }} pointerEvents="box-none">
           <Fade height={bottom + 150} color={color.ground} />
-          {footer}
+          {/* Pasif düğme yarı saydamdır; arkasından geçen yazı okunmasın. */}
+          <View style={{ backgroundColor: color.ground, borderRadius: 28 }}>{footer}</View>
         </View>
       )}
     </KeyboardAvoidingView>

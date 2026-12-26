@@ -75,6 +75,8 @@ export function likeRoutes(app: FastifyInstance) {
       await db.query('insert into reveals (viewer_id, liker_id) values ($1, $2) on conflict do nothing', [request.userId, found.from_id]);
       return { ...found, open: true };
     });
-    return { item: await toItem(row, request.userId), reveals: await revealsOf(pool, request.userId) };
+    const item = await toItem(row, request.userId);
+    if (!item) throw new HttpError(404, 'Bu beğeni geri alınmış.');
+    return { item, reveals: await revealsOf(pool, request.userId) };
   });
 }

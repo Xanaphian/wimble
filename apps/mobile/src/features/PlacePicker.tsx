@@ -14,7 +14,7 @@ const nearest = (id: DistrictId) => {
 };
 
 /** İstanbul'da semt, başka yerde şehir. Yazmadan önce yakındakiler durur. */
-export function PlacePicker({ value, onChange }: { value: DistrictId; onChange: (id: DistrictId) => void }) {
+export function PlacePicker({ value, empty, onChange }: { value: DistrictId; /** Henüz seçilmedi: yakındakiler durur, hiçbiri işaretli olmaz. */ empty?: boolean; onChange: (id: DistrictId) => void }) {
   const [query, setQuery] = useState('');
   const wanted = plain(query);
   const found = wanted
@@ -23,7 +23,7 @@ export function PlacePicker({ value, onChange }: { value: DistrictId; onChange: 
   return (
     <View style={{ gap: 14 }}>
       <Field label="Başka bir şehir ya da semt ara" value={query} onChangeText={setQuery} placeholder="Ankara, İzmir, Moda" autoCorrect={false} maxLength={30} />
-      {found.length ? <Chips options={found} value={[value]} max={1} onChange={([id]) => { if (id) { onChange(id); setQuery(''); } }} /> : <Txt c={color.muted}>Bu adla bir yer bulamadık. İlçe yerine şehrin adını dene.</Txt>}
+      {found.length ? <Chips options={found} value={empty ? [] : [value]} max={1} onChange={([id]) => { if (id) { onChange(id); setQuery(''); } }} /> : <Txt c={color.muted}>Bu adla bir yer bulamadık. İlçe yerine şehrin adını dene.</Txt>}
     </View>
   );
 }

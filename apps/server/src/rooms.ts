@@ -41,10 +41,10 @@ async function membersOf(roomIds: string[], statuses: string[]): Promise<Map<str
   return Map.groupBy(list, (s) => s.room_id);
 }
 
-const toSummary = (r: RoomRow, seats: SeatRow[]): RoomSummary => ({
+const toSummary = (r: RoomRow, seats: SeatRow[], mine: RoomSummary['mine'] = null): RoomSummary => ({
   id: r.id, title: r.title, topic: r.topic, district: r.district, entry: r.entry, capacity: r.capacity,
   closesAt: r.closes_at.toISOString(), ownerId: r.owner_id, distanceKm: Math.round(r.km), seats: seats.map(toSeat),
-  crowd: r.crowd, pair: r.match_id !== null,
+  crowd: r.crowd, pair: r.match_id !== null, mine,
 });
 
 const occupantIds = async (roomId: string) =>
@@ -91,9 +91,10 @@ async function leaveRoom(roomId: string, userId: string, reason: 'left' | 'remov
     [roomId, userId, reason]);
   if (!gone) return;
   hub.send(userId, { type: 'room_left', roomId, reason });
-  await voice.remove(roomId, userId);
   await post(roomId, null, reason === 'removed' ? `${gone.name} masadan çıkarıldı` : `${gone.name} masadan kalktı`);
   await announce(roomId);
+  // En sonda: ses sunucusu yanıt vermezse masadakiler haberi beklemesin.
+  await voice.remove(roomId, userId);
 }
 
 export async function leaveCurrentRoom(userId: string) {
@@ -110,11 +111,11 @@ async function closeRoom(roomId: string) {
      , upd as (update room_members set status = 'left' where room_id = $1 and status in ('in', 'pending'))
      select user_id from before`, [roomId]);
   hub.send(members.map((m) => m.user_id), { type: 'room_left', roomId, reason: 'closed' });
-  await voice.close(roomId);
   if (closed.match_id) {
     const pair = await one<{ a: string; b: string }>(pool, 'select a, b from matches where id = $1', [closed.match_id]);
     if (pair) hub.send([pair.a, pair.b], { type: 'pair', matchId: closed.match_id, roomId: null, from: null });
   }
+  await voice.close(roomId);
 }
 
 export async function closePairTable(matchId: string) {
@@ -161,6 +162,19 @@ export async function separate(blockerId: string, blockedId: string) {
   if (!shared) return;
   if (shared.owner_id === blockerId) await leaveRoom(shared.room_id, blockedId, 'removed');
   else await leaveRoom(shared.room_id, blockerId, 'left');
+}
+
+/** Kişinin bekleyen ya da kabul edilmiş ama oturulmamış izinlerini geri çeker; `ownerId` verilirse yalnızca onun odalarında. */
+export async function withdrawRequests(userId: string, ownerId: string | null = null) {
+  const waiting = await rows<{ room_id: string; owner_id: string }>(
+    pool,
+    `update room_members rm set status = 'left', approved = false from rooms r
+     where r.id = rm.room_id and rm.user_id = $1 and rm.status in ('pending', 'approved') and ($2::uuid is null or r.owner_id = $2)
+     returning rm.room_id, r.owner_id`, [userId, ownerId]);
+  for (const r of waiting) {
+    hub.send(r.owner_id, { type: 'room', roomId: r.room_id });
+    hub.send(userId, { type: 'room', roomId: r.room_id });
+  }
 }
 
 async function assertNoBlocks(db: Db, roomId: string, userId: string) {
@@ -249,9 +263,9 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
       await closeRoom(previous.room_id);
     } else {
       hub.send(userId, { type: 'room_left', roomId: previous.room_id, reason: 'left' });
-      await voice.remove(previous.room_id, userId);
       await post(previous.room_id, null, `${previous.name} masadan kalktı`);
       await announce(previous.room_id);
+      await voice.remove(previous.room_id, userId);
     }
   }
   const user = await one<{ name: string }>(pool, 'select name from users where id = $1', [userId]);
@@ -297,7 +311,11 @@ export function roomRoutes(app: FastifyInstance) {
        order by (r.owner_id = me.id) desc, km, r.created_at desc limit 100`,
       [request.userId]);
     const seats = await membersOf(list.map((r) => r.id), ['in']);
-    return list.map((r) => toSummary(r, seats.get(r.id) ?? []));
+    const asked = await rows<{ room_id: string; approved: boolean }>(
+      pool, `select room_id, approved from room_members where user_id = $1 and room_id = any($2) and (status = 'pending' or (approved and status in ('approved', 'left')))`,
+      [request.userId, list.map((r) => r.id)]);
+    const mine = new Map(asked.map((a) => [a.room_id, a.approved ? 'approved' as const : 'pending' as const]));
+    return list.map((r) => toSummary(r, seats.get(r.id) ?? [], mine.get(r.id)));
   });
 
   app.post('/rooms', async (request) => {
