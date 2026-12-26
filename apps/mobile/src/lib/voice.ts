@@ -61,6 +61,7 @@ export async function connectVoice(grant: VoiceGrant, on: VoiceHandlers): Promis
   ] as const) room.on(event, report);
 
   const disconnect = async () => {
+    if (leaving) return;
     leaving = true;
     await room.disconnect();
     await voicePlatform.stop();

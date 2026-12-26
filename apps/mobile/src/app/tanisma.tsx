@@ -28,7 +28,12 @@ export default function Onboarding() {
   const [[day, month, year], setDate] = useState(['', '', '']);
   const monthRef = useRef<TextInputInstance>(null);
   const yearRef = useRef<TextInputInstance>(null);
-  const change = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  // Sunucudaki ilk değerler kişinin seçimi değildir.
+  const [chosen, setChosen] = useState({ gender: false, district: false });
+  const change = (patch: Partial<typeof form>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setChosen((c) => ({ gender: c.gender || !!patch.gender, district: c.district || !!patch.district }));
+  };
   const props = { value: form, onChange: change };
 
   const birthdate = parseDate(day!, month!, year!);
@@ -53,17 +58,17 @@ export default function Onboarding() {
       ),
     },
     {
-      title: 'Kimi arıyorsun?', ready: form.filters.interestedIn.length > 0,
+      title: 'Kimi arıyorsun?', ready: chosen.gender && form.filters.interestedIn.length > 0,
       body: (
         <>
-          <Section title="Sen"><GenderPicker {...props} /></Section>
+          <Section title="Sen"><GenderPicker {...props} empty={!chosen.gender} /></Section>
           <Section title="Görmek istediklerin" note="Birden fazla seçebilirsin."><InterestedInPicker {...props} /></Section>
           <Section title="Aradığın"><IntentPicker {...props} /></Section>
         </>
       ),
     },
     { title: 'Fotoğrafların', note: 'En az bir tane. Yüzünün net göründüğü bir fotoğrafla başla.', ready: me.photos.length > 0, body: <PhotoGrid /> },
-    { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti ya da şehri görür.', ready: true, body: <DistrictPicker {...props} /> },
+    { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti ya da şehri görür.', ready: chosen.district, body: <DistrictPicker {...props} empty={!chosen.district} /> },
     { title: 'Neleri seversin?', note: `En fazla ${LIMITS.maxInterests} tane.`, ready: true, body: <InterestPicker {...props} /> },
     {
       title: 'Söze sen başla', note: 'Buradaki cevaplar ilk mesajı kolaylaştırır.', ready: form.prompts.every((p) => p.answer.trim()),

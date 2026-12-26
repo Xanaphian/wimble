@@ -94,9 +94,9 @@ export type Motion = {
  * Destedeki kart. Çekerken neredeyse yerinde durur, hareketi üstüne akan renk (Flow) taşır.
  * Sıradaki kart üste gelince aynı bileşen kalır, fotoğraf yeniden yüklenmez.
  */
-export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwiped, onOpen, onRoom }: {
+export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwiped, onCancel, onOpen, onRoom }: {
   person: Candidate; top: boolean; room?: string; ref: Ref<SwipeHandle>; motion: Motion; height: number; lift: number;
-  onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void; onRoom: () => void;
+  onSwiped: (person: Candidate, kind: SwipeKind) => void; /** Kart uçarken parmakla tutuldu. */ onCancel: () => void; onOpen: () => void; onRoom: () => void;
 }) {
   const width = Math.min(useWindowDimensions().width, 480);
   const { owner, drag, finger, drain } = motion;
@@ -111,6 +111,7 @@ export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwip
     const done = (finished?: boolean) => {
       'worklet';
       if (finished) scheduleOnRN(onSwiped, person, kind);
+      else scheduleOnRN(onCancel);
     };
     if (kind === 'super') {
       y.set(withTiming(-height * 1.1, { duration: 300 }, done));

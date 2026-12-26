@@ -1,6 +1,6 @@
 import { LIMITS } from '@wimble/shared';
 import { ArrowUp } from '@/ui/icons';
-import { useState, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import { useTone } from './tone';
 import { RoundButton } from './Button';
@@ -12,11 +12,15 @@ export function Composer({ onSend, live, placeholder, value, onChange, ref }: {
 }) {
   const tone = useTone();
   const [busy, setBusy] = useState(false);
+  const latest = useRef(value);
+  latest.current = value;
   const send = async () => {
-    const text = value.trim();
+    const sent = value;
+    const text = sent.trim();
     if (!text || busy) return;
     setBusy(true);
-    if (await onSend(text)) onChange('');
+    // Gönderim sürerken yazılanlar silinmez.
+    if (await onSend(text)) onChange(latest.current.startsWith(sent) ? latest.current.slice(sent.length) : latest.current);
     setBusy(false);
   };
   return (

@@ -11,10 +11,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MatchCelebration } from '@/features/MatchCelebration';
 import { AppearanceProvider, Repaint, useAppearance } from '@/lib/appearance';
-import { InboxProvider } from '@/lib/inbox';
+import { InboxProvider, useInbox } from '@/lib/inbox';
 import { RoomProvider } from '@/lib/room';
 import { SessionProvider, useSession } from '@/lib/session';
 import { Button } from '@/ui/Button';
+import { AboveAll } from '@/ui/AboveAll';
 import { OverlayProvider } from '@/ui/Overlay';
 import { Empty } from '@/ui/Screen';
 import { color } from '@/ui/theme';
@@ -59,6 +60,9 @@ function Screens() {
   );
 }
 
+/** Oda ekranı açıkken gelen eşleşme de görünsün. */
+const Celebration = () => <AboveAll active={!!useInbox().celebration}><MatchCelebration /></AboveAll>;
+
 /** Geniş ekranda (web, tablet) telefon genişliğinde ortalanır. */
 function Frame({ children }: { children: ReactNode }) {
   const { scheme } = useAppearance();
@@ -82,7 +86,7 @@ export default function Layout() {
                 <InboxProvider>
                   <RoomProvider>
                     <Repaint><Screens /></Repaint>
-                    <MatchCelebration />
+                    <Celebration />
                   </RoomProvider>
                 </InboxProvider>
               </SessionProvider>

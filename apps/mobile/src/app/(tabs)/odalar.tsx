@@ -9,7 +9,7 @@ import { MiniTable } from '@/features/Table';
 import { api } from '@/lib/api';
 import { closesIn, distance } from '@/lib/format';
 import { useRoom } from '@/lib/room';
-import { useLive, useMe } from '@/lib/session';
+import { useMe } from '@/lib/session';
 import { useResource } from '@/lib/useResource';
 import { Ambient } from '@/ui/Ambient';
 import { Button, glass } from '@/ui/Button';
@@ -26,13 +26,16 @@ const topicIcon: Record<RoomTopic, LucideIcon> = {
 };
 
 /** Oda kartı bir afiş: ilk oturanın fotoğrafı bütün kartı kaplar, bilgiler üstünde durur. */
-function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting: boolean; busy: boolean; onEnter: () => void }) {
+function RoomCard({ room, busy, onEnter }: { room: RoomSummary; busy: boolean; onEnter: () => void }) {
   const me = useMe();
+  const waiting = room.mine === 'pending';
+  // İzni olan yeniden sormaz.
+  const asks = room.entry === 'approval' && room.mine !== 'approved';
   const here = room.seats.some((s) => s.userId === me.id);
   const mine = room.ownerId === me.id;
   // Bir sandalye her zaman oda sahibine ayrılır.
   const full = !here && !mine && room.seats.filter((s) => s.userId !== room.ownerId).length >= room.capacity - 1;
-  const label = here ? 'Dön' : mine ? 'Odana otur' : waiting ? 'Bekleniyor' : full ? 'Masa dolu' : room.entry === 'approval' ? 'Girmek iste' : 'Otur';
+  const label = here ? 'Dön' : mine ? 'Odana otur' : waiting ? 'Bekleniyor' : full ? 'Masa dolu' : asks ? 'Girmek iste' : 'Otur';
   const Topic = topicIcon[room.topic];
   const [face, ...others] = room.seats;
   // Uzun yazılı düğmenin yanında yüzlere daha az yer kalır.
@@ -63,7 +66,7 @@ function RoomCard({ room, waiting, busy, onEnter }: { room: RoomSummary; waiting
               {more > 0 && <View style={[styles.more, { backgroundColor: night.raised }]}><Txt v="tiny" c="#fff">+{more}</Txt></View>}
               <Txt v="label" c="#fff" numberOfLines={1} style={{ fontSize: 15, marginLeft: shown.length ? 10 : 0 }}>{!face ? 'Masa boş' : free ? `${free} yer boş` : 'Yer yok'}</Txt>
             </View>
-            <Button title={label} icon={!here && !mine && room.entry === 'approval' ? Lock : undefined} kind="live" vivid disabled={full || waiting} busy={busy} onPress={onEnter} style={{ minWidth: 112 }} />
+            <Button title={label} icon={!here && !mine && asks ? Lock : undefined} kind="live" vivid disabled={full || waiting} busy={busy} onPress={onEnter} style={{ minWidth: 112 }} />
           </View>
         </View>
       </View>
@@ -79,12 +82,8 @@ export default function Rooms() {
   const { enter } = useRoom();
   const { data: all, error, refresh } = useResource(api.rooms, ['room', 'room_left', 'room_accepted']);
   const [topic, setTopic] = useState<RoomTopic | null>(null);
-  const [waiting, setWaiting] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-
-  // Yanıt gelince düğme yeniden kullanılabilir.
-  useLive((e) => { if (e.type === 'room_accepted' || e.type === 'room_left') setWaiting((w) => w.filter((id) => id !== e.roomId)); });
 
   // Eşleşmenle kurduğun iki kişilik masa burada değil, sohbette durur.
   const data = all?.filter((r) => !r.pair) ?? null;
@@ -96,13 +95,13 @@ export default function Rooms() {
   const open = async (room: RoomSummary) => {
     setBusy(room.id);
     const result = await enter(room.id);
-    setBusy(null);
     if (result === 'in') router.push(`/oda/${room.id}`);
-    if (result === 'pending') {
-      setWaiting((w) => [...w, room.id]);
-      toast('İsteğin oda sahibine gitti. Kabul edince haber vereceğiz.');
+    else {
+      if (result === 'pending') toast('İsteğin oda sahibine gitti. Kabul edince haber vereceğiz.');
+      // Düğme, isteğin yeni durumu gelmeden yeniden açılmasın.
+      await refresh();
     }
-    if (!result) void refresh();
+    setBusy(null);
   };
 
   const header = <TabHeader title="Odalar" right={!ownRoom && !!data?.length && <Button compact title="Oda aç" icon={Plus} kind="live" onPress={() => router.push('/oda/yeni')} />} />;
@@ -127,7 +126,7 @@ export default function Rooms() {
               {topics.map((t) => <Chip key={t.id} label={t.label} on={active === t.id} onPress={() => setTopic(t.id)} />)}
             </ScrollView>
           )}</View>}
-          renderItem={({ item }) => <RoomCard room={item} waiting={waiting.includes(item.id) && !item.seats.some((s) => s.userId === me.id)} busy={busy === item.id} onEnter={() => open(item)} />}
+          renderItem={({ item }) => <RoomCard room={item} busy={busy === item.id} onEnter={() => open(item)} />}
         />
       )}
       {!!data?.length && <TopFade height={top + 14} color={color.ground} />}

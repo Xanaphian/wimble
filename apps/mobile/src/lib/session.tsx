@@ -9,7 +9,10 @@ type Listener = (event: ServerEvent) => void;
 type Session = {
   status: Status;
   me: Me | null;
-  setMe: (me: Me) => void;
+  /** Oturum kapandıysa geç gelen yanıt yok sayılır. */
+  setMe: (next: Me | ((me: Me) => Me)) => void;
+  /** Profili sunucudan yeniden okur. */
+  refreshMe: () => Promise<Me>;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -38,19 +41,39 @@ export function useLive(listener: Listener) {
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, put] = useState<Me | null>(null);
   const [status, setStatus] = useState<'loading' | 'offline' | 'ready'>('loading');
   const listeners = useRef(new Set<Listener>());
 
+  // Her değişiklik sayılır: arada profil değiştiyse önceden istenmiş eski hâli üstüne yazılmaz.
+  const version = useRef(0);
+
+  const setMe = useCallback<Session['setMe']>((next) => {
+    version.current++;
+    put((old) => old && (typeof next === 'function' ? next(old) : next));
+  }, []);
+  const refreshMe = useCallback(async () => {
+    for (;;) {
+      const turn = version.current;
+      const next = await api.me();
+      if (turn !== version.current) continue;
+      setMe(next);
+      return next;
+    }
+  }, [setMe]);
+
   const start = useCallback(async (next: string) => {
     session.setToken(next);
-    setMe(await api.me());
+    const mine = await api.me();
+    version.current++;
+    put(mine);
     setToken(next);
   }, []);
   const clear = useCallback(async () => {
+    version.current++;
     session.setToken(null);
     setToken(null);
-    setMe(null);
+    put(null);
     await tokenStore.clear();
   }, []);
 
@@ -76,24 +99,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!live || !token) return;
     return openLive(token, {
       event: (e) => {
-        // Hesap kapatıldı ya da geri açıldı; hangisi olduğu profilden okunur.
-        if (e.type === 'me') void api.me().then(setMe, () => {});
+        // Hesap kapatıldı ya da geri açıldı; hangisi olduğu profilden okunur. Bağlantı yeniden
+        // kurulunca da okunur: süper beğeni hakkı gün dönünce yenilenmiş olabilir.
+        if (e.type === 'me' || e.type === 'ready') void refreshMe().catch(() => {});
         listeners.current.forEach((l) => l(e));
       },
       status: () => {},
     });
-  }, [live, token]);
+  }, [live, token, refreshMe]);
 
   const value = useMemo<Session>(() => ({
     status: status !== 'ready' ? status : !me ? 'out' : me.closed ? 'closed' : me.onboarded ? 'in' : 'new',
     me,
     setMe,
+    refreshMe,
     signIn: async (next) => {
       await start(next);
       await tokenStore.set(next);
     },
     signOut: async () => {
-      await api.logout().catch(() => {});
+      // Bağlantı yoksa çıkış beklemez; sunucudaki kayıt süresi dolunca silinir.
+      const told = api.logout().catch(() => {});
+      await Promise.race([told, new Promise((done) => setTimeout(done, 3000))]);
       await clear();
     },
     deleteAccount: async () => {
@@ -105,7 +132,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       listeners.current.add(listener);
       return () => void listeners.current.delete(listener);
     },
-  }), [status, me, start, clear, boot]);
+  }), [status, me, setMe, refreshMe, start, clear, boot]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

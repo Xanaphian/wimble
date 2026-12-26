@@ -17,15 +17,16 @@ import { Txt } from '@/ui/Txt';
 
 const GAP = 10;
 
-type Props = { value: ProfileInput; onChange: (patch: Partial<ProfileInput>) => void };
+/** Kayıtta cinsiyet ve yer seçilmeden boş durur; hazır bir seçim yanlışlıkla geçilmesin. */
+type Props = { value: ProfileInput; empty?: boolean; onChange: (patch: Partial<ProfileInput>) => void };
 
 export const toInput = (me: Me): ProfileInput => ({
   name: me.name, birthdate: me.birthdate ?? '', gender: me.gender, intent: me.intent, bio: me.bio,
   prompts: me.prompts, interests: me.interests, district: me.district, filters: me.filters,
 });
 
-export const GenderPicker = ({ value, onChange }: Props) =>
-  <Chips options={GENDERS} value={[value.gender]} max={1} onChange={([gender]) => gender && onChange({ gender })} />;
+export const GenderPicker = ({ value, empty, onChange }: Props) =>
+  <Chips options={GENDERS} value={empty ? [] : [value.gender]} max={1} onChange={([gender]) => gender && onChange({ gender })} />;
 
 export const InterestedInPicker = ({ value, onChange }: Props) => (
   <Chips options={GENDERS.map((g) => ({ id: g.id, label: g.plural }))} value={value.filters.interestedIn}
@@ -33,8 +34,8 @@ export const InterestedInPicker = ({ value, onChange }: Props) => (
 );
 export const IntentPicker = ({ value, onChange }: Props) =>
   <Chips options={INTENTS} value={[value.intent]} max={1} onChange={([intent]) => intent && onChange({ intent })} />;
-export const DistrictPicker = ({ value, onChange }: Props) =>
-  <PlacePicker value={value.district} onChange={(district) => onChange({ district })} />;
+export const DistrictPicker = ({ value, empty, onChange }: Props) =>
+  <PlacePicker value={value.district} empty={empty} onChange={(district) => onChange({ district })} />;
 export const InterestPicker = ({ value, onChange }: Props) =>
   <Chips options={INTERESTS.map((i) => ({ id: i as string, label: i }))} value={value.interests} max={LIMITS.maxInterests} onChange={(interests) => onChange({ interests })} />;
 
@@ -76,8 +77,8 @@ export function PhotoGrid() {
   const photos = me?.photos ?? [];
 
   const add = async () => {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    const asset = picked.assets?.[0];
+    const picked = await attempt(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 }));
+    const asset = picked?.assets?.[0];
     if (!asset) return;
     setBusy(true);
     const next = await attempt(() => api.addPhoto({ uri: asset.uri, mimeType: asset.mimeType, file: asset.file }));
