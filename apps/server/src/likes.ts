@@ -2,13 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { REVEAL, type LikeItem, type Likes, type Reveals } from '@wimble/shared';
-import sharp from 'sharp';
 import { config } from './config.ts';
-import { one, pool, rows, SHOWS_FACE, transaction, type Db } from './db.ts';
+import { ANSWERED, one, pool, rows, SHOWS_FACE, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { loadCandidates } from './profiles.ts';
+import { patchesOf, veil, type Patches } from './veil.ts';
 
-type LikeRow = { ref: string; from_id: string; kind: 'like' | 'super'; created_at: Date; file: string | null; open: boolean };
+type LikeRow = { ref: string; veil: string; from_id: string; kind: 'like' | 'super'; created_at: Date; file: string | null; open: boolean };
 
 const STEP = REVEAL.everyHours * 3_600_000;
 
@@ -20,7 +20,7 @@ const RECEIVED = `from swipes s join users u on u.id = s.from_id
   where s.to_id = $1 and s.kind <> 'pass' and s.source = 'swipe' and u.onboarded and ${SHOWS_FACE('u.id')}
     -- is_blocked ile aynı koşul; çok beğenilen kişide her satır için ayrı ayrı çalışmasın.
     and u.closed_at is null and s.from_id not in (select blocked_id from blocks where blocker_id = $1 union all select blocker_id from blocks where blocked_id = $1)
-    and not exists (select 1 from swipes mine where mine.from_id = $1 and mine.to_id = s.from_id)`;
+    and not ${ANSWERED('$1::uuid', 's.from_id', 's.created_at')}`;
 
 async function revealsOf(db: Db, userId: string): Promise<Reveals> {
   const { from, now } = (await one<{ from: Date; now: Date }>(db, 'select reveal_from as from, now() as now from users where id = $1', [userId]))!;
@@ -28,22 +28,17 @@ async function revealsOf(db: Db, userId: string): Promise<Reveals> {
   return { left, nextAt: left >= REVEAL.max ? null : new Date(from.getTime() + (left + 1) * STEP).toISOString() };
 }
 
-/** Bir resim yarım kilobayt kadardır. Dolunca en uzun süredir bakılmayan düşer. */
-const PREVIEWS = 30_000;
-const previews = new Map<string, string>();
-function remember(file: string, url: string): string {
-  previews.delete(file);
-  previews.set(file, url);
-  if (previews.size > PREVIEWS) previews.delete(previews.keys().next().value!);
-  return url;
-}
-/** Kilitli kartın resmi. Bulanıklaştırma sunucuda yapılır; telefona giden 16 piksellik lekeden yüz geri çıkarılamaz. */
-async function previewOf(file: string): Promise<string | null> {
-  const known = previews.get(file);
-  if (known) return remember(file, known);
+/** Fotoğraf başına altı bölge. Dolunca en uzun süredir bakılmayan düşer. */
+const KNOWN = 30_000;
+const known = new Map<string, Patches>();
+/** Kilitli kartın resmi. Sunucuda hazırlanır, telefona fotoğrafın kendisi ya da adresi gitmez. */
+async function previewOf(file: string, secret: string): Promise<string | null> {
   try {
-    const image = await sharp(await readFile(join(config.uploadDir, file))).resize(12, 16, { fit: 'cover' }).blur(1.2).jpeg({ quality: 60 }).toBuffer();
-    return remember(file, `data:image/jpeg;base64,${image.toString('base64')}`);
+    const patches = known.get(file) ?? (await patchesOf(await readFile(join(config.uploadDir, file))));
+    known.delete(file);
+    known.set(file, patches);
+    if (known.size > KNOWN) known.delete(known.keys().next().value!);
+    return await veil(patches, secret);
   } catch {
     return null;
   }
@@ -53,14 +48,14 @@ async function toItems(list: LikeRow[], viewerId: string): Promise<LikeItem[]> {
   const people = await loadCandidates(viewerId, list.filter((row) => row.open).map((row) => row.from_id));
   const items = await Promise.all(list.map(async (row): Promise<LikeItem | null> => {
     const base = { id: row.ref, kind: row.kind, at: row.created_at.toISOString() };
-    if (!row.open) return { ...base, open: false, preview: row.file && (await previewOf(row.file)) };
+    if (!row.open) return { ...base, open: false, preview: row.file && (await previewOf(row.file, row.veil)) };
     const person = people.get(row.from_id);
     return person ? { ...base, open: true, person } : null;
   }));
   return items.filter((item) => item !== null);
 }
 
-const COLUMNS = `s.ref, s.from_id, s.kind, s.created_at, sees_liker($1, s.from_id) as open,
+const COLUMNS = `s.ref, s.veil, s.from_id, s.kind, s.created_at, sees_liker($1, s.from_id) as open,
   (select file from photos p where p.user_id = s.from_id and p.shown order by position limit 1) as file`;
 
 export function likeRoutes(app: FastifyInstance) {

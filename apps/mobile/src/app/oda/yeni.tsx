@@ -35,6 +35,8 @@ export default function NewRoomScreen() {
   const cam = useGlass();
   const [form, setForm] = useState<NewRoom>({ title: '', topic: 'sohbet', district: me.district, entry: 'open', capacity: ROOM_RULES.maxCapacity, crowd: 'all' });
   const crowds = CROWDS.filter((c) => c.id !== 'women' || me.gender === 'woman');
+  // Kadın odası selfie onayı ister; onay beklerken oda açılamaz.
+  const unverified = form.crowd === 'women' && !me.verified;
   const set = (patch: Partial<NewRoom>) => setForm((f) => ({ ...f, ...patch }));
   const mySeat = { userId: me.id, name: me.name, age: 0, photo: me.photos[0]?.url ?? null, isOwner: true, muted: false };
 
@@ -46,7 +48,7 @@ export default function NewRoomScreen() {
   };
   return (
     <FormScreen close title="Bir masa kur" note={`Oda ${ROOM_RULES.lifetimeHours} saat açık kalır, istediğin an kapatırsın.`}
-      footer={<Button title="Odayı aç" kind="live" onPress={create} busy={busy} disabled={form.title.trim().length < 3} />}>
+      footer={<Button title="Odayı aç" kind="live" onPress={create} busy={busy} disabled={form.title.trim().length < 3 || unverified} />}>
       <Section title="Ne konuşacaksınız?">
         <Chips options={ROOM_TOPICS} value={[form.topic]} max={1} onChange={([topic]) => topic && set({ topic })} />
         <Field label="Odanın adı" value={form.title} onChangeText={(title) => set({ title })} maxLength={LIMITS.roomTitle} counter placeholder={IDEAS[form.topic]} />
@@ -74,6 +76,9 @@ export default function NewRoomScreen() {
       </Section>
       <Section title="Kimler otursun?" note={CROWDS.find((c) => c.id === form.crowd)!.text}>
         <Chips options={crowds} value={[form.crowd]} max={1} onChange={([crowd]) => crowd && set({ crowd })} />
+        {unverified && (me.selfie === 'waiting'
+          ? <Txt v="small" c={color.muted}>Selfie’n inceleniyor. Onaylanınca bu odayı açabilirsin.</Txt>
+          : <Button compact kind="quiet" title="Selfie gönder" onPress={() => router.push('/selfie')} />)}
       </Section>
       <Section title="Nerede?" note="Yakındakiler odanı önce görür.">
         <PlacePicker value={form.district} onChange={(district) => set({ district })} />

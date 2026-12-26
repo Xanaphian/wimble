@@ -86,7 +86,7 @@ export function adminRoutes(app: FastifyInstance) {
          from appeals a join users u on u.id = a.user_id where a.decided_at is null order by a.created_at limit 50`),
       selfies: await rows(
         pool,
-        `select s.user_id as id, s.file, s.pose, s.created_at as at, u.name, ${FACES('u.id')} as photos
+        `select s.user_id as id, s.file, s.pose, s.created_at as at, u.name, u.gender, ${FACES('u.id')} as photos
          from selfies s join users u on u.id = s.user_id where s.rejected_at is null order by s.created_at limit 50`),
       claims: await rows(
         pool,

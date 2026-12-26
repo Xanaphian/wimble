@@ -195,11 +195,14 @@ async function assertNoBlocks(db: Db, roomId: string, userId: string) {
 /** Yalnızca kadınlar ya da dengeli oda kuralı. Onay istenirken de, otururken de bakılır. */
 async function assertCrowd(db: Db, roomId: string, room: { capacity: number; crowd: Crowd; owner_id: string }, userId: string) {
   if (room.crowd === 'all') return;
-  const { gender } = (await one<{ gender: Gender }>(db, 'select gender from users where id = $1', [userId]))!;
+  const { gender, verified } = (await one<{ gender: Gender; verified: boolean }>(db, 'select gender, verified_at is not null as verified from users where id = $1', [userId]))!;
   if (room.crowd === 'women') {
     if (gender !== 'woman') throw new HttpError(403, 'Bu odaya şu an girilemiyor.');
+    // Odayı onaylıyken açan kadın, sonra fotoğraf ekleyip onayını yitirse de kendi odasında kalır.
+    if (!verified && userId !== room.owner_id) throw new HttpError(403, 'Bu odaya selfie onayı olan kadınlar girebilir.');
     return;
   }
+  if (userId === room.owner_id) return;
   if (gender === 'nonbinary') return;
   // Oda sahibinin sandalyesi kendisi masada değilken de sayılır.
   const same = await one<{ n: number }>(
@@ -226,7 +229,7 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
       db, 'select status, approved from room_members where room_id = $1 and user_id = $2', [roomId, userId]);
     if (member?.status === 'removed' || member?.status === 'denied') throw new HttpError(403, 'Bu odaya şu an girilemiyor.');
     await assertNoBlocks(db, roomId, userId);
-    if (!isOwner) await assertCrowd(db, roomId, room, userId);
+    await assertCrowd(db, roomId, room, userId);
 
     if (room.entry === 'approval' && !isOwner && !member?.approved) {
       await db.query(
@@ -349,7 +352,7 @@ export function roomRoutes(app: FastifyInstance) {
        select r.*, km_between(me.lat, me.lng, r.lat, r.lng) as km from rooms r join users o on o.id = r.owner_id, users me
        where me.id = $1 and r.${OPEN.replace('and ', 'and r.')} and o.closed_at is null and r.owner_id not in (select id from apart)
          and (r.match_id is null or exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status = 'in'))
-         and (r.crowd <> 'women' or me.gender = 'woman' or r.owner_id = me.id)
+         and (r.crowd <> 'women' or (me.gender = 'woman' and me.verified_at is not null) or r.owner_id = me.id)
          and not exists (select 1 from room_members rm join users x on x.id = rm.user_id
            where rm.room_id = r.id and rm.status = 'in' and (x.closed_at is not null or rm.user_id in (select id from apart)))
          and not exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status in ('removed', 'denied'))
@@ -372,8 +375,8 @@ export function roomRoutes(app: FastifyInstance) {
       capacity: z.number().int().min(ROOM_RULES.minCapacity).max(ROOM_RULES.maxCapacity),
       crowd: z.enum(CROWDS.map((c) => c.id) as [Crowd, ...Crowd[]]).default('all'),
     }).parse(request.body);
-    if (input.crowd === 'women' && !(await one(pool, `select 1 from users where id = $1 and gender = 'woman'`, [request.userId]))) {
-      throw new HttpError(403, 'Yalnızca kadınlara açık odayı bir kadın açabilir.');
+    if (input.crowd === 'women' && !(await one(pool, `select 1 from users where id = $1 and gender = 'woman' and verified_at is not null`, [request.userId]))) {
+      throw new HttpError(403, 'Yalnızca kadınlara açık odayı selfie onayı olan bir kadın açabilir.');
     }
     const place = DISTRICTS.find((d) => d.id === input.district)!;
     let room;

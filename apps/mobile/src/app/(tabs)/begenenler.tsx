@@ -33,8 +33,8 @@ function Tile({ item, width, height, busy, onPress }: { item: LikeItem; width: n
       accessibilityLabel={item.open ? `${item.person.name}, ${item.person.age}. ${what}. Profili aç` : `Kilitli kişi. ${what}, ${shortTime(item.at)}. Açmak için dokun`}>
       {item.open && <Photo url={item.person.photos[0]?.url ?? null} name={item.person.name} style={StyleSheet.absoluteFill} />}
       {!item.open && (
-        <Animated.View exiting={FadeOut.duration(900)} style={StyleSheet.absoluteFill}>
-          {blurred && <Image source={{ uri: blurred }} blurRadius={14} contentFit="cover" style={styles.blurred} accessibilityElementsHidden />}
+        <Animated.View exiting={FadeOut.duration(900)} style={[StyleSheet.absoluteFill, { borderRadius: big ? 26 : 20, overflow: 'hidden' }]}>
+          {blurred && <Image source={{ uri: blurred }} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityElementsHidden />}
           <View style={[StyleSheet.absoluteFill, styles.center]}>{busy ? <ActivityIndicator color="#fff" /> : <Lock size={big ? 34 : 24} color="#fff" strokeWidth={2.2} />}</View>
         </Animated.View>
       )}
@@ -153,8 +153,6 @@ const styles = StyleSheet.create({
   rights: { paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: 14 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingBottom: 12 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  // Bulanıklığın kenarı içeri sızmasın diye resim karodan taşar.
-  blurred: { position: 'absolute', left: -24, right: -24, top: -24, bottom: -24 },
   text: { position: 'absolute', left: 12, right: 10, bottom: 11, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

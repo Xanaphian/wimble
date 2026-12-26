@@ -36,14 +36,14 @@ export default function Selfie() {
   };
   const open = !me.verified && me.selfie !== 'waiting';
   return (
-    <FormScreen title="Selfie doğrulama" note={open ? 'Profilindeki kişinin sen olduğunu gösterir. Adının yanında bir onay işareti çıkar.' : undefined}
+    <FormScreen title="Selfie doğrulama" note={open ? 'Profilindeki kişinin sen olduğunu gösterir. Adının yanında bir onay işareti çıkar.' + (me.gender === 'woman' ? ' Yalnızca kadınlara açık odalar da bu onayla açılır.' : '') : undefined}
       footer={open ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button style={{ flex: 1 }} kind={shot ? 'quiet' : 'primary'} icon={Camera} title={shot ? 'Yeniden çek' : 'Selfie çek'} onPress={take} />
           {shot && <Button style={{ flex: 1 }} title="Gönder" busy={busy} onPress={send} />}
         </View>
       ) : undefined}>
-      {me.verified && <Panel><BadgeCheck size={34} color={color.accent} strokeWidth={2.2} /><Txt v="heading">Profilin onaylı</Txt><Txt c={color.muted}>Yeni bir fotoğraf eklersen onayı yenilemen gerekir.</Txt></Panel>}
+      {me.verified && <Panel><BadgeCheck size={34} color={color.accent} strokeWidth={2.2} /><Txt v="heading">Profilin onaylı</Txt><Txt c={color.muted}>Yeni bir fotoğraf ekler ya da cinsiyetini değiştirirsen onayı yenilemen gerekir.</Txt></Panel>}
       {me.selfie === 'waiting' && !me.verified && <Panel><Txt v="heading">Selfie’n bize ulaştı</Txt><Txt c={color.muted}>Bir insan fotoğraflarınla karşılaştırıyor. Karar verilince selfie’n silinir.</Txt></Panel>}
       {open && (
         <>
