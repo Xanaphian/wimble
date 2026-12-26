@@ -91,7 +91,7 @@ async function load() {
       ];
     }),
     section('Şüpheli hesaplar', d.suspects, (s) => {
-      const rule = el('select', { ariaLabel: 'Kural' }, ...Object.entries(REASONS).map(([value, text]) => el('option', { value, selected: value === 'fake' }, text)));
+      const rule = ruleSelect('fake');
       return [
         el('h3', {}, s.name), el('small', {}, `${s.signs.map((x) => SIGNS[x]).join('. ')}. Hesap ${when(s.at)} tarihinde açıldı.`), faces(s.photos),
         el('div', { className: 'row' }, rule, act('Hesabı kapat', '/yonetim/supheli/' + s.id, () => ({ close: true, rule: rule.value }), true), act('Sorun yok', '/yonetim/supheli/' + s.id, { close: false })),

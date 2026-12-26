@@ -159,8 +159,8 @@ export async function tellLikes(now = new Date()): Promise<void> {
        select t.id, count(*) as n from users t join swipes s on s.to_id = t.id join users f on f.id = s.from_id
        where t.likes_told_at <= now() - make_interval(hours => $1) and not 'like' = any(t.push_off)
          and exists (select 1 from devices d join sessions x on x.token_hash = d.session where x.user_id = t.id)
-         and s.kind <> 'pass' and s.source = 'swipe' and s.created_at > t.likes_told_at and s.created_at <= now() - interval '1 minute'
-         and f.onboarded and not is_blocked(t.id, f.id)
+         and s.kind <> 'pass' and s.source = 'swipe' and greatest(s.created_at, f.seen_from) > t.likes_told_at and s.created_at <= now() - interval '1 minute'
+         and f.onboarded and has_photo(f.id) and not is_blocked(t.id, f.id)
          and not exists (select 1 from swipes mine where mine.from_id = t.id and mine.to_id = f.id)
        group by t.id limit 1000) x
      where u.id = x.id and u.likes_told_at <= now() - make_interval(hours => $1) returning u.id, x.n`, [LIKES_EVERY_HOURS]);

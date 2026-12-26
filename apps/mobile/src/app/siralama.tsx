@@ -3,7 +3,7 @@ import { FormScreen } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 
 const SECTIONS: [heading: string, text: string][] = [
-  ['Kim çıkar?', 'Yalnızca iki tarafın da filtrelerine uyan kişiler. Seni son 30 günde geçen biri karşına çıkmaz, senin geçtiğin biri de yeni kimse kalmadıkça dönmez. Eşleşip ayrıldığın kişi bir daha çıkmaz.'],
+  ['Kim çıkar?', 'Yalnızca iki tarafın da filtrelerine uyan ve onaylanmış en az bir fotoğrafı olan kişiler. Seni son 30 günde geçen biri karşına çıkmaz, senin geçtiğin biri de yeni kimse kalmadıkça dönmez. Eşleşip ayrıldığın kişi bir daha çıkmaz.'],
   ['Sıra neye göre?', 'İkinizin birden beğenip konuşma ihtimaline göre. Ortak ilgi alanları, ne aradığınız, uzaklık, yaş farkı, profilin doluluğu, selfie onayı, aynı masada oturmuş olmanız ve gelen mesajlara yanıt verip vermediğiniz etkiler.'],
   ['Beğenilerinden öğrenir', 'Kaydırdıkça senin neye baktığını öğrenir. Son 300 kaydırman sayılır, eskiler yavaş yavaş unutulur.'],
   ['Herkese yer var', 'Yanıtlayamayacağı kadar beğenisi biriken kişi biraz geriye alınır, yeni katılanlar kollanır. Bir süredir girmeyenler geride kalır.'],

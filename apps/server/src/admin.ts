@@ -28,6 +28,7 @@ const suspects = () => rows(
   pool,
   `with signs as (
      select p.user_id as id, 'twin' as sign, 3 as weight from photos p join photos q on q.fingerprint = p.fingerprint and q.user_id <> p.user_id
+       and p.rejected_for is null and q.rejected_for is null -- Kaldırılmış fotoğrafa zaten bakılmıştır.
      union select blocked_id, 'blocked', 2 from blocks where created_at > now() - interval '30 days' group by blocked_id having count(*) >= 3
      union select reported_id, 'reported', 3 from reports where resolved_at is null and reported_id is not null group by reported_id having count(distinct reporter_id) >= 2
      union select user_id, 'everyone', 1 from user_stats where weekly >= 200 and like_rate >= 0.95)

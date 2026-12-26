@@ -40,6 +40,7 @@ export async function reviewPhotos(decisions: z.infer<typeof photoDecisions>['ph
     if (!rule && !photo.visible) appeared.add(photo.user_id);
   }
   hub.send(owners, { type: 'me' });
+  await pool.query('update users set seen_from = now() where id = any($1)', [[...appeared]]);
   // Fotoğrafı beklerken gönderdiği beğeniler karşı tarafta şimdi görünür.
   const liked = await rows<{ to_id: string }>(
     pool, `select distinct to_id from swipes where from_id = any($1) and kind <> 'pass' and source = 'swipe'`, [[...appeared]]);

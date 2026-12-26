@@ -8,7 +8,7 @@ import { hub } from './hub.ts';
 
 /** Sıralamaya giren sütunlar. `u` kişi, `t` özeti, `w` eğilimi. */
 const TRAITS = `u.id, u.birthdate, u.intent, u.interests, u.verified_at is not null as verified, u.district,
-  u.bio <> '' as has_bio, jsonb_array_length(u.prompts) as prompt_count, (select count(*) from photos p where p.user_id = u.id) as photo_count,
+  u.bio <> '' as has_bio, jsonb_array_length(u.prompts) as prompt_count, (select count(*) from photos p where p.user_id = u.id and p.shown) as photo_count,
   coalesce(t.appeal, 0) as appeal, w.weights`;
 export const TRAIT_JOINS = 'left join user_stats t on t.user_id = u.id left join tastes w on w.user_id = u.id';
 type TraitRow = {
@@ -44,7 +44,7 @@ const AGED = (person: string, min: string, max: string) =>
  * İki tarafın filtreleri, engeller ve daha önceki kaydırmalar. Uzaklık ve benim yaş aralığım ayrı durur;
  * "aralığı biraz açsan" önerisi onları değiştirerek sayar.
  */
-const OPEN_TO_ME = `me.id = $1 and u.onboarded and u.id <> me.id and u.closed_at is null
+const OPEN_TO_ME = `me.id = $1 and u.onboarded and has_photo(u.id) and u.id <> me.id and u.closed_at is null
   and u.gender = any(me.interested_in) and me.gender = any(u.interested_in)
   and ${AGED('me', 'u.min_age', 'u.max_age')}
   and not exists (select 1 from blocks b where (b.blocker_id = me.id and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = me.id))
