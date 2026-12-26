@@ -1,4 +1,4 @@
-import { CROWDS, DISTRICTS, labelOf, ROOM_TOPICS, type RoomSummary, type RoomTopic } from '@wimble/shared';
+import { CROWDS, labelOf, placeName, ROOM_TOPICS, type RoomSummary, type RoomTopic } from '@wimble/shared';
 import { router } from 'expo-router';
 import { Clapperboard, Coffee, DoorOpen, Gamepad, Heart, Lock, Moon, Music, Plane, Plus, Utensils, type LucideIcon } from '@/ui/icons';
 import { useMemo, useState } from 'react';
@@ -58,7 +58,7 @@ function RoomCard({ room, busy, onEnter }: { room: RoomSummary; busy: boolean; o
         <View style={{ gap: 14 }}>
           <View style={{ gap: 5 }}>
             <Txt v="title" c="#fff" style={{ fontSize: 33, lineHeight: 36 }}>{room.title}</Txt>
-            <Txt v="label" c={night.muted} style={{ fontSize: 15 }}>{labelOf(DISTRICTS, room.district)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}{room.crowd === 'all' ? '' : `. ${labelOf(CROWDS, room.crowd)}`}</Txt>
+            <Txt v="label" c={night.muted} style={{ fontSize: 15 }}>{placeName(room.district, room.distanceKm)}{room.distanceKm >= 1 ? `, ${distance(room.distanceKm)}` : ''}{room.crowd === 'all' ? '' : `. ${labelOf(CROWDS, room.crowd)}`}</Txt>
           </View>
           <View style={styles.between}>
             <View style={styles.stack} accessible accessibilityLabel={`${room.capacity} sandalyeden ${room.seats.length} dolu`}>

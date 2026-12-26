@@ -1,4 +1,4 @@
-import { ageFrom, ANYWHERE, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
+import { ageFrom, ANYWHERE, GENDERS, labelOf, LIMITS, placeName } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
 import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, Mic, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
@@ -96,7 +96,7 @@ export default function Profile() {
           <Fade height={Math.round(height * 0.55)} color={color.ground} />
           <View style={styles.title}>
             <Txt v="hero" numberOfLines={1} adjustsFontSizeToFit style={styles.name}>{me.name} <Txt v="hero" style={[styles.name, { fontFamily: font.body }]}>{ageFrom(me.birthdate!)}</Txt></Txt>
-            <Txt v="strong" c={color.muted}>{labelOf(DISTRICTS, me.district)}</Txt>
+            <Txt v="strong" c={color.muted}>{placeName(me.district)}</Txt>
           </View>
         </View>
         {/* Kapağın bittiği yerde arkadaki renkler birden başlamasın. */}

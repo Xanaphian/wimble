@@ -1,4 +1,4 @@
-import { DISTRICTS, labelOf, PAIR_TABLE, type Seat } from '@wimble/shared';
+import { PAIR_TABLE, placeName, type Seat } from '@wimble/shared';
 import { Redirect, router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, DoorClosed, Ellipsis, Heart, LogOut, Mic, MicOff, RefreshCw, User, UserX, Video, VideoOff } from '@/ui/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -79,7 +79,7 @@ export default function RoomScreen() {
   };
   const menu = () => sheet({
     title: room.pair ? other : room.title,
-    text: room.pair ? 'Biriniz kalkınca masa kapanır.' : `${labelOf(DISTRICTS, room.district)}, ${closesIn(room.closesAt)}`,
+    text: room.pair ? 'Biriniz kalkınca masa kapanır.' : `${placeName(room.district)}, ${closesIn(room.closesAt)}`,
     actions: [
       { label: 'Masadan kalk', icon: LogOut, onPress: exit },
       ...(isOwner ? [{

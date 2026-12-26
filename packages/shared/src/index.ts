@@ -1,4 +1,5 @@
 // İstemci ve sunucunun ortak dili: sabit listeler, kurallar ve API tipleri.
+import { COUNTIES } from './counties.ts';
 
 /** Oda kuralları. Ürün kararı değişirse yalnızca burası değişir. */
 export const ROOM_RULES = {
@@ -212,10 +213,10 @@ const CITIES = [
   { id: 'zonguldak', label: 'Zonguldak', lat: 41.4564, lng: 31.7987 },
 ] as const;
 /**
- * Konum yalnızca semt ya da şehir düzeyinde tutulur. Koordinatlar oranın merkezidir,
+ * Konum yalnızca semt, ilçe ya da şehir düzeyinde tutulur. Koordinatlar oranın merkezidir,
  * kişinin kendi konumu hiçbir zaman alınmaz.
  */
-export const DISTRICTS = [...ISTANBUL, ...CITIES] as const;
+export const DISTRICTS = [...ISTANBUL, ...CITIES, ...COUNTIES] as const;
 /** İki yerin merkezleri arasındaki uzaklık, kilometre. */
 export function kmBetween(a: DistrictId, b: DistrictId) {
   const [x, y] = [DISTRICTS.find((d) => d.id === a)!, DISTRICTS.find((d) => d.id === b)!];
@@ -224,6 +225,15 @@ export function kmBetween(a: DistrictId, b: DistrictId) {
   return Math.round(12_742 * Math.asin(Math.sqrt(h)));
 }
 export const inIstanbul = (id: DistrictId) => ISTANBUL.some((d) => d.id === id);
+/** Yerin bağlı olduğu şehir: ilçede ili, ilde kendisi, İstanbul semtlerinde null. */
+export const cityOf = (id: DistrictId) => CITIES.find((c) => c.id === id.split('-')[0]) ?? null;
+/** Şehrin seçilebilen ilçeleri, merkeze yakından uzağa. Küçük şehirlerde boştur. */
+export const countiesOf = (city: DistrictId) => COUNTIES.filter((d) => d.id.startsWith(`${city}-`));
+/** "Çankaya, Ankara". Aynı adlı ilçeler var ve herkes hepsini bilmez; 60 kilometreden yakındakine şehri yazılmaz. */
+export function placeName(id: DistrictId, km = Infinity): string {
+  const [label, city] = [labelOf(DISTRICTS, id), cityOf(id)];
+  return city && city.id !== id && km > 60 ? `${label}, ${city.label}` : label;
+}
 
 /** Uzaklık filtresinin durakları. Sonuncusu sınırsızdır: dünyadaki en uzak iki noktanın arasından büyüktür. */
 export const ANYWHERE = 20_100;

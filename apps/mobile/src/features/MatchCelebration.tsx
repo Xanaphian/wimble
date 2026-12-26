@@ -1,4 +1,4 @@
-import { DISTRICTS, kmBetween, labelOf } from '@wimble/shared';
+import { cityOf, DISTRICTS, kmBetween, labelOf } from '@wimble/shared';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -36,7 +36,11 @@ export function MatchCelebration() {
   const { person, source, roomTitle } = celebration;
   const tone = seaTone();
   const place = labelOf(DISTRICTS, person.district);
-  const where = person.district === me.district ? `İkiniz de ${bothIn(place)}.` : `${person.name} ${placeIn(place)}, sana ${Math.max(1, kmBetween(me.district, person.district))} km uzakta.`;
+  const km = kmBetween(me.district, person.district);
+  const city = cityOf(person.district);
+  // Uzaktaki ilçe şehriyle söylenir: "Ankara Çankaya’da".
+  const full = city && city.id !== person.district && km > 60 ? `${city.label} ${place}` : place;
+  const where = person.district === me.district ? `İkiniz de ${bothIn(place)}.` : `${person.name} ${placeIn(full)}, sana ${Math.max(1, km)} km uzakta.`;
   const from = source === 'room' && roomTitle;
   return (
     <ToneProvider tone={tone}>

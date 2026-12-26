@@ -1,4 +1,4 @@
-import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile, type Why } from '@wimble/shared';
+import { INTENTS, labelOf, placeName, PROMPTS, type PublicProfile, type Why } from '@wimble/shared';
 import { BadgeCheck, Check, Ellipsis, X } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -17,7 +17,7 @@ import { Txt } from '@/ui/Txt';
 import { VoiceIntroRow } from './VoiceIntro';
 
 export const placeOf = (person: Pick<PublicProfile, 'district'>, km?: number) =>
-  `${labelOf(DISTRICTS, person.district)}${km !== undefined && km >= 1 ? `, ${distance(km)}` : ''}`;
+  `${placeName(person.district, km)}${km !== undefined && km >= 1 ? `, ${distance(km)}` : ''}`;
 
 export function PromptCard({ id, answer }: { id: string; answer: string }) {
   const tone = useTone();
@@ -85,7 +85,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
           </View>
           <View style={styles.content}>
             <View style={[styles.facts, { backgroundColor: tone.raised }]}>
-              <Fact first label="Nerede" value={labelOf(DISTRICTS, person.district)} />
+              <Fact first label="Nerede" value={placeName(person.district)} />
               {km !== undefined && <Fact label="Uzaklık" value={km >= 1 ? `${km} km` : 'Çok yakın'} />}
               <Fact wide label="Aradığı" value={labelOf(INTENTS, person.intent)} />
             </View>
