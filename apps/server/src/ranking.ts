@@ -1,6 +1,6 @@
 import { completeness, DEFAULTS, featuresOf, fit, GLOBAL_FREEDOM, logLoss, pairScore, pairUp, PERSONAL_FREEDOM, rankDeck, SIZE, type Mind, type Ranked, type Rival, type Sample, type Traits } from '@wimble/rank';
 import { ageFrom, ANYWHERE, DECK, DISTANCES, INTERESTS, LIMITS, type Filters, type Gender, type Intent, type Widen } from '@wimble/shared';
-import { one, pool, rows, transaction } from './db.ts';
+import { one, pool, rows, SHOWS_FACE, transaction } from './db.ts';
 import { hub } from './hub.ts';
 
 // Algoritmanın veritabanı tarafı: adayları bulur, özetleri ve öğrenilen ağırlıkları güncel tutar.
@@ -40,22 +40,38 @@ export async function loadModel(): Promise<Model> {
 const AGED = (person: string, min: string, max: string) =>
   `${person}.birthdate <= current_date - make_interval(years => ${min}) and ${person}.birthdate > current_date - make_interval(years => ${max} + 1)`;
 
+type Seeker = { id: string; gender: Gender; interested_in: Gender[]; birthdate: string | null; min_age: number; max_age: number; max_km: number; lat: number; lng: number };
+const seekerOf = async (userId: string) =>
+  (await one<Seeker>(pool, 'select id, gender, interested_in, birthdate, min_age, max_age, max_km, lat, lng from users where id = $1', [userId]))!;
+/**
+ * Arayan kişi, tablodan değil sabit değerlerden. Böylece veritabanı aradığı yaşı ve cinsiyeti baştan bilir,
+ * herkesi gezmek yerine uygun dizini seçer. `$1`-`$9` onundur, sorgunun kendi değerleri `$10`dan başlar.
+ */
+const ME = `(select $1::uuid as id, $2::text as gender, $3::text[] as interested_in, $4::date as birthdate,
+  $5::int as min_age, $6::int as max_age, $7::int as max_km, $8::float8 as lat, $9::float8 as lng) me`;
+const asMe = (me: Seeker) => [me.id, me.gender, me.interested_in, me.birthdate, me.min_age, me.max_age, me.max_km, me.lat, me.lng];
+
+/**
+ * Karşına çıkmayacak kişiler. Bir kez toplanır ve adaylar bu listeye göre elenir; her aday için
+ * beş ayrı tabloya bakmak kalabalıkta yavaş kalır. Sorgunun başına `with` ile eklenir.
+ */
+const GONE = `gone as materialized (
+  select blocked_id as id from blocks where blocker_id = $1 union all select blocker_id from blocks where blocked_id = $1
+  -- Geçilen kişi uzun süre sonra bir kez daha çıkabilir, beğenilen çıkmaz.
+  union all select to_id from swipes where from_id = $1 and (kind <> 'pass' or created_at > now() - make_interval(days => ${DECK.retryDays}))
+  -- Seni yeni geçmiş birine beğeni göndermek boşa gider.
+  union all select from_id from swipes where to_id = $1 and kind = 'pass' and created_at > now() - make_interval(days => ${DECK.retryDays})
+  union all select b from matches where a = $1 and ended_at is null union all select a from matches where b = $1 and ended_at is null
+  union all select b from parted where a = $1 union all select a from parted where b = $1)`;
+
 /**
  * İki tarafın filtreleri, engeller ve daha önceki kaydırmalar. Uzaklık ve benim yaş aralığım ayrı durur;
  * "aralığı biraz açsan" önerisi onları değiştirerek sayar.
  */
-const OPEN_TO_ME = `me.id = $1 and u.onboarded and has_photo(u.id) and u.id <> me.id and u.closed_at is null
+const OPEN_TO_ME = `u.onboarded and ${SHOWS_FACE('u.id')} and u.id <> me.id and u.closed_at is null
   and u.gender = any(me.interested_in) and me.gender = any(u.interested_in)
   and ${AGED('me', 'u.min_age', 'u.max_age')}
-  and not exists (select 1 from blocks b where (b.blocker_id = me.id and b.blocked_id = u.id) or (b.blocker_id = u.id and b.blocked_id = me.id))
-  -- Geçilen kişi uzun süre sonra bir kez daha çıkabilir, beğenilen çıkmaz.
-  and not exists (select 1 from swipes s where s.from_id = me.id and s.to_id = u.id
-    and (s.kind <> 'pass' or s.created_at > now() - make_interval(days => ${DECK.retryDays})))
-  -- Seni yeni geçmiş birine beğeni göndermek boşa gider.
-  and not exists (select 1 from swipes s where s.from_id = u.id and s.to_id = me.id
-    and s.kind = 'pass' and s.created_at > now() - make_interval(days => ${DECK.retryDays}))
-  and not exists (select 1 from matches m where m.a = least(me.id, u.id) and m.b = greatest(me.id, u.id) and m.ended_at is null)
-  and not exists (select 1 from parted x where x.a = least(me.id, u.id) and x.b = greatest(me.id, u.id))`;
+  and u.id not in (select id from gone)`;
 /**
  * Bu kişi Keşfet'te karşıma çıkabilir miydi? Onun tercihlerine, engellere, ayrılığa ve fotoğrafına bakar. Kendi süzgecim
  * sayılmaz, onu istediğim an değiştirebilirim. Beni geçmiş olması da sayılmaz: yanıt bunu ele verirdi.
@@ -76,31 +92,31 @@ type RivalRow = TraitRow & {
   km: number; idle: number; age_days: number; seen: number; doubt: number; waiting: number; weekly: number; reply: number; care: number;
   liked: 'like' | 'super' | null; known: boolean; met: boolean; room: string | null; pick: boolean; again: boolean;
 };
-async function rivalsOf(userId: string, limit = POOL, activeDays: number | null = null): Promise<Rival[]> {
+async function rivalsOf(me: Seeker, limit = POOL, activeDays: number | null = null): Promise<Rival[]> {
   const fits = `${OPEN_TO_ME} and ${MY_AGES} and ${MY_REACH}`;
   const list = await rows<RivalRow>(
     pool,
     // Üç kaynak: seninle bağı olanlar, en son etkin olan yeni kişiler, çok önce geçtiklerin. Ayrı ayrı arandığı için
     // kalabalık bir şehirde herkesi gezmek gerekmez.
-    `with bound as (
-       select u.id from users me join users u on u.id in (
+    `with ${GONE}, bound as (
+       select u.id from ${ME} join users u on u.id in (
          select from_id from swipes where to_id = $1 and kind <> 'pass'
          union select case when a = $1 then b else a end from daily_pairs where day = wimble_day() and $1 in (a, b)
          union select case when a = $1 then b else a end from tablemates where $1 in (a, b))
-       where ${fits} order by u.last_active_at desc limit $2),
+       where ${fits} order by u.last_active_at desc limit $10),
      fresh as (
-       select u.id from users me join users u on true
-       where ${fits} and ($3::int is null or u.last_active_at > now() - make_interval(days => $3))
-         and not exists (select 1 from swipes s where s.from_id = me.id and s.to_id = u.id)
-       order by u.last_active_at desc limit $2),
+       select u.id from ${ME} join users u on true
+       where ${fits} and ($11::int is null or u.last_active_at > now() - make_interval(days => $11))
+         and u.id not in (select to_id from swipes where from_id = $1)
+       order by u.last_active_at desc limit $10),
      passed as (
-       select u.id from users me join users u on u.id in (select to_id from swipes where from_id = $1 and kind = 'pass')
+       select u.id from ${ME} join users u on u.id in (select to_id from swipes where from_id = $1 and kind = 'pass')
        where ${fits} order by u.last_active_at desc limit 40),
      near as (
        select u.id, km_between(me.lat, me.lng, u.lat, u.lng) as km, l.kind as liked, l.source as liked_from,
          d.day is not null as pick, tm.a is not null as met, tm.room_id, u.id in (select id from passed) as again
        from (select id from bound union select id from fresh union select id from passed) c
-       join users u on u.id = c.id join users me on me.id = $1
+       join users u on u.id = c.id cross join ${ME}
        left join swipes l on l.from_id = u.id and l.to_id = me.id and l.kind <> 'pass'
        left join daily_pairs d on d.day = wimble_day() and d.a = least(me.id, u.id) and d.b = greatest(me.id, u.id)
        left join tablemates tm on tm.a = least(me.id, u.id) and tm.b = greatest(me.id, u.id))
@@ -111,7 +127,7 @@ async function rivalsOf(userId: string, limit = POOL, activeDays: number | null 
        coalesce(t.seen, 0) as seen, coalesce(t.doubt, 0.58) as doubt, coalesce(t.waiting, 0) as waiting, coalesce(t.weekly, 0) as weekly,
        coalesce(t.reply, 0.6) as reply, coalesce(t.care, 1) as care
      from near n join users u on u.id = n.id ${TRAIT_JOINS}`,
-    [userId, limit, activeDays]);
+    [...asMe(me), limit, activeDays]);
   return list.map((r) => ({
     ...toMind(r), km: r.km, district: r.district, online: hub.isOnline(r.id), idleDays: r.idle, ageDays: r.age_days, seen: r.seen, doubt: r.doubt,
     waiting: r.waiting, weekly: r.weekly, reply: r.reply, care: r.care, likedYou: r.liked, known: r.known, met: r.met, room: r.room, pick: r.pick, again: r.again,
@@ -120,8 +136,9 @@ async function rivalsOf(userId: string, limit = POOL, activeDays: number | null 
 
 /** Önce son bir haftada görünenlere bakılır; kalabalık şehirde bu yeter ve çok daha hızlıdır. Azsa herkes tartılır. */
 async function rivalsFor(userId: string): Promise<Rival[]> {
-  const recent = await rivalsOf(userId, POOL, 7);
-  return recent.length >= POOL / 2 ? recent : rivalsOf(userId);
+  const me = await seekerOf(userId);
+  const recent = await rivalsOf(me, POOL, 7);
+  return recent.length >= POOL / 2 ? recent : rivalsOf(me);
 }
 
 /** Keşfet'in sıradaki kartları. */
@@ -136,15 +153,16 @@ export async function deckOf(userId: string): Promise<Ranked[]> {
 
 /** Kimse kalmadıysa hangi filtre en az oynatılarak yeni kişiler çıkar. */
 export async function widenFor(userId: string): Promise<Widen | null> {
-  const me = (await one<{ min_age: number; max_age: number; max_km: number; interested_in: Gender[] }>(
-    pool, 'select min_age, max_age, max_km, interested_in from users where id = $1', [userId]))!;
+  const me = await seekerOf(userId);
   const filters: Filters = { minAge: me.min_age, maxAge: me.max_age, maxKm: me.max_km, interestedIn: me.interested_in };
   const farther = await rows<{ stop: number; n: number }>(
     pool,
-    `select stop, count(*) as n from users me join users u on true
-       cross join lateral (select min(d) as stop from unnest($2::int[]) d where d >= km_between(me.lat, me.lng, u.lat, u.lng)) s
-     where ${OPEN_TO_ME} and ${MY_AGES} and stop > me.max_km group by stop order by stop`,
-    [userId, DISTANCES]);
+    `with ${GONE}, places as (
+       select u.lat, u.lng, count(*) as n from ${ME} join users u on true where ${OPEN_TO_ME} and ${MY_AGES} group by u.lat, u.lng)
+     select stop, sum(n)::int as n from ${ME} cross join places u
+       cross join lateral (select min(d) as stop from unnest($10::int[]) d where d >= km_between(me.lat, me.lng, u.lat, u.lng)) s
+     where stop > me.max_km group by stop order by stop`,
+    [...asMe(me), DISTANCES]);
   // En yakın durakta birkaç kişi varsa orada durulur; yoksa birkaç kişiye ulaşana kadar açılır.
   let people = 0;
   for (const { stop, n } of farther) {
@@ -154,7 +172,7 @@ export async function widenFor(userId: string): Promise<Widen | null> {
   const minAge = Math.max(LIMITS.minAge, me.min_age - 3);
   const maxAge = Math.min(LIMITS.maxAge, me.max_age + 3);
   const aged = await one<{ n: number }>(
-    pool, `select count(*) as n from users me join users u on true where ${OPEN_TO_ME} and ${AGED('u', '$2::int', '$3::int')} and not (${MY_AGES}) and ${MY_REACH}`, [userId, minAge, maxAge]);
+    pool, `with ${GONE} select count(*) as n from ${ME} join users u on true where ${OPEN_TO_ME} and ${AGED('u', '$10::int', '$11::int')} and not (${MY_AGES}) and ${MY_REACH}`, [...asMe(me), minAge, maxAge]);
   return aged!.n ? { filters: { ...filters, minAge, maxAge }, what: 'age', people: aged!.n } : null;
 }
 
@@ -275,6 +293,8 @@ export async function refreshStats(since: Date | null = null): Promise<void> {
 
 /** Çift, ancak ikisi de birbirinin en iyi adayları arasındaysa kurulur; yoksa o gün kimse öne çıkarılmaz. */
 const BEST = { share: 0.3, most: 15 };
+/** Aynı anda bakılan kişi. Bağlantıların çoğu uygulamayı kullananlara kalsın. */
+const AT_ONCE = 3;
 
 export async function makeDailyPairs(): Promise<number> {
   const today = await one<{ day: string; done: boolean }>(pool, 'select wimble_day() as day, exists (select 1 from daily_pairs where day = wimble_day()) as done');
@@ -289,17 +309,20 @@ export async function makeDailyPairs(): Promise<number> {
   // Son bir ayda denenmiş çift yeniden kurulmaz.
   const tried = new Set((await rows<{ a: string; b: string }>(pool, `select a, b from daily_pairs where day > wimble_day() - 30`)).map((p) => p.a + p.b));
   const found = new Map<string, { a: string; b: string; score: number; sides: number }>();
-  for (const person of active) {
+  const bestOf = async (person: (typeof active)[number]) => {
     const me = { ...minds.get(person.id)!, online: false, idleDays: person.idle, reply: person.reply, care: person.care };
-    const list = (await rivalsOf(person.id, 150, 3))
+    const list = (await rivalsOf(await seekerOf(person.id), 150, 3))
       // Birinin çoktan beğenmiş olması çifti etkilemez, yoksa bugünün eşleşmesi gizli beğeniyi ele verirdi.
       .filter((p) => awake.has(p.id) && !p.again && !p.likedYou)
       .map((p) => {
         const [a, b] = me.id < p.id ? [me.id, p.id] : [p.id, me.id];
-        return { a, b, score: pairScore(me, { ...p, online: false }, model), sides: 1 };
+        return { a, b, score: pairScore(me, { ...p, online: false }, model) };
       })
       .filter((p) => !tried.has(p.a + p.b)).sort((x, y) => y.score - x.score);
-    for (const p of list.slice(0, Math.min(BEST.most, Math.ceil(list.length * BEST.share)))) {
+    return list.slice(0, Math.min(BEST.most, Math.ceil(list.length * BEST.share)));
+  };
+  for (let i = 0; i < active.length; i += AT_ONCE) {
+    for (const p of (await Promise.all(active.slice(i, i + AT_ONCE).map(bestOf))).flat()) {
       found.set(p.a + p.b, { ...p, sides: (found.get(p.a + p.b)?.sides ?? 0) + 1 });
     }
   }
@@ -315,8 +338,11 @@ export async function makeDailyPairs(): Promise<number> {
 
 // Zamanlama --------------------------------------------------------------------
 
-/** Özetleri 5 dakikada bir, ortak modeli günde bir, günün eşleşmesini her sabah tazeler. */
-export async function startRanker(onError: (error: unknown) => void): Promise<() => void> {
+/**
+ * Özetleri 5 dakikada bir, ortak modeli günde bir, günün eşleşmesini her sabah tazeler. İlk tur kalabalıkta dakikalar sürebilir;
+ * `ready` onun bittiğini bildirir. O sırada Keşfet, veritabanında duran son özetlerle çalışır.
+ */
+export function startRanker(onError: (error: unknown) => void): { ready: Promise<void>; stop: () => void } {
   let since: Date | null = null;
   let paired = '';
   let taught = 0;
@@ -344,7 +370,7 @@ export async function startRanker(onError: (error: unknown) => void): Promise<()
       busy = false;
     }
   };
-  await tick();
+  const ready = tick().catch(onError);
   const timer = setInterval(() => tick().catch(onError), 300_000);
-  return () => clearInterval(timer);
+  return { ready, stop: () => clearInterval(timer) };
 }
