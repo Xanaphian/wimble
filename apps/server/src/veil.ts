@@ -5,7 +5,7 @@ import sharp from 'sharp';
 // fotoğrafla karşılaştırılıp kimin olduğu bulunabilir. Bu yüzden fotoğraftan yalnızca altı bölgenin açıklığı ve
 // sıcaklığı alınır, çoğu atılır, kalanı her beğenide başka türlü kaydırılır ve herkeste ortak bir insan lekesine eklenir.
 
-const [WIDTH, HEIGHT] = [12, 16];
+const [WIDTH, HEIGHT] = [24, 32];
 /** Fotoğraftan kalan pay; bütün resmin ve tek bölgenin rastgele kayması. Değiştirmeden önce test/veil.test.ts'e bak. */
 const KEEP = 0.35;
 const LIGHT = { all: 40, each: 14 };
@@ -40,20 +40,22 @@ export function scramble(patches: Patches, secret: string): { patches: Patches; 
   };
 }
 
+/** Bölgeler arasında kırık çizgi kalmasın. */
+const ease = (t: number) => t * t * (3 - 2 * t);
 const blob = (x: number, y: number, width: number, height: number) => Math.exp(-((x / width) ** 2 + (y / height) ** 2));
 
-/** Telefon bunu büyütüp bir kez daha bulanıklaştırır. */
+/** Telefon bunu yalnızca büyütür, ayrıca bulanıklaştırmaz: iPhone tarayıcısı bulanıklaştırdığı resmi kartın yuvarlak köşesinden taşırıyor. */
 export async function veil(patches: Patches, secret: string): Promise<string> {
   const mixed = scramble(patches, secret);
   const pixels = Buffer.alloc(WIDTH * HEIGHT * 3);
   for (let row = 0; row < HEIGHT; row++) for (let column = 0; column < WIDTH; column++) {
     const [x, y] = [(column + 0.5) / WIDTH, (row + 0.5) / HEIGHT];
-    const across = Math.min(1, Math.max(0, x * 2 - 0.5));
+    const across = ease(Math.min(1, Math.max(0, x * 2 - 0.5)));
     const down = Math.min(2, Math.max(0, y * 3 - 0.5));
     const top = Math.min(1, Math.floor(down));
     const at = (part: 'light' | 'warmth') => {
       const line = (n: number) => mixed.patches[n * 2]![part] * (1 - across) + mixed.patches[n * 2 + 1]![part] * across;
-      return line(top) * (1 - (down - top)) + line(top + 1) * (down - top);
+      return line(top) * (1 - ease(down - top)) + line(top + 1) * ease(down - top);
     };
     const side = x - 0.5 - mixed.shift;
     const [hair, face, body] = [blob(side, y - 0.36, 0.3, 0.25), blob(side, y - 0.4, 0.17, 0.16), blob(side, y - 1.02, 0.42, 0.28)];
@@ -63,6 +65,8 @@ export async function veil(patches: Patches, secret: string): Promise<string> {
       pixels[(row * WIDTH + column) * 3 + i] = Math.min(255, Math.max(0, value));
     });
   }
-  const image = await sharp(pixels, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } }).png().toBuffer();
-  return `data:image/png;base64,${image.toString('base64')}`;
+  const image = await sharp(pixels, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } })
+    // Telefon küçük resmi basamaklı büyütür; yumuşak geçiş burada hazırlanır.
+    .resize(WIDTH * 4, HEIGHT * 4, { fit: 'fill', kernel: 'cubic' }).blur(3).jpeg({ quality: 85, chromaSubsampling: '4:4:4' }).toBuffer();
+  return `data:image/jpeg;base64,${image.toString('base64')}`;
 }

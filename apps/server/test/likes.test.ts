@@ -25,7 +25,7 @@ test('kilitli beğeni kim olduğunu hiçbir yerden sızdırmaz', async () => {
   for (const secret of ['Ada', 'Bora', a.id, b.id, '/photos/']) expect(raw).not.toContain(secret);
   // Bulanıklığın gizli sayısı da gitmez.
   expect(Object.keys(list.items[0]!).sort()).toEqual(['at', 'id', 'kind', 'open', 'preview']);
-  expect(list.items[0]).toMatchObject({ preview: expect.stringMatching(/^data:image\/png;base64,/) });
+  expect(list.items[0]).toMatchObject({ preview: expect.stringMatching(/^data:image\/jpeg;base64,/) });
   expect((await call('GET', `/people/${b.id}`, me.token)).status).toBe(404);
 });
 
