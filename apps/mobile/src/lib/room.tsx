@@ -45,7 +45,7 @@ const startVoice = async (roomId: string, on: VoiceHandlers): Promise<VoiceConne
 /** Masadaki yerin ekranlardan bağımsız yaşar: başka sekmeye geçince ses kesilmez. */
 export function RoomProvider({ children }: { children: ReactNode }) {
   const { me, status } = useSession();
-  const { toast } = useOverlay();
+  const { toast, clearToast } = useOverlay();
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [voice, setVoice] = useState<VoiceStatus>('off');
   const [speaking, setSpeaking] = useState<Record<string, number>>({});
@@ -90,29 +90,45 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     }
   }, [stopVoice]);
 
+  const loads = useRef(0);
   const load = useCallback(async (roomId: string) => {
+    const turn = ++loads.current;
     const next = await api.room(roomId);
-    if (currentId.current !== roomId) return;
+    if (currentId.current !== roomId || turn !== loads.current) return;
     pair.current = next.pair;
-    setRoom(next);
+    // Yanıt yoldayken gelen mesajlar listede olmayabilir, elde olanlarla birleştirilir.
+    setRoom((old) => ({
+      ...next,
+      messages: old?.id === roomId ? [...new Map([...old.messages, ...next.messages].map((m) => [m.id, m])).values()].sort((a, b) => a.id - b.id) : next.messages,
+    }));
   }, []);
 
+  const entering = useRef(0);
   const enter = useCallback<RoomSession['enter']>(async (roomId) => {
     if (currentId.current === roomId) return 'in';
+    const turn = ++entering.current;
     try {
       const { status: result } = await api.joinRoom(roomId);
       if (result === 'pending') return 'pending';
+      // Bu arada başka bir masaya oturulduysa ya da çıkış yapıldıysa orası geçerlidir.
+      if (turn !== entering.current) return null;
       clear();
       currentId.current = roomId;
+      // "Yerin hazır, otur" bildirimi oturduktan sonra ekranı örtmesin.
+      clearToast();
       await load(roomId);
       void connect(roomId);
       return 'in';
     } catch (error) {
-      if (currentId.current === roomId) clear();
+      // Sunucuda oturduk ama oda açılamadı: sandalye boşuna dolu kalmasın.
+      if (currentId.current === roomId) {
+        clear();
+        void api.leaveRoom(roomId).catch(() => {});
+      }
       toast(errorText(error));
       return null;
     }
-  }, [clear, connect, load, toast]);
+  }, [clear, clearToast, connect, load, toast]);
 
   const refresh = useCallback(async () => {
     const id = currentId.current;
@@ -121,9 +137,11 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       await load(id);
     } catch (error) {
       // 403: sunucu artık masada olmadığımızı söylüyor. Bağlantı hatasında yerimiz durur.
-      if ((error as { status?: number }).status === 403 && currentId.current === id) clear();
+      if ((error as { status?: number }).status !== 403 || currentId.current !== id) return;
+      clear();
+      toast('Bağlantın koptu, masadaki yerin boşaldı.');
     }
-  }, [clear, load]);
+  }, [clear, load, toast]);
 
   useLive((event) => {
     if (event.type === 'ready') void refresh();
@@ -155,7 +173,10 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const signedIn = status === 'in';
   const myId = me?.id;
   useEffect(() => {
-    if (!signedIn) return clear();
+    if (!signedIn) {
+      entering.current++;
+      return clear();
+    }
     let cancelled = false;
     api.rooms()
       .then((rooms) => {

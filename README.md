@@ -7,13 +7,14 @@ Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. 
 | `apps/mobile` | iOS, Android ve web uygulaması (Expo, React Native) |
 | `apps/server` | API ve canlı bağlantı (Fastify, WebSocket, PostgreSQL) |
 | `packages/shared` | Ortak kurallar, listeler ve API tipleri |
+| `packages/rank` | Eşleştirme algoritması: Keşfet sırası, günün eşleşmesi, oda sırası |
 | `packages/demo` | Uydurma kişiler, yapay zekâ üretimi yüzler ve odalar |
 
 Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts` içindeki `ROOM_RULES`. Beğenenleri açma hakkı `REVEAL`, iki kişilik masa `PAIR_TABLE`, paketler `PLUS_PACKS`.
 
 ## Çalıştırma
 
-Gerekenler: Node 22, PostgreSQL 16 ve sesli odalar için [LiveKit sunucusu](https://docs.livekit.io/home/self-hosting/local/).
+Gerekenler: Node 22, PostgreSQL 16, sesli tanıtımlar için `ffmpeg` ve sesli odalar için [LiveKit sunucusu](https://docs.livekit.io/home/self-hosting/local/).
 
 ```sh
 npm install
@@ -32,7 +33,18 @@ Sesli odalar yerel kod kullandığı için Expo Go yetmez, geliştirme derlemesi
 
 ### Sunucusuz önizleme
 
-`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır, ses ve başkalarının kamerası yalnızca canlandırılır.
+`node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır; odalardaki ses ve başkalarının kamerası yalnızca canlandırılır, sesli tanıtımları cihazın Türkçe okuma sesi okur.
+
+## Eşleştirme algoritması
+
+Keşfet'te kişi, ikinizin de beğenip konuşma ihtimaline göre sıralanır: senin onu beğenme olasılığın × onun seni beğenme olasılığı × etkin olması × yanıt vermesi × biriken beğenilerinin azlığı.
+
+- **Hesap** `packages/rank` içinde, veritabanı bilmez. Başlangıç ağırlıkları (`DEFAULTS`) ölçüm değil tahmindir; 2.000 kaydırma birikince sunucu her gün gerçek verilerden yenisini hesaplar ve yalnızca daha iyi tahmin ediyorsa kullanır.
+- **Veri** `apps/server/src/ranking.ts` içinde. Özetler 5 dakikada bir, günün eşleşmesi her sabah 04.00'te (İstanbul) yenilenir.
+- **Gizlilik:** kilitli beğeni ve odadan gelen beğeni sırayı biraz etkiler ama ne listede ne de "Neden karşında?" yazısında belli olur. Cinsiyet eğilimi, semt adı, fotoğraf içeriği, mesaj içeriği ve ödeme sıralamaya girmez.
+- **Deneme:** `npm run sim` uydurma bir şehirde eski ve yeni sırayı karşılaştırır. Ağırlık değiştirmeden önce ve sonra çalıştır. `OFF=ogrenme` gibi bir değerle tek bir parçanın etkisi ölçülür.
+- **Karne:** `/yonetim` sayfasının altında haftalık beğeni, eşleşme ve sohbet oranları durur. Asıl ölçü iki tarafın da yazdığı eşleşmelerdir.
+- Kullanıcıya anlatımı `apps/mobile/src/app/siralama.tsx`; algoritma değişirse o da değişmeli.
 
 ## Kontroller
 
@@ -50,8 +62,17 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 
 - `apps/server/src/main.ts` içindeki `sendCode` gerçek bir SMS sağlayıcısına bağlanmalı. Bağlanana kadar sunucu `NODE_ENV=production` ile açılmaz.
 - LiveKit webhook adresi `https://<sunucu>/livekit/webhook` olmalı; masadan çıkarılan birinin sese geri dönmesini bu engeller.
-- Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
+- **Sesli tanıtım:** Sunucuda `ffmpeg` kurulu olmalı; her kaydı bütün telefonların çaldığı m4a biçimine çevirir. Yoksa kayıt eklenemez, geri kalan her şey çalışır. Süre sınırı `LIMITS.introMinSeconds` ve `introMaxSeconds`.
+- Fotoğraflar ve ses kayıtları şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
 - **Yönetim sayfası:** şikâyet, itiraz, selfie ve fotoğraf başvurularına `https://<sunucu>/yonetim` adresinden bakılır. Yayında `ADMIN_KEY` ile uzun, rastgele bir anahtar verilmeli; verilmezse sayfa kapalıdır. Fotoğraf başvurusunun sonucu başvurana elle yazılır, e-posta gönderimi yok.
+- **Vekil sunucu:** Sunucu nginx ya da Cloudflare arkasındaysa `TRUST_PROXY` ile vekilin adresleri verilmeli (aynı makinedeyse `loopback`). Verilmezse bütün kullanıcılar tek adres sayılır ve hız sınırına birlikte takılır.
 - **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.
+- **Fotoğraf onayı:** yeni fotoğrafı, `/yonetim` sayfasında onaylanana kadar yalnızca sahibi görür; görünen fotoğrafı olmayan kişi Keşfet'e ve Beğenenler'e çıkmaz. Sıraya düzenli bakacak biri olmalı. `PHOTO_REVIEW=after` verilirse fotoğraf hemen görünür, uygun değilse sonradan kaldırılır. `before` iken `ADMIN_KEY` boşsa sunucu açılmaz. Kaldırılan fotoğrafı sahibi nedeniyle birlikte 7 gün görür, sonra dosya silinir.
 - **Ödeme:** `POST /me/plus` yayında 503 döner. App Store ve Google Play'in yenilenmeyen satın alması bağlanınca doğrulama orada yapılacak, fiyatlar da orada belirlenecek.
-- Bildirimler (push) henüz yok.
+- **Bildirimler:** Kod hazır, gönderim Expo'nun bildirim servisinden geçer. Telefona ulaşması için:
+  1. `apps/mobile` içinde `npx eas-cli@latest init`: Expo hesabına bağlar ve proje kimliğini `app.json`'a yazar. Kimlik yoksa uygulama izin istemez.
+  2. iPhone: Apple Developer hesabıyla `npx eas-cli@latest credentials` içinden bildirim anahtarı (APNs) oluşturulur.
+  3. Android: Firebase projesinden `google-services.json` alınıp `app.json` içinde `android.googleServicesFile` ile gösterilir, FCM V1 hizmet anahtarı aynı `credentials` komutuyla yüklenir.
+  4. Yeni bir geliştirme derlemesi alınır. Expo'da "enhanced push security" açılırsa anahtar sunucuya `EXPO_ACCESS_TOKEN` ile verilir.
+
+  Ne zaman ne gönderildiği `apps/server/src/notices.ts` içinde, kapatılabilen türler `NOTICE_KINDS` içinde.

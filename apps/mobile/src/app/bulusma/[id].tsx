@@ -27,7 +27,7 @@ export default function Meeting() {
   const [day, setDay] = useState('1');
   const [hour, setHour] = useState('19:00');
   const [place, setPlace] = useState('');
-  const text = `${options[Number(day)]!.text}, saat ${hour}. ${place.trim() || 'Yer'}: Wimble’da tanıştığım ${person?.name ?? 'biriyle'}${person ? ` (${person.age}) ile` : ''} buluşuyorum. Üç saat içinde haber vermezsem beni ara.`;
+  const text = `${options[Number(day)]!.text}, saat ${hour}, ${place.trim() || '(yer)'}. Wimble’da tanıştığım ${person?.name ?? 'biriyle'}${person ? ` (${person.age}) ile` : ''} buluşuyorum. Üç saat içinde haber vermezsem beni ara.`;
   const send = async () => {
     const result = await shareText(text);
     if (result === 'copied') toast('Mesaj kopyalandı. Güvendiğin birine yapıştırıp gönder.');

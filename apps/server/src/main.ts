@@ -2,6 +2,8 @@ import { buildApp } from './app.ts';
 import type { SendCode } from './auth.ts';
 import { config, isProduction } from './config.ts';
 import { migrate } from './db.ts';
+import { expoGateway } from './expo.ts';
+import { startNotices } from './notices.ts';
 
 const logCode: SendCode = async (phone, code, stopUrl) => console.log(`giriş kodu ${phone}: ${code} (istemiyorsa ${stopUrl})`);
 
@@ -12,4 +14,5 @@ if (isProduction) {
 
 await migrate();
 const app = await buildApp({ sendCode: logCode, revealCode: true, testPurchases: true, logger: true });
+startNotices(expoGateway(config.expoAccessToken), (error) => app.log.error(error));
 await app.listen({ port: config.port, host: '0.0.0.0' });

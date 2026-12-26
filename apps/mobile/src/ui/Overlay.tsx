@@ -1,10 +1,11 @@
 import type { LucideIcon } from '@/ui/icons';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '@/lib/api';
 import { useGlass } from '@/lib/appearance';
+import { AboveAll } from './AboveAll';
 import { Glass } from './Glass';
 import { haptic } from './haptics';
 import { color, radius, themed } from './theme';
@@ -41,6 +42,21 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<(ToastContent & { key: number }) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { top, bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+
+  // Android'in geri tuşu ve klavyedeki Esc arkadaki ekrandan önce açık listeyi kapatır.
+  const open = !!sheet;
+  useEffect(() => {
+    if (!open) return;
+    Keyboard.dismiss();
+    if (Platform.OS === 'web') {
+      const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(null); };
+      window.addEventListener('keydown', close);
+      return () => window.removeEventListener('keydown', close);
+    }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setSheet(null); return true; });
+    return () => back.remove();
+  }, [open]);
 
   const value = useMemo(() => ({
     sheet: setSheet,
@@ -55,12 +71,15 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={value}>
       {children}
+      <AboveAll active={open || !!toast}>
       {sheet && (
         <View style={StyleSheet.absoluteFill}>
           <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
             <Pressable accessibilityLabel="Kapat" style={styles.scrim} onPress={() => setSheet(null)} />
           </Animated.View>
-          <Animated.View entering={SlideInDown.duration(260)} exiting={SlideOutDown.duration(180)} style={[styles.sheet, { paddingBottom: bottom + 12 }]} accessibilityViewIsModal>
+          <Animated.View entering={SlideInDown.duration(260)} exiting={SlideOutDown.duration(180)} style={styles.sheet} accessibilityViewIsModal>
+            {/* Küçük ekranda uzun liste taşmaz, kayar. */}
+            <ScrollView style={{ maxHeight: height - top - 60 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: bottom + 12 }} bounces={false} keyboardShouldPersistTaps="handled">
             {sheet.header}
             {(sheet.title || sheet.text) && (
               <View style={{ paddingHorizontal: 8, paddingBottom: 10, gap: 5 }}>
@@ -83,6 +102,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
                 <Txt v={a.label.length > 48 ? 'body' : 'label'} style={{ flexShrink: 1 }} c={a.danger ? color.danger : i === sheet.actions.length ? color.muted : color.ink}>{a.label}</Txt>
               </Pressable>
             ))}
+            </ScrollView>
           </Animated.View>
         </View>
       )}
@@ -96,13 +116,14 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
           )}
         </Animated.View>
       )}
+      </AboveAll>
     </Context.Provider>
   );
 }
 
 const styles = themed(() => StyleSheet.create({
   scrim: { flex: 1, backgroundColor: 'rgba(6,8,12,0.62)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14, paddingTop: 20 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingTop: 20 },
   action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionGlass: { borderRadius: 27, paddingHorizontal: 18, marginTop: 9 },
   cancel: { justifyContent: 'center', marginTop: 4 },

@@ -17,7 +17,7 @@ const STEP = REVEAL.everyHours * 3_600_000;
  * orada kişiye "karşılıklı değilse öğrenmez" diye söz veriyoruz.
  */
 const RECEIVED = `from swipes s join users u on u.id = s.from_id
-  where s.to_id = $1 and s.kind <> 'pass' and s.source = 'swipe' and u.onboarded and not is_blocked($1, s.from_id)
+  where s.to_id = $1 and s.kind <> 'pass' and s.source = 'swipe' and u.onboarded and has_photo(u.id) and not is_blocked($1, s.from_id)
     and not exists (select 1 from swipes mine where mine.from_id = $1 and mine.to_id = s.from_id)`;
 
 async function revealsOf(db: Db, userId: string): Promise<Reveals> {
@@ -50,7 +50,7 @@ async function toItem(row: LikeRow, viewerId: string): Promise<LikeItem | null> 
 }
 
 const COLUMNS = `s.ref, s.from_id, s.kind, s.created_at, sees_liker($1, s.from_id) as open,
-  (select file from photos p where p.user_id = s.from_id order by position limit 1) as file`;
+  (select file from photos p where p.user_id = s.from_id and p.shown order by position limit 1) as file`;
 
 export function likeRoutes(app: FastifyInstance) {
   app.get('/likes', async (request): Promise<Likes> => {
@@ -75,6 +75,8 @@ export function likeRoutes(app: FastifyInstance) {
       await db.query('insert into reveals (viewer_id, liker_id) values ($1, $2) on conflict do nothing', [request.userId, found.from_id]);
       return { ...found, open: true };
     });
-    return { item: await toItem(row, request.userId), reveals: await revealsOf(pool, request.userId) };
+    const item = await toItem(row, request.userId);
+    if (!item) throw new HttpError(404, 'Bu beğeni geri alınmış.');
+    return { item, reveals: await revealsOf(pool, request.userId) };
   });
 }

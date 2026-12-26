@@ -97,6 +97,9 @@ export function toneOf(photo: string | null | undefined): Tone {
   return tone;
 }
 
+/** Haritanın üstündeki ekranların renkleri: denizle aynı mavi. */
+export const seaTone = () => makeTone[scheme](262, 1);
+
 /** Fotoğrafın üstünde duran yazının altındaki koyu ton; açık temada da koyudur. */
 export function nightOf(photo: string | null | undefined): Tone {
   const hue = photo?.slice(-9).match(/\.h(\d{1,3})\.jpg$/)?.[1];

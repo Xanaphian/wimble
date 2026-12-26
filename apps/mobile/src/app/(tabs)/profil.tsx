@@ -1,15 +1,17 @@
 import { ageFrom, ANYWHERE, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
-import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
+import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, Mic, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { completeness } from '@/features/completeness';
+import { photoNote } from '@/features/photoNote';
 import { useLift } from '@/features/deckTone';
 import { Progress } from '@/features/Progress';
 import { api, isDemo } from '@/lib/api';
 import { longDate } from '@/lib/format';
 import { THEMES, useAppearance, type Theme } from '@/lib/appearance';
+import { usePushState } from '@/lib/notices';
 import { useMe, useSession } from '@/lib/session';
 import { passkeySupported, setUpPasskey } from '@/lib/signIn';
 import { Ambient } from '@/ui/Ambient';
@@ -20,7 +22,9 @@ import { Panel } from '@/ui/Panel';
 import { Photo } from '@/ui/Photo';
 import { StatusBar } from '@/ui/StatusBar';
 import { alpha, color, font, gutter, themed } from '@/ui/theme';
+import { Toggle } from '@/ui/Toggle';
 import { Fade, TopFade, TopShade } from '@/ui/tone';
+import { Bell } from '@/ui/icons';
 import { Txt } from '@/ui/Txt';
 
 function Row({ icon: Icon, label, value, onPress, danger, last }: { icon: LucideIcon; label: string; value?: string; onPress: () => void; danger?: boolean; last?: boolean }) {
@@ -64,15 +68,6 @@ function ThemeCard({ id, label, on, onPress }: { id: Theme; label: string; on: b
   );
 }
 
-function Toggle({ label, note, on, onChange }: { label: string; note: string; on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => { haptic.select(); onChange(!on); }} style={styles.toggle}>
-      <View style={{ flex: 1 }}><Txt v="strong">{label}</Txt><Txt v="small" c={color.muted}>{note}</Txt></View>
-      <View style={[styles.track, { backgroundColor: on ? color.accent : color.line }]}><View style={[styles.knob, { backgroundColor: on ? color.onAccent : color.card, marginLeft: on ? 22 : 0 }]} /></View>
-    </Pressable>
-  );
-}
-
 export default function Profile() {
   const focused = useIsFocused();
   const me = useMe();
@@ -84,8 +79,10 @@ export default function Profile() {
   const window = useWindowDimensions();
   const { theme, setTheme, scheme, glass, setGlass } = useAppearance();
   const height = Math.round(Math.min(Math.min(window.width, 480) * 1.02, window.height * 0.5));
+  const push = usePushState();
   const [past, setPast] = useState(false);
   const { percent, next } = completeness(me);
+  const note = photoNote(me);
   const { interestedIn, minAge, maxAge, maxKm } = me.filters;
   const who = interestedIn.length === GENDERS.length ? 'Herkes' : GENDERS.filter((g) => interestedIn.includes(g.id)).map((g) => g.plural).join(', ');
   return (
@@ -109,6 +106,11 @@ export default function Profile() {
             <Button title="Düzenle" icon={Pencil} height={52} style={{ flex: 1 }} onPress={() => router.push('/duzenle')} />
             <Button title="Önizle" kind="quiet" icon={Eye} height={52} style={{ flex: 1 }} onPress={() => router.push(`/kisi/${me.id}`)} />
           </View>
+          {note && (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/duzenle')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <Panel style={{ gap: 2 }}><Txt v="heading">{note.title}</Txt><Txt v="small" c={color.muted}>{note.text}</Txt></Panel>
+            </Pressable>
+          )}
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Profilin yüzde ${percent} dolu. ${next ?? ''}`} onPress={() => router.push('/duzenle')} style={({ pressed }) => ({ flex: 1.25, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               <Panel style={styles.tile}>
@@ -135,8 +137,10 @@ export default function Profile() {
             <Toggle label="Cam düğmeler" note="Deneme görünümü" on={glass} onChange={setGlass} />
           </Panel>
           <Panel style={styles.list}>
+            <Row icon={Mic} label="Sesli tanıtım" value={me.voiceIntro ? `${me.voiceIntro.seconds} saniye, profilinde` : 'Kendini sesinle anlat'} onPress={() => router.push('/ses')} />
             <Row icon={SlidersHorizontal} label="Kimi göreceğin" value={`${who}, ${minAge}–${maxAge} yaş, ${maxKm >= ANYWHERE ? 'her yer' : `${maxKm} km`}`} onPress={() => router.push('/suzgec')} />
             <Row icon={Heart} label="Wimble Plus" value={me.plusUntil ? `${longDate(me.plusUntil)} gününe kadar açık` : 'Seni beğenen herkesi gör'} onPress={() => router.push('/plus')} />
+            <Row icon={Bell} label="Bildirimler" value={push === 'on' ? 'Açık' : push === 'ask' || push === 'denied' ? 'Bu telefonda kapalı' : 'Hangileri gelsin'} onPress={() => router.push('/bildirimler')} />
             <Row icon={BadgeCheck} label="Selfie doğrulama" value={me.verified ? 'Profilin onaylı' : me.selfie === 'waiting' ? 'İnceleniyor' : 'Profilindeki kişi olduğunu göster'} onPress={() => router.push('/selfie')} />
             <Row icon={ImageUp} label="Bu benim fotoğrafım" value="Biri fotoğrafını kullanıyorsa bildir" onPress={() => router.push('/fotografim')} />
             {!isDemo && passkeySupported() && (
@@ -144,7 +148,7 @@ export default function Profile() {
             )}
             <Row icon={LogOut} label="Çıkış yap" onPress={() => sheet({ title: 'Çıkış yapılsın mı?', text: 'Profilin ve eşleşmelerin durur. Bir masadaysan kalkarsın.', actions: [{ label: 'Çıkış yap', onPress: signOut }] })} />
             <Row icon={Trash2} label="Hesabı sil" danger last onPress={() => sheet({
-              title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',
+              title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, sesli tanıtımın, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',
               actions: [{ label: 'Hesabımı kalıcı olarak sil', danger: true, onPress: () => attempt(deleteAccount) }],
             })} />
           </Panel>
@@ -153,6 +157,7 @@ export default function Profile() {
               <Txt v="heading" style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>Yalnızca denemede</Txt>
               <Row icon={FastForward} label="6 saat ileri al" value="Beğenenler’de yeni hak gelir" onPress={() => attempt(async () => { await api.demo('saat'); toast('6 saat geçmiş sayıldı.'); })} />
               <Row icon={RotateCcw} label="Ücretsiz pakete dön" value="Wimble Plus’ı kapatır" onPress={() => attempt(async () => { await api.demo('normal'); toast('Ücretsiz paketteyiz.'); })} />
+              <Row icon={ImageUp} label="Kaldırılan fotoğrafı gör" value="Son fotoğrafın uygun bulunmamış sayılır" onPress={() => attempt(() => api.demo('foto'))} />
               <Row icon={UserX} label="Kapatılan hesap ekranını gör" value="İtiraz edince birazdan geri açılır" last onPress={() => attempt(() => api.demo('kapat'))} />
             </Panel>
           )}
@@ -170,9 +175,6 @@ const styles = themed(() => StyleSheet.create({
   tile: { flex: 1, padding: 16, gap: 12 },
   mini: { alignSelf: 'stretch', borderRadius: 20, borderWidth: 2.5, padding: 3 },
   miniScreen: { height: 92, borderRadius: 14, overflow: 'hidden', flexDirection: 'row' },
-  toggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  track: { width: 52, height: 30, borderRadius: 15, padding: 3 },
-  knob: { width: 24, height: 24, borderRadius: 12 },
   list: { padding: 0, paddingVertical: 6, gap: 0, overflow: 'hidden' },
   row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 13, paddingLeft: 16 },
   badge: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

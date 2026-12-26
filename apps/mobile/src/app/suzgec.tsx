@@ -1,4 +1,5 @@
 import { ANYWHERE, DISTANCES, GENDERS, LIMITS, type Filters } from '@wimble/shared';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import { useGlass } from '@/lib/appearance';
 import { api } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
 import { Ambient } from '@/ui/Ambient';
-import { Button, IconButton, tinted } from '@/ui/Button';
+import { Button, IconButton, TextButton, tinted } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
 import { haptic } from '@/ui/haptics';
 import { Check, X } from '@/ui/icons';
@@ -85,7 +86,7 @@ export default function FiltersScreen() {
             <Row title="Uzaklık" value={far(maxKm)} />
             <Slider label={['En fazla uzaklık']} value={[stop]} min={0} max={DISTANCES.length - 1} format={(i) => far(DISTANCES[i]!)} onChange={([i]) => set({ maxKm: DISTANCES[i!]! })} />
           </View>
-          <Txt v="small" c={color.muted}>Odalarda filtre yok, herkese açık.</Txt>
+          <View><Txt v="small" c={color.muted}>Odalarda filtre yok, herkese açık.</Txt><View style={{ marginLeft: -12, alignSelf: 'flex-start' }}><TextButton title="Sıra nasıl belirleniyor?" onPress={() => router.push('/siralama')} /></View></View>
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottom + 14 }]} pointerEvents="box-none"><Fade height={bottom + 118} color={color.card} /><Button title="Uygula" onPress={save} busy={busy} disabled={!interestedIn.length} /></View>

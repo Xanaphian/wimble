@@ -65,7 +65,8 @@ export default function LikesScreen() {
   const { left = 0, nextAt = null } = likes?.reveals ?? {};
   // Yeni hak geldiği anda sayı kendiliğinden artar.
   const due = !!nextAt && Date.parse(nextAt) <= now;
-  useEffect(() => { if (due) void refreshLikes(); }, [due, refreshLikes]);
+  // Telefonun saati sunucununkinden ileriyse ilk soruşta hak gelmemiş olabilir; gelene kadar yeniden sorulur.
+  useEffect(() => { if (due) void refreshLikes(); }, [due, now, refreshLikes]);
 
   const locked = likes?.items.filter((i) => !i.open).length ?? 0;
   const supers = likes?.items.filter((i) => i.kind === 'super') ?? [];

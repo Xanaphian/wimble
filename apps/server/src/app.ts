@@ -7,23 +7,27 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
-import { authRoutes, requireUser, userIdForToken, type SendCode } from './auth.ts';
+import { authRoutes, forgetSignIns, requireUser, userIdForToken, type SendCode } from './auth.ts';
 import { config, isProduction } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
 import { identityRoutes, passkeySetupRoutes, type ProviderKeys } from './identity.ts';
 import { hub } from './hub.ts';
+import { introFiles, introRoutes } from './intro.ts';
 import { adminRoutes } from './admin.ts';
 import { likeRoutes } from './likes.ts';
+import { noticeRoutes } from './notices.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
+import { startRanker } from './ranking.ts';
+import { forgetRejectedPhotos } from './review.ts';
 import { roomRoutes, startRoomKeeper } from './rooms.ts';
 import { appealRoutes, safetyRoutes } from './safety.ts';
 import { claimRoutes, selfieRoutes } from './verify.ts';
 import { voiceWebhook } from './voice.ts';
 
 export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; testPurchases?: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number; keys?: ProviderKeys }) {
-  const app = Fastify({ logger: options.logger ?? false });
+  const app = Fastify({ logger: options.logger ?? false, trustProxy: config.trustProxy });
 
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
     if (error instanceof HttpError) return reply.code(error.statusCode).send({ error: error.message });
@@ -34,6 +38,8 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
       return reply.code(400).send({ error: own });
     }
     if (error.code === '22P02') return reply.code(404).send({ error: 'Aradığın şey bulunamadı.' });
+    // Metne karışan boş karakteri (\0) veritabanı saklayamaz.
+    if (error.code === '22021' || error.code === '22P05') return reply.code(400).send({ error: 'Metinde kullanılamayan bir karakter var.' });
     if (error.statusCode === 429) return reply.code(429).send({ error: 'Çok hızlı gidiyorsun. Biraz bekleyip yeniden dene.' });
     if (error.statusCode === 413) return reply.code(413).send({ error: 'Fotoğraf çok büyük. 10 MB altında bir dosya seç.' });
     if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: 'İstek anlaşılamadı.' });
@@ -65,14 +71,23 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   // Anahtar adres satırında (ve sunucu kayıtlarında) görünmesin diye ilk ileti olarak gelir.
+  // 4001 istemcide oturumu kapatır; bu yüzden yalnızca anahtar gerçekten geçersizse gönderilir.
   app.get('/live', { websocket: true }, (socket) => {
-    const timeout = setTimeout(() => socket.close(4001, 'no token'), 10_000);
+    const timeout = setTimeout(() => socket.close(4008, 'no token'), 10_000);
     socket.once('message', async (raw) => {
       clearTimeout(timeout);
-      const userId = await userIdForToken(raw.toString()).catch(() => null);
+      let userId: string | null;
+      try {
+        userId = await userIdForToken(raw.toString());
+      } catch (error) {
+        app.log.error(error);
+        return socket.close(1011, 'try again');
+      }
       if (socket.readyState !== socket.OPEN) return;
       if (!userId) return socket.close(4001, 'bad token');
       hub.add(userId, socket);
+      // Yalnızca odalarda ya da mesajlarda vakit geçiren kişi de etkin sayılsın.
+      pool.query('update users set last_active_at = now() where id = $1', [userId]).catch((error) => app.log.error(error));
       socket.send(JSON.stringify({ type: 'ready' }));
     });
     // Sessizce kopan bağlantıları (tünel, uçak modu) fark etmek için.
@@ -93,14 +108,17 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   identityRoutes(app, options);
   voiceWebhook(app);
   claimRoutes(app);
+  introFiles(app);
   adminRoutes(app);
 
   await app.register(async (secured) => {
     secured.addHook('preHandler', requireUser);
     profileRoutes(secured, options);
     selfieRoutes(secured);
+    introRoutes(secured);
     appealRoutes(secured);
     passkeySetupRoutes(secured);
+    noticeRoutes(secured);
     await secured.register(async (complete) => {
       complete.addHook('preHandler', async (request) => {
         if (!(await one(pool, 'select 1 from users where id = $1 and onboarded', [request.userId]))) {
@@ -115,12 +133,14 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
-  const forget = () => forgetOldMatches().catch((error) => app.log.error(error));
+  const forget = () => Promise.all([forgetOldMatches(), forgetSignIns(), forgetRejectedPhotos()]).catch((error) => app.log.error(error));
   await forget();
+  const stopRanker = await startRanker((error) => app.log.error(error));
   const janitor = setInterval(forget, 3_600_000);
   app.addHook('onClose', async () => {
     clearInterval(janitor);
     stopKeeper();
+    stopRanker();
   });
   return app;
 }

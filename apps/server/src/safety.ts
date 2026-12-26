@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { one, pool, rows } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { notices } from './notices.ts';
 import { endMatch } from './matches.ts';
-import { closeOwnRoom, leaveCurrentRoom, separate } from './rooms.ts';
+import { closeOwnRoom, closePairTable, leaveCurrentRoom, separate, withdrawRequests } from './rooms.ts';
 
 export const reasonId = z.enum(REPORT_REASONS.map((r) => r.id) as [ReportReason, ...ReportReason[]]);
 export type Evidence = { where: 'chat' | 'room'; who: 'reporter' | 'reported' | 'other'; name: string; body: string; at: string };
@@ -16,8 +17,10 @@ async function block(blockerId: string, blockedId: string) {
   await pool.query('insert into blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing', [blockerId, blockedId]);
   const match = await one<{ id: string }>(
     pool, 'select id from matches where a = least($1::uuid, $2::uuid) and b = greatest($1::uuid, $2::uuid) and ended_at is null', [blockerId, blockedId]);
-  if (match) await endMatch(match.id);
+  if (match) await endMatch(match.id, blockerId);
   await separate(blockerId, blockedId);
+  await withdrawRequests(blockerId, blockedId);
+  await withdrawRequests(blockedId, blockerId);
 }
 
 /** Son yazışmaların kopyası. Eşleşme ya da hesap sonradan silinse de inceleyen kişi ne olduğunu görür. */
@@ -37,14 +40,24 @@ async function collect(reporterId: string, reportedId: string, roomId: string | 
 }
 
 export async function closeAccount(userId: string, rule: ReportReason): Promise<void> {
-  await pool.query('update users set closed_at = now(), closed_reason = $2 where id = $1', [userId, rule]);
+  // Zaten kapalıysa ilk neden ve itiraz hakkı olduğu gibi kalır.
+  if (!(await one(pool, 'update users set closed_at = now(), closed_reason = $2 where id = $1 and closed_at is null returning id', [userId, rule]))) return;
   await closeOwnRoom(userId);
   await leaveCurrentRoom(userId);
+  await withdrawRequests(userId);
+  // Eşleşmeler hesap geri açılırsa diye durur, karşı taraftan ise hemen kalkar.
+  const partners = await rows<{ id: string; other: string }>(
+    pool, 'select id, case when a = $1 then b else a end as other from matches where (a = $1 or b = $1) and ended_at is null', [userId]);
+  for (const m of partners) {
+    await closePairTable(m.id);
+    hub.send(m.other, { type: 'unmatch', matchId: m.id });
+  }
   hub.send(userId, { type: 'me' });
 }
 export async function reopenAccount(userId: string): Promise<void> {
   await pool.query('update users set closed_at = null, closed_reason = null where id = $1', [userId]);
   hub.send(userId, { type: 'me' });
+  notices.reopened(userId);
 }
 
 /** Hesabı kapatılmış kişi de ulaşabilsin diye ayrı durur. */

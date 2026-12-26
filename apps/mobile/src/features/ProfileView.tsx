@@ -1,4 +1,4 @@
-import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile } from '@wimble/shared';
+import { INTENTS, DISTRICTS, labelOf, PROMPTS, type PublicProfile, type Why } from '@wimble/shared';
 import { BadgeCheck, Check, Ellipsis, X } from '@/ui/icons';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -9,10 +9,12 @@ import { useMe } from '@/lib/session';
 import { Glass } from '@/ui/Glass';
 import { glass, IconButton } from '@/ui/Button';
 import { Avatar, Photo } from '@/ui/Photo';
+import { whyText } from './why';
 import { StatusBar } from '@/ui/StatusBar';
 import { alpha, font, gutter, radius, relief, toneOf } from '@/ui/theme';
 import { Fade, ToneProvider, TopShade, useTone } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
+import { VoiceIntroRow } from './VoiceIntro';
 
 export const placeOf = (person: Pick<PublicProfile, 'district'>, km?: number) =>
   `${labelOf(DISTRICTS, person.district)}${km !== undefined && km >= 1 ? `, ${distance(km)}` : ''}`;
@@ -52,7 +54,7 @@ function Fact({ label, value, first, wide }: { label: string; value: string; fir
 }
 
 /** Profilin tamamı, dergi sayfası gibi: büyük kapak, künye, kendi sözleri, sözlerle iç içe fotoğraflar. */
-export function ProfileView({ person, km, onClose, onMore, actions }: { person: PublicProfile; km?: number; onClose: () => void; onMore?: () => void; actions?: ReactNode }) {
+export function ProfileView({ person, km, onClose, onMore, actions }: { person: PublicProfile & { why?: Why[] }; km?: number; onClose: () => void; onMore?: () => void; actions?: ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
   const window = useWindowDimensions();
   const width = Math.min(window.width, 480);
@@ -87,7 +89,14 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
               {km !== undefined && <Fact label="Uzaklık" value={km >= 1 ? `${km} km` : 'Çok yakın'} />}
               <Fact wide label="Aradığı" value={labelOf(INTENTS, person.intent)} />
             </View>
+            {!!person.why?.length && (
+              <View style={{ gap: 4 }}>
+                <Txt v="small" c={tone.accent}>Neden karşında?</Txt>
+                <Txt c={tone.ink}>{person.why.map(whyText).join(' ')}</Txt>
+              </View>
+            )}
             {!!person.bio && <Txt c={tone.ink} style={styles.bio}>{person.bio}</Txt>}
+            {person.voiceIntro && <VoiceIntroRow name={person.name} intro={person.voiceIntro} />}
             {firstPrompt && <Speech {...firstPrompt} photo={cover?.url ?? null} name={person.name} />}
             {interests.length > 0 && (
               <View style={{ gap: 12 }}>

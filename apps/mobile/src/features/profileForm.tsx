@@ -1,5 +1,5 @@
 import {
-  GENDERS, INTENTS, INTERESTS, LIMITS, PROMPTS, labelOf, type Me, type ProfileInput,
+  GENDERS, INTENTS, INTERESTS, LIMITS, PHOTO_RULES, PROMPTS, REJECTED_PHOTO_DAYS, labelOf, type Me, type ProfileInput,
 } from '@wimble/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { PlacePicker } from '@/features/PlacePicker';
@@ -17,15 +17,16 @@ import { Txt } from '@/ui/Txt';
 
 const GAP = 10;
 
-type Props = { value: ProfileInput; onChange: (patch: Partial<ProfileInput>) => void };
+/** Kayıtta cinsiyet ve yer seçilmeden boş durur; hazır bir seçim yanlışlıkla geçilmesin. */
+type Props = { value: ProfileInput; empty?: boolean; onChange: (patch: Partial<ProfileInput>) => void };
 
 export const toInput = (me: Me): ProfileInput => ({
   name: me.name, birthdate: me.birthdate ?? '', gender: me.gender, intent: me.intent, bio: me.bio,
   prompts: me.prompts, interests: me.interests, district: me.district, filters: me.filters,
 });
 
-export const GenderPicker = ({ value, onChange }: Props) =>
-  <Chips options={GENDERS} value={[value.gender]} max={1} onChange={([gender]) => gender && onChange({ gender })} />;
+export const GenderPicker = ({ value, empty, onChange }: Props) =>
+  <Chips options={GENDERS} value={empty ? [] : [value.gender]} max={1} onChange={([gender]) => gender && onChange({ gender })} />;
 
 export const InterestedInPicker = ({ value, onChange }: Props) => (
   <Chips options={GENDERS.map((g) => ({ id: g.id, label: g.plural }))} value={value.filters.interestedIn}
@@ -33,8 +34,8 @@ export const InterestedInPicker = ({ value, onChange }: Props) => (
 );
 export const IntentPicker = ({ value, onChange }: Props) =>
   <Chips options={INTENTS} value={[value.intent]} max={1} onChange={([intent]) => intent && onChange({ intent })} />;
-export const DistrictPicker = ({ value, onChange }: Props) =>
-  <PlacePicker value={value.district} onChange={(district) => onChange({ district })} />;
+export const DistrictPicker = ({ value, empty, onChange }: Props) =>
+  <PlacePicker value={value.district} empty={empty} onChange={(district) => onChange({ district })} />;
 export const InterestPicker = ({ value, onChange }: Props) =>
   <Chips options={INTERESTS.map((i) => ({ id: i as string, label: i }))} value={value.interests} max={LIMITS.maxInterests} onChange={(interests) => onChange({ interests })} />;
 
@@ -74,10 +75,12 @@ export function PhotoGrid() {
   const attempt = useAttempt();
   const [busy, setBusy] = useState(false);
   const photos = me?.photos ?? [];
+  const firstSeen = photos.findIndex((p) => p.status === 'ok');
+  const removed = photos.filter((p) => p.status === 'rejected');
 
   const add = async () => {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    const asset = picked.assets?.[0];
+    const picked = await attempt(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 }));
+    const asset = picked?.assets?.[0];
     if (!asset) return;
     setBusy(true);
     const next = await attempt(() => api.addPhoto({ uri: asset.uri, mimeType: asset.mimeType, file: asset.file }));
@@ -96,31 +99,38 @@ export function PhotoGrid() {
     return { position: 'absolute' as const, left: col! * (unit + GAP), top: row! * (tall + GAP), width: unit * span + GAP * (span - 1), height: tall * span + GAP * (span - 1) };
   };
   return (
-    <View style={{ height: 3 * tall + 2 * GAP }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 && Array.from({ length: LIMITS.maxPhotos }, (_, i) => {
-        const photo = photos[i];
-        if (photo) {
+    <View style={{ gap: 12 }}>
+      <View style={{ height: 3 * tall + 2 * GAP }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 && Array.from({ length: LIMITS.maxPhotos }, (_, i) => {
+          const photo = photos[i];
+          if (photo) {
+            const gone = photo.status === 'rejected';
+            const badge = gone ? 'Kaldırıldı' : photo.status === 'waiting' ? 'İnceleniyor' : i === firstSeen ? 'İlk görünen' : null;
+            return (
+              <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`${i + 1}. fotoğraf, ${badge ? `${badge.toLocaleLowerCase('tr')}, ` : ''}seçenekler`} style={place(i)}
+                onPress={() => sheet({
+                  title: gone ? 'Bu fotoğraf kaldırıldı' : `${i + 1}. fotoğraf`,
+                  text: gone ? `${photo.rule ? `${labelOf(PHOTO_RULES, photo.rule)}. ` : ''}Başkaları görmüyor, en geç ${REJECTED_PHOTO_DAYS} gün içinde silinir.` : undefined,
+                  actions: [
+                    ...(i > 0 && !gone ? [{ label: 'İlk sıraya al', icon: Star, onPress: () => update(() => api.makeFirstPhoto(photo.id)) }] : []),
+                    { label: 'Fotoğrafı sil', icon: Trash2, danger: true, onPress: () => update(() => api.removePhoto(photo.id)) },
+                  ],
+                })}>
+                <Photo url={photo.url} name="Fotoğrafın" style={{ flex: 1, borderRadius: radius.m, opacity: gone ? 0.35 : 1 }} />
+                {badge && <View style={styles.first}><Txt v="tiny" c="#fff">{badge}</Txt></View>}
+              </Pressable>
+            );
+          }
+          const next = i === photos.length;
           return (
-            <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`${i + 1}. fotoğraf, seçenekler`} style={place(i)}
-              onPress={() => sheet({
-                title: `${i + 1}. fotoğraf`,
-                actions: [
-                  ...(i > 0 ? [{ label: 'İlk sıraya al', icon: Star, onPress: () => update(() => api.makeFirstPhoto(photo.id)) }] : []),
-                  { label: 'Fotoğrafı sil', icon: Trash2, danger: true, onPress: () => update(() => api.removePhoto(photo.id)) },
-                ],
-              })}>
-              <Photo url={photo.url} name="Fotoğrafın" style={{ flex: 1, borderRadius: radius.m }} />
-              {i === 0 && <View style={styles.first}><Txt v="tiny" c="#fff">İlk görünen</Txt></View>}
+            <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.emptySlot, place(i), next && { backgroundColor: alpha(color.accent, 0.2) }]}>
+              {next && busy ? <ActivityIndicator color={color.ink} /> : <Plus size={next ? 28 : 22} color={next ? color.accent : color.muted} strokeWidth={2.4} />}
             </Pressable>
           );
-        }
-        const next = i === photos.length;
-        return (
-          <Pressable key={i} accessibilityRole="button" accessibilityLabel="Fotoğraf ekle" disabled={busy} onPress={add} style={[styles.emptySlot, place(i), next && { backgroundColor: alpha(color.accent, 0.2) }]}>
-            {next && busy ? <ActivityIndicator color={color.ink} /> : <Plus size={next ? 28 : 22} color={next ? color.accent : color.muted} strokeWidth={2.4} />}
-          </Pressable>
-        );
-      })}
+        })}
+      </View>
+      {photos.some((p) => p.status === 'waiting') && <Txt v="small" c={color.muted}>Yeni fotoğraflara bir insan bakar. Onaylanınca başkaları da görür.</Txt>}
+      {removed.length > 0 && <Txt v="small" c={color.muted}>{removed.length > 1 ? `${removed.length} fotoğrafın` : 'Bir fotoğrafın'} kaldırıldı. Nedenini görmek için üstüne dokun.</Txt>}
     </View>
   );
 }

@@ -29,6 +29,15 @@ export const PAIR_TABLE = {
   perDay: 5,
 } as const;
 
+/** Keşfet kuralları. Sıralamanın kendisi packages/rank içindedir. */
+export const DECK = {
+  size: 20,
+  /** Geçilen kişi bu kadar gün sonra, yeni kimse kalmadıysa bir kez daha çıkabilir. */
+  retryDays: 30,
+  /** Günün eşleşmesi bu saatte yenilenir (İstanbul). */
+  dayStartsAt: 4,
+} as const;
+
 /** Biten sohbet bu kadar gün daha şikâyet edilebilir, sonra silinir. */
 export const EVIDENCE_DAYS = 30;
 
@@ -53,6 +62,8 @@ export const LIMITS = {
   superLikesPerDay: 3,
   appeal: 600,
   codesPerDay: 3,
+  introMinSeconds: 3,
+  introMaxSeconds: 20,
 } as const;
 
 export const GENDERS = [
@@ -219,6 +230,18 @@ export const ANYWHERE = 20_100;
 export const DISTANCES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500, 750, 1000, ANYWHERE] as const;
 export type DistrictId = (typeof DISTRICTS)[number]['id'];
 
+/** Bir fotoğrafın neden kaldırıldığı. Metni fotoğrafın sahibi okur. */
+export const PHOTO_RULES = [
+  { id: 'nudity', label: 'Çıplaklık ya da cinsel içerik var' },
+  { id: 'violence', label: 'Şiddet ya da nefret içeriyor' },
+  { id: 'child', label: 'Fotoğrafta bir çocuk var' },
+  { id: 'someone_else', label: 'Başka birine ait görünüyor' },
+  { id: 'contact', label: 'Telefon, kullanıcı adı ya da reklam var' },
+] as const;
+export type PhotoRuleId = (typeof PHOTO_RULES)[number]['id'];
+/** Kaldırılan fotoğrafı sahibi bu kadar gün daha görür, sonra silinir. */
+export const REJECTED_PHOTO_DAYS = 7;
+
 export const REPORT_REASONS = [
   { id: 'fake', label: 'Sahte profil ya da çalıntı fotoğraf' },
   { id: 'harassment', label: 'Taciz veya hakaret' },
@@ -295,8 +318,11 @@ export function normalizePhone(input: string): string | null {
 
 /** Adres, varsa fotoğrafın baskın rengini de taşır: `….h248.jpg`. */
 export type Photo = { id: string; url: string };
+/** Kendi fotoğrafın. Başkaları yalnızca `ok` olanları görür; `rule` yalnızca kaldırılanda doludur. */
+export type MyPhoto = Photo & { status: 'ok' | 'waiting' | 'rejected'; rule: PhotoRuleId | null };
 export type PromptAnswer = { id: PromptId; answer: string };
 
+export type VoiceIntro = { url: string; seconds: number };
 export type PublicProfile = {
   id: string;
   name: string;
@@ -310,18 +336,34 @@ export type PublicProfile = {
   photos: Photo[];
   /** Selfie'si bir insan tarafından fotoğraflarıyla karşılaştırıldı. */
   verified: boolean;
+  /** Kendi sesiyle kısa tanıtım. Eklemek zorunlu değil. */
+  voiceIntro: VoiceIntro | null;
 };
+/** Keşfet'te bir kişinin neden çıktığı. Gizli beğeniler burada hiçbir zaman yer almaz. */
+export type Why =
+  | { kind: 'pick' }
+  | { kind: 'met'; room: string | null }
+  | { kind: 'common'; interests: string[] }
+  | { kind: 'intent'; intent: Intent }
+  | { kind: 'taste'; interest: string }
+  | { kind: 'new' } | { kind: 'again' };
+
 export type Candidate = PublicProfile & {
   distanceKm: number;
+  /** Yalnızca Keşfet listesinde dolu gelir. */
+  why?: Why[];
   /** Yalnızca bu beğeniyi görmeye hakkın varsa doğru gelir. */
   superLikedYou: boolean;
-  /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
-  voiceSeconds?: number;
 };
 
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
 
-export type Me = Omit<PublicProfile, 'age'> & {
+/** Liste bitince: hangi filtre biraz açılırsa kaç kişi daha çıkar. */
+export type Widen = { filters: Filters; what: 'km' | 'age'; people: number };
+
+export type Me = Omit<PublicProfile, 'age' | 'photos'> & {
+  /** Kaldırılanlar sonda gelir. */
+  photos: MyPhoto[];
   /** Apple ya da Google ile girenlerde boş olabilir. */
   phone: string | null;
   birthdate: string | null;
@@ -355,6 +397,18 @@ export type ProfileInput = {
   district: DistrictId;
   filters: Filters;
 };
+
+/** Kişinin ayrı ayrı kapatabildiği telefon bildirimleri. */
+export const NOTICE_KINDS = [
+  { id: 'message', label: 'Mesajlar', text: 'Eşleştiğin biri yazınca' },
+  { id: 'match', label: 'Eşleşmeler', text: 'Biriyle karşılıklı beğenince' },
+  { id: 'like', label: 'Beğeniler', text: 'Gündüz, birkaç saatte bir toplu gelir. Kimin beğendiği yazmaz.' },
+  { id: 'room', label: 'Masalar', text: 'Seni masaya çağıran, odana oturmak isteyen olunca ya da isteğin kabul edilince' },
+] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number]['id'];
+export type NoticeSettings = { on: NoticeKind[]; /** Mesajın metni bildirimde görünsün mü. */ showText: boolean };
+/** Bildirime dokununca açılacak yer. */
+export type NoticeTarget = { to: 'chat'; id: string } | { to: 'room'; id: string; /** Uygulama açıkken de gösterilir: ekranda karşılığı olmayabilir. */ banner?: true } | { to: 'likes' | 'selfie' | 'home' };
 
 export type SwipeKind = 'like' | 'pass' | 'super';
 export type SwipeResult = { match: MatchSummary | null; superLikesLeft: number };
@@ -405,6 +459,8 @@ export type RoomSummary = {
   crowd: Crowd;
   /** Eşleşen iki kişinin masası. Listelerde yalnızca oturanlara gelir. */
   pair: boolean;
+  /** Onaylı odada isteğin: yanıt bekliyor ya da kabul edildi. İstemediysen boş. */
+  mine: 'pending' | 'approved' | null;
 };
 export type RoomMessage = {
   id: number;

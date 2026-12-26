@@ -1,5 +1,5 @@
 import type { Likes, MatchSummary } from '@wimble/shared';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, errorText } from './api';
 import { useLive, useSession } from './session';
 
@@ -32,30 +32,43 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [likesError, setLikesError] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<MatchSummary | null>(null);
 
+  // Art arda gelen olaylarda istekler üst üste biner; yalnızca son istenenin yanıtı yazılır.
+  const turn = useRef({ matches: 0, likes: 0 });
+
   const refresh = useCallback(async () => {
+    const mine = ++turn.current.matches;
     try {
-      setMatches(await api.matches());
+      const next = await api.matches();
+      if (mine !== turn.current.matches) return;
+      setMatches(next);
       setError(null);
     } catch (e) {
-      setError(errorText(e));
+      if (mine === turn.current.matches) setError(errorText(e));
     }
   }, []);
   const refreshLikes = useCallback(async () => {
+    const mine = ++turn.current.likes;
     try {
-      setLikes(await api.likes());
+      const next = await api.likes();
+      if (mine !== turn.current.likes) return;
+      setLikes(next);
       setLikesError(null);
     } catch (e) {
-      setLikesError(errorText(e));
+      if (mine === turn.current.likes) setLikesError(errorText(e));
     }
   }, []);
   useEffect(() => {
     if (status === 'in') return void Promise.all([refresh(), refreshLikes()]);
+    // Yoldaki yanıtlar çıkış yapılan hesaba aittir.
+    turn.current.matches++;
+    turn.current.likes++;
     setMatches(null);
     setLikes(null);
     setCelebration(null);
   }, [status, refresh, refreshLikes]);
   useLive((event) => {
     if (event.type === 'match') setCelebration(event.match);
+    if (event.type === 'unmatch') setCelebration((c) => (c?.id === event.matchId ? null : c));
     if (['ready', 'match', 'unmatch', 'message', 'pair'].includes(event.type)) void refresh();
     if (['ready', 'match', 'liked', 'unmatch', 'me'].includes(event.type)) void refreshLikes();
   });

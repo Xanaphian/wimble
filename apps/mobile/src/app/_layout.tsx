@@ -11,10 +11,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MatchCelebration } from '@/features/MatchCelebration';
 import { AppearanceProvider, Repaint, useAppearance } from '@/lib/appearance';
-import { InboxProvider } from '@/lib/inbox';
+import { InboxProvider, useInbox } from '@/lib/inbox';
 import { RoomProvider } from '@/lib/room';
+import { useNotices } from '@/lib/notices';
 import { SessionProvider, useSession } from '@/lib/session';
 import { Button } from '@/ui/Button';
+import { AboveAll } from '@/ui/AboveAll';
 import { OverlayProvider } from '@/ui/Overlay';
 import { Empty } from '@/ui/Screen';
 import { color } from '@/ui/theme';
@@ -23,6 +25,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function Screens() {
   const { status, retry } = useSession();
+  useNotices();
   useEffect(() => { if (status !== 'loading') SplashScreen.hide(); }, [status]);
   if (status === 'loading') return <View style={{ flex: 1, backgroundColor: color.ground }} />;
   if (status === 'offline') {
@@ -43,10 +46,12 @@ function Screens() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="oda/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: color.ground } }} />
         <Stack.Screen name="oda/yeni" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bildirimler" />
         <Stack.Screen name="sohbet/[id]" />
         <Stack.Screen name="kisi/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="suzgec" options={{ presentation: 'modal' }} />
         <Stack.Screen name="duzenle" />
+        <Stack.Screen name="ses" />
         <Stack.Screen name="plus" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bulusma/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="biten" />
@@ -54,10 +59,14 @@ function Screens() {
       </Stack.Protected>
       <Stack.Screen name="kosullar" />
       <Stack.Screen name="gizlilik" />
+      <Stack.Screen name="siralama" />
       <Stack.Screen name="fotografim" />
     </Stack>
   );
 }
+
+/** Oda ekranı açıkken gelen eşleşme de görünsün. */
+const Celebration = () => <AboveAll active={!!useInbox().celebration}><MatchCelebration /></AboveAll>;
 
 /** Geniş ekranda (web, tablet) telefon genişliğinde ortalanır. */
 function Frame({ children }: { children: ReactNode }) {
@@ -82,7 +91,7 @@ export default function Layout() {
                 <InboxProvider>
                   <RoomProvider>
                     <Repaint><Screens /></Repaint>
-                    <MatchCelebration />
+                    <Celebration />
                   </RoomProvider>
                 </InboxProvider>
               </SessionProvider>

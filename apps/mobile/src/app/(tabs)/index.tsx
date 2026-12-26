@@ -1,4 +1,5 @@
-import type { Candidate, SwipeKind } from '@wimble/shared';
+import type { Candidate, SwipeKind, Widen } from '@wimble/shared';
+import { ANYWHERE } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
 import { RotateCcw, SlidersHorizontal, Star, X } from '@/ui/icons';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import Animated, { Easing, useSharedValue, withTiming } from 'react-native-reani
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DeckTone, useLift } from '@/features/deckTone';
+import { toInput } from '@/features/profileForm';
 import { ProfileView } from '@/features/ProfileView';
 import { Flow, Pull, SwipeCard, type SwipeHandle } from '@/features/SwipeCard';
 import { useSafety } from '@/features/useSafety';
@@ -27,14 +29,22 @@ const Ground = () => <Animated.View style={[StyleSheet.absoluteFill, useToneFill
 
 export default function Discover() {
   const me = useMe();
-  const { setMe } = useSession();
+  const { setMe, refreshMe } = useSession();
   const { toast, sheet } = useOverlay();
   const safety = useSafety();
   const { top } = useSafeAreaInsets();
   const lift = useLift();
   const focused = useIsFocused();
-  const [deck, setDeck] = useState<Candidate[] | null>(null);
+  const [deck, show] = useState<Candidate[] | null>(null);
+  // Animasyondan dönen işlevler eski listeyi tutar; güncel liste hep buradan okunur.
+  const cards = useRef<Candidate[] | null>(null);
+  const setDeck = useCallback((next: (now: Candidate[]) => Candidate[]) => {
+    cards.current = next(cards.current ?? []);
+    show(cards.current);
+  }, []);
   const [error, setError] = useState<string | null>(null);
+  /** Son kaydırılan kişi; eşleşme olduysa geri alınamaz. */
+  const last = useRef<string | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [open, setOpen] = useState<Candidate | null>(null);
   const card = useRef<SwipeHandle>(null);
@@ -48,19 +58,41 @@ export default function Discover() {
   // Kaydırmalar sırayla gönderilir; yeni liste ancak hepsi bitince istenir.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const flinging = useRef(false);
+  /** Bu açılışta kaydırılanlar: istek yoldayken gelen liste onları geri getirmesin. */
+  const swiped = useRef(new Set<string>());
+  const turn = useRef(0);
 
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     await queue.current;
     try {
-      setDeck(await api.discover());
+      const fresh = await api.discover();
+      if (mine !== turn.current) return;
+      // Bakılan kart parmağın altından kaymasın diye üstte kalır.
+      setDeck(([top]) => {
+        const next = fresh.filter((p) => !swiped.current.has(p.id));
+        const same = next.find((p) => p.id === top?.id);
+        return same ? [same, ...next.filter((p) => p !== same)] : next;
+      });
       setError(null);
     } catch (e) {
-      setError(errorText(e));
+      if (mine === turn.current) setError(errorText(e));
     }
-  }, []);
+  }, [setDeck]);
   useOnFocus(load);
 
   const first = deck?.[0];
+  const empty = deck?.length === 0;
+  const [widen, setWiden] = useState<Widen | null>(null);
+  useEffect(() => { if (empty) api.widen().then(setWiden, () => setWiden(null)); }, [empty, me.filters]);
+  const applyWiden = async (next: Widen) => {
+    try {
+      setMe(await api.saveProfile({ ...toInput(me), filters: next.filters }));
+      await load();
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
   // Yeni kişi üste gelince ekranı kaplayan renk öbür yandan akıp gider.
   useEffect(() => {
     flinging.current = false;
@@ -77,33 +109,53 @@ export default function Discover() {
   }, [first?.id]);
 
   const onSwiped = (person: Candidate, kind: SwipeKind) => {
-    const remaining = (deck ?? []).filter((p) => p.id !== person.id);
-    setDeck(remaining);
+    if (swiped.current.has(person.id)) return;
+    swiped.current.add(person.id);
+    setDeck((d) => d.filter((p) => p.id !== person.id));
     queue.current = queue.current.then(async () => {
       try {
         const { match, superLikesLeft } = await api.swipe(person.id, kind);
-        if (kind === 'super') setMe({ ...me, superLikesLeft });
+        if (kind === 'super') setMe((m) => ({ ...m, superLikesLeft }));
+        last.current = match ? null : person.id;
         setCanUndo(!match);
       } catch (e) {
         toast(errorText(e));
-        if ((e as { status?: number }).status !== 404) setDeck((d) => [person, ...(d ?? []).filter((p) => p.id !== person.id)]);
+        const status = (e as { status?: number }).status;
+        if (status === 429) void refreshMe().catch(() => {});
+        if (status !== 404) back(person);
       }
     });
-    if (remaining.length <= 1) void load();
+    if (cards.current!.length <= 1) void load();
   };
-  const act = (kind: SwipeKind) => {
-    if (!first || flinging.current) return;
-    if (kind === 'super' && me.superLikesLeft === 0) return toast('Bugünkü süper beğenilerin bitti. Yarın yenilenir.');
+  /** Kaydırılmadıysa ya da geri alındıysa kart yeniden en üste gelir. */
+  const back = (person: Candidate) => {
+    swiped.current.delete(person.id);
+    setDeck((d) => [person, ...d.filter((p) => p.id !== person.id)]);
+  };
+  /** `who`: profili açık olan kişi. Arkada liste değiştiyse karar başkasına gitmesin. */
+  const act = async (kind: SwipeKind, who = first) => {
+    if (!who || flinging.current) return;
+    if (kind === 'super' && me.superLikesLeft === 0) {
+      // Gün dönmüş olabilir; sunucuya sormadan geri çevrilmez.
+      const left = await refreshMe().then((m) => m.superLikesLeft, () => 0);
+      if (left === 0) return toast('Bugünkü süper beğenilerin bitti. Yarın yenilenir.');
+    }
+    if (flinging.current || cards.current?.[0]?.id !== who.id) return;
     flinging.current = true;
     card.current?.fling(kind);
   };
   const undo = async () => {
     setCanUndo(false);
     await queue.current;
+    const id = last.current;
+    last.current = null;
+    setCanUndo(false);
+    if (!id) return;
     try {
-      const { person, superLikesLeft } = await api.undoSwipe();
-      setMe({ ...me, superLikesLeft });
-      if (person) setDeck((d) => [person, ...(d ?? []).filter((p) => p.id !== person.id)]);
+      const { person, superLikesLeft } = await api.undoSwipe(id);
+      setMe((m) => ({ ...m, superLikesLeft }));
+      if (person) back(person);
+      else toast('Bu profile artık ulaşılamıyor.');
     } catch (e) {
       toast(errorText(e));
     }
@@ -118,7 +170,7 @@ export default function Discover() {
   // Menü kartla aynı karede değişsin diye boyamadan önce bildirilir.
   useLayoutEffect(() => setDeckTone(first ? { tone, blend: { id: first.id, to: nextTone, owner, drag } } : null), [first?.id, tone, nextTone, setDeckTone, owner, drag]);
   const toFilters = () => router.push('/suzgec');
-  const likeButton = (after?: () => void) => <Button title="Beğen" heart height={54} style={{ flex: 1 }} onPress={() => { after?.(); act('like'); }} />;
+  const likeButton = (after?: () => void) => <Button title="Beğen" heart height={54} style={{ flex: 1 }} onPress={() => { after?.(); void act('like', open ?? first); }} />;
 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
@@ -127,8 +179,8 @@ export default function Discover() {
       {!deck && !error && <ActivityIndicator style={{ flex: 1 }} color={color.ink} />}
       {error && !first && <Empty title="Liste açılamadı" text={error} action={<Button title="Yeniden dene" onPress={load} />} />}
       {deck && !first && !error && (
-        <Empty title="Şimdilik herkesi gördün" text="Aralığı genişlet ya da bir masaya otur. Odalarda filtre yok, sohbet var."
-          action={<View style={{ gap: 12 }}><Button title="Açık odalara bak" onPress={() => router.navigate('/odalar')} /><Button title="Aralığı genişlet" kind="quiet" onPress={toFilters} /></View>} />
+        <Empty title="Şimdilik herkesi gördün" text={widen ? `${widen.what === 'age' ? 'Yaş aralığını biraz açarsan' : widen.filters.maxKm >= ANYWHERE ? 'Uzaklığı sınırsız yaparsan' : `Uzaklığı ${widen.filters.maxKm} km yaparsan`} ${widen.people} kişi daha var.` : 'Aralığı genişlet ya da bir masaya otur. Odalarda filtre yok, sohbet var.'}
+          action={<View style={{ gap: 12 }}>{widen && <Button title={widen.what === 'age' ? `${widen.filters.minAge}–${widen.filters.maxAge} yaş yap` : widen.filters.maxKm >= ANYWHERE ? 'Sınırsız yap' : `${widen.filters.maxKm} km yap`} onPress={() => void applyWiden(widen)} />}<Button title="Açık odalara bak" kind={widen ? 'quiet' : undefined} onPress={() => router.navigate('/odalar')} />{!widen && <Button title="Aralığı genişlet" kind="quiet" onPress={toFilters} />}</View>} />
       )}
       {first && (
         <ToneProvider tone={tone} blend={blend}>
@@ -136,7 +188,7 @@ export default function Discover() {
           <Ground />
           {deck.slice(0, 2).reverse().map((p) => (
             <SwipeCard key={p.id} ref={p === first ? card : null} top={p === first} person={p} room={roomOf(p.id)} motion={motion} height={height} lift={lift}
-              onSwiped={onSwiped} onOpen={() => setOpen(first)} onRoom={() => router.navigate('/odalar')} />
+              onSwiped={onSwiped} onCancel={() => { flinging.current = false; }} onOpen={() => setOpen(first)} onRoom={() => router.navigate('/odalar')} />
           ))}
           <Flow motion={motion} height={height} tone={settled === first.id ? nextTone : tone} />
           <View style={[styles.top, { top: top + 22 }]}>
@@ -144,9 +196,9 @@ export default function Discover() {
             <IconButton icon={SlidersHorizontal} label="Kimi göreceğini ayarla" tint="#fff" ground={glass} onPress={toFilters} />
           </View>
           <View style={[styles.actions, { bottom: lift + 6 }]}>
-            <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={54} onPress={() => act('pass')} /></Pull>
-            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" heart height={54} onPress={() => act('like')} /></Pull>
-            <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={54} filled onPress={() => act('super')} />
+            <Pull motion={motion} side={-1}><RoundButton icon={X} label="Geç" size={54} onPress={() => void act('pass')} /></Pull>
+            <Pull motion={motion} side={1} style={{ flex: 1 }}><Button title="Beğen" heart height={54} onPress={() => void act('like')} /></Pull>
+            <RoundButton icon={Star} label={`Süper beğen, ${me.superLikesLeft} hakkın var`} size={54} filled onPress={() => void act('super')} />
           </View>
         </ToneProvider>
       )}
@@ -157,9 +209,9 @@ export default function Discover() {
               onMore={() => {
                 const person = open;
                 setOpen(null);
-                sheet({ title: person.name, actions: safety(person, () => setDeck((d) => (d ?? []).filter((p) => p.id !== person.id))) });
+                sheet({ title: person.name, actions: safety(person, () => setDeck((d) => d.filter((p) => p.id !== person.id))) });
               }}
-              actions={<><RoundButton icon={X} label="Geç" size={54} onPress={() => { setOpen(null); act('pass'); }} />{likeButton(() => setOpen(null))}</>} />
+              actions={<><RoundButton icon={X} label="Geç" size={54} onPress={() => { setOpen(null); void act('pass', open); }} />{likeButton(() => setOpen(null))}</>} />
           </View>
         )}
       </Modal>

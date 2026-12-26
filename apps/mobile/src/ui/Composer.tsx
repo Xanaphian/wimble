@@ -1,6 +1,6 @@
 import { LIMITS } from '@wimble/shared';
 import { ArrowUp } from '@/ui/icons';
-import { useState, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import { useTone } from './tone';
 import { RoundButton } from './Button';
@@ -12,11 +12,15 @@ export function Composer({ onSend, live, placeholder, value, onChange, ref }: {
 }) {
   const tone = useTone();
   const [busy, setBusy] = useState(false);
+  const latest = useRef(value);
+  latest.current = value;
   const send = async () => {
-    const text = value.trim();
+    const sent = value;
+    const text = sent.trim();
     if (!text || busy) return;
     setBusy(true);
-    if (await onSend(text)) onChange('');
+    // Gönderim sürerken yazılanlar silinmez.
+    if (await onSend(text)) onChange(latest.current.startsWith(sent) ? latest.current.slice(sent.length) : latest.current);
     setBusy(false);
   };
   return (
@@ -40,5 +44,5 @@ export function Composer({ onSend, live, placeholder, value, onChange, ref }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
-  input: { ...type.body, flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  input: { ...type.body, flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', fieldSizing: 'content' } as object) : null) },
 });

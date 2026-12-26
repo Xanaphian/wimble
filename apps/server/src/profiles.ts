@@ -4,19 +4,23 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import {
   ageFrom, ANYWHERE, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
-  type Candidate, type Gender, type Intent, type Me, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
+  type Candidate, type Gender, type Intent, type Me, type MyPhoto, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
 } from '@wimble/shared';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from './config.ts';
+import { dropIntro, toIntro, type IntroRow } from './intro.ts';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { deckOf, widenFor } from './ranking.ts';
 import { dropSelfie } from './verify.ts';
-import { closeOwnRoom, leaveCurrentRoom } from './rooms.ts';
+import { closeOwnRoom, leaveCurrentRoom, withdrawRequests } from './rooms.ts';
 import { fingerprint, photoFile, photoHue } from './tone.ts';
 
 const ids = <T extends string>(list: readonly { id: T }[]) => z.enum(list.map((x) => x.id) as [T, ...T[]]);
+
+const unique = <T>(list: T[]) => [...new Set(list)];
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Adın en az 2 harf olmalı.').max(30),
@@ -24,14 +28,15 @@ const profileSchema = z.object({
   gender: ids<Gender>(GENDERS),
   intent: ids<Intent>(INTENTS),
   bio: z.string().trim().max(LIMITS.bio),
-  prompts: z.array(z.object({ id: ids(PROMPTS), answer: z.string().trim().min(1).max(LIMITS.promptAnswer) })).max(LIMITS.maxPrompts),
-  interests: z.array(z.enum(INTERESTS)).max(LIMITS.maxInterests),
+  prompts: z.array(z.object({ id: ids(PROMPTS), answer: z.string().trim().min(1).max(LIMITS.promptAnswer) })).max(LIMITS.maxPrompts)
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'Aynı soruyu iki kez yanıtlayamazsın.'),
+  interests: z.array(z.enum(INTERESTS)).max(LIMITS.maxInterests).transform(unique),
   district: ids<DistrictId>(DISTRICTS),
   filters: z.object({
     minAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxAge: z.number().int().min(LIMITS.minAge).max(LIMITS.maxAge),
     maxKm: z.number().int().min(1).max(ANYWHERE),
-    interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.'),
+    interestedIn: z.array(ids<Gender>(GENDERS)).min(1, 'En az bir seçenek işaretle.').transform(unique),
   }).refine((f) => f.minAge <= f.maxAge, 'Yaş aralığını kontrol et.'),
 });
 
@@ -41,11 +46,16 @@ type UserRow = {
   min_age: number; max_age: number; max_km: number; interested_in: Gender[];
   photos: { id: string; file: string }[];
   verified_at: Date | null; plus_until: Date | null; closed_at: Date | null; closed_reason: ReportReason | null;
-};
+} & IntroRow;
 type CandidateRow = UserRow & { km: number; super_liked_you: boolean };
 
 const PHOTOS = `(select coalesce(json_agg(json_build_object('id', p.id, 'file', p.file) order by p.position), '[]')
-                 from photos p where p.user_id = u.id) as photos`;
+                 from photos p where p.user_id = u.id and p.shown) as photos`;
+/** Sahibi, bekleyen ve kaldırılan fotoğraflarını da durumlarıyla görür. */
+const OWN_PHOTOS = `(select coalesce(json_agg(json_build_object('id', p.id, 'file', p.file, 'rule', p.rejected_for,
+                       'status', case when p.rejected_for is not null then 'rejected' when p.shown then 'ok' else 'waiting' end)
+                       order by p.rejected_for is not null, p.position), '[]')
+                     from photos p where p.user_id = u.id) as photos`;
 
 export const photoUrl = (file: string) => `/photos/${file}`;
 const toPhotos = (row: UserRow): Photo[] => row.photos.map((p) => ({ id: p.id, url: photoUrl(p.file) }));
@@ -54,7 +64,7 @@ function toPublic(row: UserRow): PublicProfile {
   return {
     id: row.id, name: row.name, age: ageFrom(row.birthdate!), gender: row.gender, intent: row.intent, bio: row.bio,
     prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
-    verified: !!row.verified_at,
+    verified: !!row.verified_at, voiceIntro: toIntro(row),
   };
 }
 const toCandidate = (row: CandidateRow): Candidate => ({
@@ -68,11 +78,14 @@ export async function superLikesLeft(db: Db, userId: string): Promise<number> {
 }
 
 export async function loadMe(userId: string): Promise<Me> {
-  type Row = UserRow & { shown: number; selfie: Me['selfie']; appeal: 'none' | 'waiting' | 'rejected' };
+  type Row = Omit<UserRow, 'photos'> & {
+    photos: (Pick<MyPhoto, 'id' | 'status' | 'rule'> & { file: string })[];
+    shown: number; selfie: Me['selfie']; appeal: 'none' | 'waiting' | 'rejected';
+  };
   // Kaydıran herkes profili görmüştür; ayrıca kimin baktığını tutmaya gerek kalmaz.
   const row = (await one<Row>(
     pool,
-    `select u.*, ${PHOTOS},
+    `select u.*, ${OWN_PHOTOS},
        (select count(*) from swipes s where s.to_id = u.id and s.source = 'swipe' and s.created_at > now() - interval '7 days') as shown,
        coalesce((select case when rejected_at is null then 'waiting' else 'rejected' end from selfies s where s.user_id = u.id), 'none') as selfie,
        coalesce((select case when decided_at is null then 'waiting' else 'rejected' end from appeals a
@@ -80,12 +93,14 @@ export async function loadMe(userId: string): Promise<Me> {
      from users u where id = $1`, [userId]))!;
   return {
     id: row.id, phone: row.phone, name: row.name, birthdate: row.birthdate, gender: row.gender, intent: row.intent,
-    bio: row.bio, prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
+    bio: row.bio, prompts: row.prompts, interests: row.interests, district: row.district,
+    photos: row.photos.map((p) => ({ id: p.id, url: photoUrl(p.file), status: p.status, rule: p.rule })),
     onboarded: row.onboarded,
     filters: { minAge: row.min_age, maxAge: row.max_age, maxKm: row.max_km, interestedIn: row.interested_in },
     superLikesLeft: await superLikesLeft(pool, userId),
     verified: !!row.verified_at, shownThisWeek: row.shown, selfie: row.selfie,
     plusUntil: row.plus_until && row.plus_until > new Date() ? row.plus_until.toISOString() : null,
+    voiceIntro: toIntro(row),
     closed: row.closed_at && { rule: row.closed_reason ?? 'other', at: row.closed_at.toISOString(), appeal: row.appeal },
   };
 }
@@ -118,7 +133,7 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     if (ageFrom(input.birthdate) < LIMITS.minAge) throw new HttpError(403, 'Wimble 18 yaş ve üzeri için.');
     if (ageFrom(input.birthdate) > LIMITS.maxAge) throw new HttpError(400, 'Doğum tarihini kontrol et.');
     const me = await loadMe(request.userId);
-    if (me.photos.length === 0) throw new HttpError(400, 'En az bir fotoğraf ekle.');
+    if (!me.onboarded && !me.photos.some((p) => p.status !== 'rejected')) throw new HttpError(400, 'En az bir fotoğraf ekle.');
     if (me.onboarded && me.birthdate !== input.birthdate) throw new HttpError(400, 'Doğum tarihi sonradan değiştirilemez.');
     const place = DISTRICTS.find((d) => d.id === input.district)!;
     await pool.query(
@@ -138,7 +153,9 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     const files = await rows<{ file: string }>(pool, 'select file from photos where user_id = $1', [request.userId]);
     const partners = await rows<{ id: string; other: string }>(
       pool, 'select id, case when a = $1 then b else a end as other from matches where (a = $1 or b = $1) and ended_at is null', [request.userId]);
+    await withdrawRequests(request.userId);
     await dropSelfie(request.userId);
+    await dropIntro(request.userId);
     await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
     for (const m of partners) hub.send(m.other, { type: 'unmatch', matchId: m.id });
@@ -152,25 +169,25 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     if (!upload) throw new HttpError(400, 'Fotoğraf seçilmedi.');
     const data = await upload.toBuffer();
     await mkdir(config.uploadDir, { recursive: true });
-    let file: string;
-    let print: string;
+    let image: Buffer;
     try {
       // Yeniden kodlama, konum gibi gömülü bilgileri (EXIF) da siler.
-      const image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
+      image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
         .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
-      file = photoFile(randomUUID(), await photoHue(image));
-      print = await fingerprint(image);
-      await writeFile(join(config.uploadDir, file), image);
     } catch {
       throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
     }
+    const file = photoFile(randomUUID(), await photoHue(image));
+    const print = await fingerprint(image);
+    await writeFile(join(config.uploadDir, file), image);
     const saved = await transaction(async (db) => {
       await db.query('select 1 from users where id = $1 for update', [request.userId]);
+      const added = await one(db, `insert into photos (user_id, file, fingerprint, shown, position)
+        select $1, $2, $4::bit(64), $5, coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
+      [request.userId, file, LIMITS.maxPhotos, print, config.photoReview === 'after']);
       // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
-      await db.query('update users set verified_at = null where id = $1', [request.userId]);
-      return one(db, `insert into photos (user_id, file, fingerprint, position)
-        select $1, $2, $4::bit(64), coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
-      [request.userId, file, LIMITS.maxPhotos, print]);
+      if (added) await db.query('update users set verified_at = null where id = $1', [request.userId]);
+      return added;
     });
     if (!saved) {
       await unlink(join(config.uploadDir, file));
@@ -182,8 +199,11 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
   app.delete<{ Params: { id: string } }>('/me/photos/:id', async (request) => {
     const removed = await transaction(async (db) => {
       const user = await one<{ onboarded: boolean }>(db, 'select onboarded from users where id = $1 for update', [request.userId]);
-      const count = await one<{ n: number }>(db, 'select count(*) as n from photos where user_id = $1', [request.userId]);
-      if (user!.onboarded && count!.n <= 1) throw new HttpError(400, 'Profilinde en az bir fotoğraf kalmalı.');
+      // Kaldırılmış fotoğraf her zaman silinebilir, geride kalanlardan da sayılmaz.
+      const last = await one(
+        db, `select 1 from photos p where p.id = $1 and p.user_id = $2 and p.rejected_for is null
+               and not exists (select 1 from photos o where o.user_id = $2 and o.id <> $1 and o.rejected_for is null)`, [request.params.id, request.userId]);
+      if (user!.onboarded && last) throw new HttpError(400, 'Profilinde en az bir fotoğraf kalmalı.');
       return one<{ file: string }>(db, 'delete from photos where id = $1 and user_id = $2 returning file', [request.params.id, request.userId]);
     });
     if (removed) await unlink(join(config.uploadDir, removed.file)).catch(() => {});
@@ -198,29 +218,17 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     return loadMe(request.userId);
   });
 
-  app.get('/discover', async (request) => {
+  app.get('/discover', async (request): Promise<Candidate[]> => {
     await pool.query('update users set last_active_at = now() where id = $1', [request.userId]);
+    const deck = await deckOf(request.userId);
     const list = await rows<CandidateRow>(
-      pool,
-      `select * from (
-         select ${candidateColumns},
-           coalesce((select case s.kind when 'super' then interval '3 days' when 'like' then interval '1 day' end
-             from swipes s where s.from_id = u.id and s.to_id = me.id), interval '0') as head_start
-         from users u, users me
-         where me.id = $1 and u.onboarded and u.id <> me.id
-           and u.gender = any(me.interested_in) and me.gender = any(u.interested_in)
-           and extract(year from age(u.birthdate)) between me.min_age and me.max_age
-           and extract(year from age(me.birthdate)) between u.min_age and u.max_age
-           and km_between(me.lat, me.lng, u.lat, u.lng) <= me.max_km
-           and not exists (select 1 from swipes s where s.from_id = me.id and s.to_id = u.id)
-           and not is_blocked(me.id, u.id)
-       ) c
-       -- Beğenen daha önce görünür ama en üste kilitlenmez; yoksa sıradan kimin beğendiği anlaşılırdı.
-       order by super_liked_you desc, last_active_at + head_start desc
-       limit 20`,
-      [request.userId]);
-    return list.map(toCandidate);
+      pool, `select ${candidateColumns} from users u, users me where me.id = $1 and u.id = any($2)`, [request.userId, deck.map((d) => d.id)]);
+    const byId = new Map(list.map((r) => [r.id, r]));
+    return deck.flatMap(({ id, why }) => (byId.has(id) ? [{ ...toCandidate(byId.get(id)!), why }] : []));
   });
+
+  /** Liste bitince: hangi filtre biraz açılırsa kaç kişi çıkar. */
+  app.get('/discover/widen', async (request) => ({ widen: await widenFor(request.userId) }));
 
   app.get<{ Params: { id: string } }>('/people/:id', async (request) => {
     const person = await loadCandidate(request.userId, request.params.id);

@@ -39,6 +39,11 @@ export async function web(method: 'GET' | 'POST', url: string) {
   const res = await app.inject({ method, url, ...(method === 'POST' ? { payload: '', headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}) });
   return { status: res.statusCode, text: res.body };
 }
+/** Dosyayı olduğu gibi, istenen başlıklarla ister. */
+export async function file(url: string, headers: Record<string, string> = {}) {
+  const res = await app.inject({ method: 'GET', url, headers });
+  return { status: res.statusCode, headers: res.headers, data: res.rawPayload };
+}
 export async function upload(path: string, image: Buffer, fields: Record<string, string>, token?: string) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
@@ -75,17 +80,23 @@ export const profile = (over: object = {}) => ({
   ...over,
 });
 
+/** Kişinin bekleyen bütün fotoğrafları onaylanmış sayılır. */
+export const approve = (userId: string) => pool.query('update photos set shown = true, reviewed_at = now() where user_id = $1 and reviewed_at is null', [userId]);
+
 export async function person(name: string, over: object = {}) {
   const token = await login(nextPhone());
-  await uploadPhoto(token);
+  const uploaded = await uploadPhoto(token);
+  await approve(uploaded.body.id);
   const { status, body } = await call('PUT', '/me', token, profile({ name, ...over }));
   if (status !== 200) throw new Error(JSON.stringify(body));
   return { token, id: body.id as string, name };
 }
 
+export const socketUrl = () => `ws://127.0.0.1:${port}/live`;
+
 export async function live(token: string) {
   const events: ServerEvent[] = [];
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/live`);
+  const socket = new WebSocket(socketUrl());
   open.push(socket);
   socket.on('message', (raw) => events.push(JSON.parse(raw.toString())));
   await new Promise((resolve) => socket.on('open', resolve));

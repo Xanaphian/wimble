@@ -1,5 +1,5 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { BadgeCheck, ChevronUp, Mic, Star, X } from '@/ui/icons';
+import { BadgeCheck, ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
 import { useId, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -63,9 +63,10 @@ export function CardFace({ person, room, onOpen, onRoom, interactive, lift = 0 }
               <Mic size={16} color="#fff" strokeWidth={2.6} /><Txt v="small" c="#fff">Şu an bir masada</Txt>
             </Pressable>
           )}
+          {person.why?.some((w) => w.kind === 'pick') && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Heart size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Günün eşleşmesi</Txt></View>}
           {person.superLikedYou && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Star size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Seni süper beğendi</Txt></View>}
         </View>
-        <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
+        <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} intro={person.voiceIntro} onOpen={onOpen} /></View>
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={[styles.name, { bottom: base + 2 }]}>
           <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" c={tone.ink} style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>
@@ -94,9 +95,9 @@ export type Motion = {
  * Destedeki kart. Çekerken neredeyse yerinde durur, hareketi üstüne akan renk (Flow) taşır.
  * Sıradaki kart üste gelince aynı bileşen kalır, fotoğraf yeniden yüklenmez.
  */
-export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwiped, onOpen, onRoom }: {
+export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwiped, onCancel, onOpen, onRoom }: {
   person: Candidate; top: boolean; room?: string; ref: Ref<SwipeHandle>; motion: Motion; height: number; lift: number;
-  onSwiped: (person: Candidate, kind: SwipeKind) => void; onOpen: () => void; onRoom: () => void;
+  onSwiped: (person: Candidate, kind: SwipeKind) => void; /** Kart uçarken parmakla tutuldu. */ onCancel: () => void; onOpen: () => void; onRoom: () => void;
 }) {
   const width = Math.min(useWindowDimensions().width, 480);
   const { owner, drag, finger, drain } = motion;
@@ -111,6 +112,7 @@ export function SwipeCard({ person, top, room, ref, motion, height, lift, onSwip
     const done = (finished?: boolean) => {
       'worklet';
       if (finished) scheduleOnRN(onSwiped, person, kind);
+      else scheduleOnRN(onCancel);
     };
     if (kind === 'super') {
       y.set(withTiming(-height * 1.1, { duration: 300 }, done));
