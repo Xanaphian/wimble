@@ -1,4 +1,4 @@
-import { cityOf, countiesOf, DISTRICTS, kmBetween, placeName } from '@wimble/shared';
+import { cityOf, countiesOf, DISTRICTS, inIstanbul, kmBetween, placeName } from '@wimble/shared';
 import { expect, test } from 'vitest';
 import { pool } from '../src/db.ts';
 import { call, person, useApp } from './helpers.ts';
@@ -16,6 +16,10 @@ test('her yerin kimliği tektir, ilçe kendi ilinin içindedir', () => {
   expect(countiesOf('izmir')).toHaveLength(30);
   expect(countiesOf('van')).toEqual([]);
   expect(cityOf('moda')).toBeNull();
+  // 39 ilçe ve 6 semt.
+  expect(DISTRICTS.filter((d) => inIstanbul(d.id))).toHaveLength(45);
+  expect(cityOf('esenyurt')).toBeNull();
+  expect(kmBetween('esenyurt', 'kadikoy')).toBe(30);
 });
 
 test('uzaktaki ilçe şehriyle yazılır, yakındaki yalnız', () => {

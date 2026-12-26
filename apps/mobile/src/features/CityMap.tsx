@@ -34,7 +34,6 @@ const PLACES: Place[] = [
   { label: 'İskenderun Körfezi', lat: 36.68, lng: 35.85, sea: true, from: 25 }, { label: 'Karadeniz', lat: 41.6, lng: 36.55, sea: true, from: 25 },
   { label: 'Karadeniz', lat: 41.35, lng: 39.3, sea: true, from: 25 }, { label: 'Ege Denizi', lat: 37.9, lng: 26.4, sea: true, from: 50 },
   { label: 'Tuz Gölü', lat: 38.78, lng: 33.4, sea: true, from: 50 }, { label: 'Van Gölü', lat: 38.63, lng: 42.85, sea: true, from: 25 },
-  { label: 'Adalar', lat: 40.866, lng: 29.105, from: 8 }, { label: 'Silivri', lat: 41.074, lng: 28.247, from: 45 }, { label: 'Şile', lat: 41.176, lng: 29.613, from: 40 },
   { label: 'Çorlu', lat: 41.159, lng: 27.8, from: 70 }, { label: 'İstanbul', lat: 41.01, lng: 28.98, from: 60 },
 ];
 const BIG = ['istanbul', 'ankara', 'izmir', 'antalya', 'trabzon', 'erzurum', 'diyarbakir', 'van', 'konya', 'adana', 'samsun', 'gaziantep', 'kayseri', 'sivas', 'bursa', 'eskisehir', 'malatya', 'edirne'];
@@ -98,7 +97,7 @@ export function CityMap({ width, height, top, district, photo, name, km, onChang
   // Üst üste binen ad yazılmaz; önce uzaktaki semt yazılır, ortası zaten kalabalık.
   const placed = [{ x: mid.x, y: mid.y, w: face + 6, h: face + 6 }, { x: 36, y: top + 30, w: 56, h: 52 }, { x: width - 36, y: mid.y, w: 56, h: 108 }, { x: knob.x, y: knob.y, w: 34, h: 34 }];
   const labels = [
-    ...(close ? [...PLACES, ...CITIES] : FAR).filter((p) => !(Math.abs(p.lat - home.lat) < 0.1 && Math.abs(p.lng - home.lng) < 0.1) && shown >= p.from && !(p.small && world) && !(p.label === 'Adalar' && shown > 40)).map((p) => ({ ...p, ...at(p), dot: !p.sea })),
+    ...(close ? [...PLACES, ...CITIES] : FAR).filter((p) => !(Math.abs(p.lat - home.lat) < 0.1 && Math.abs(p.lng - home.lng) < 0.1) && shown >= p.from && !(p.small && world)).map((p) => ({ ...p, ...at(p), dot: !p.sea })),
     ...(shown < CLOSE ? PARTS : []).filter((d) => d.id !== district).map((d) => ({ ...d, ...at(d), sea: false, dot: true })).sort((a, b) => Math.hypot(b.x - mid.x, b.y - mid.y) - Math.hypot(a.x - mid.x, a.y - mid.y)),
   ].filter((p) => {
     const box = { x: p.x, y: p.y - 7, w: p.label.length * 7 + 8, h: 26 };

@@ -129,6 +129,36 @@ const ISTANBUL = [
   { id: 'maltepe', label: 'Maltepe', lat: 40.9357, lng: 29.1551 },
   { id: 'sariyer', label: 'Sarıyer', lat: 41.1663, lng: 29.0503 },
   { id: 'kartal', label: 'Kartal', lat: 40.8886, lng: 29.1856 },
+  // Geri kalan ilçeler, alfabetik. Merkezleri Overture Maps'ten (OpenStreetMap).
+  { id: 'adalar', label: 'Adalar', lat: 40.8742, lng: 29.1293 },
+  { id: 'arnavutkoy', label: 'Arnavutköy', lat: 41.1845, lng: 28.7412 },
+  { id: 'avcilar', label: 'Avcılar', lat: 40.9799, lng: 28.7217 },
+  { id: 'bagcilar', label: 'Bağcılar', lat: 41.0345, lng: 28.8568 },
+  { id: 'bahcelievler', label: 'Bahçelievler', lat: 41.003, lng: 28.8658 },
+  { id: 'basaksehir', label: 'Başakşehir', lat: 41.1076, lng: 28.7951 },
+  { id: 'bayrampasa', label: 'Bayrampaşa', lat: 41.0346, lng: 28.9118 },
+  { id: 'beykoz', label: 'Beykoz', lat: 41.1343, lng: 29.092 },
+  { id: 'beylikduzu', label: 'Beylikdüzü', lat: 41.0038, lng: 28.6373 },
+  { id: 'beyoglu', label: 'Beyoğlu', lat: 41.0284, lng: 28.9737 },
+  { id: 'buyukcekmece', label: 'Büyükçekmece', lat: 41.0217, lng: 28.5798 },
+  { id: 'catalca', label: 'Çatalca', lat: 41.1437, lng: 28.4605 },
+  { id: 'cekmekoy', label: 'Çekmeköy', lat: 41.0352, lng: 29.1739 },
+  { id: 'esenler', label: 'Esenler', lat: 41.0376, lng: 28.8825 },
+  { id: 'esenyurt', label: 'Esenyurt', lat: 41.0343, lng: 28.6801 },
+  { id: 'eyupsultan', label: 'Eyüpsultan', lat: 41.0478, lng: 28.9327 },
+  { id: 'gaziosmanpasa', label: 'Gaziosmanpaşa', lat: 41.0578, lng: 28.9122 },
+  { id: 'gungoren', label: 'Güngören', lat: 41.0253, lng: 28.8726 },
+  { id: 'kagithane', label: 'Kâğıthane', lat: 41.0812, lng: 28.973 },
+  { id: 'kucukcekmece', label: 'Küçükçekmece', lat: 40.9919, lng: 28.7712 },
+  { id: 'pendik', label: 'Pendik', lat: 40.8769, lng: 29.235 },
+  { id: 'sancaktepe', label: 'Sancaktepe', lat: 40.9905, lng: 29.2289 },
+  { id: 'silivri', label: 'Silivri', lat: 41.0742, lng: 28.2482 },
+  { id: 'sultanbeyli', label: 'Sultanbeyli', lat: 40.967, lng: 29.2671 },
+  { id: 'sultangazi', label: 'Sultangazi', lat: 41.1043, lng: 28.8614 },
+  { id: 'sile', label: 'Şile', lat: 41.1744, lng: 29.6125 },
+  { id: 'tuzla', label: 'Tuzla', lat: 40.8162, lng: 29.3034 },
+  { id: 'umraniye', label: 'Ümraniye', lat: 41.0256, lng: 29.0963 },
+  { id: 'zeytinburnu', label: 'Zeytinburnu', lat: 40.9899, lng: 28.9037 },
 ] as const;
 const CITIES = [
   { id: 'adana', label: 'Adana', lat: 37.0, lng: 35.3213 },
@@ -225,6 +255,8 @@ export function kmBetween(a: DistrictId, b: DistrictId) {
   return Math.round(12_742 * Math.asin(Math.sqrt(h)));
 }
 export const inIstanbul = (id: DistrictId) => ISTANBUL.some((d) => d.id === id);
+/** İstanbul'da önce bunlar gösterilir, ötekiler istenince ya da aranınca çıkar. */
+export const ISTANBUL_FIRST = 16;
 /** Yerin bağlı olduğu şehir: ilçede ili, ilde kendisi, İstanbul semtlerinde null. */
 export const cityOf = (id: DistrictId) => CITIES.find((c) => c.id === id.split('-')[0]) ?? null;
 /** Şehrin seçilebilen ilçeleri, merkeze yakından uzağa. Küçük şehirlerde boştur. */

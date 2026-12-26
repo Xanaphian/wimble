@@ -48,7 +48,7 @@ Keşfet'te kişi, ikinizin de beğenip konuşma ihtimaline göre sıralanır: se
 
 ## Yerler ve harita
 
-Kişi İstanbul'da semtini, en büyük 15 ilde ilçesini, başka yerde ilini seçer. Yalnızca o yerin merkezi saklanır. İlçeler `packages/shared/src/counties.ts` içinde, haritalar `apps/mobile/assets/harita` içinde; ikisini de `scripts/harita` üretir (`indir.py`, `ilce.py`, `ciz.py`, uzak harita için `uzak.py`). Yeni bir il eklemek için `ilce.py` içindeki `CITIES` listesine ve `Ground.tsx` içindeki `sheets` listesine yazılır. Veri OpenStreetMap'ten gelir (ODbL), haritadaki kaynak yazısı kalmalı.
+Kişi İstanbul'da semtini ya da ilçesini, en büyük 15 ilde ilçesini, başka yerde ilini seçer. Yalnızca o yerin merkezi saklanır. İstanbul `packages/shared/src/index.ts`, öteki ilçeler `packages/shared/src/counties.ts` içinde, haritalar `apps/mobile/assets/harita` içinde; ikisini de `scripts/harita` üretir (`indir.py`, `ilce.py`, `ciz.py`, uzak harita için `uzak.py`). Yeni bir il eklemek için `ilce.py` içindeki `CITIES` listesine ve `Ground.tsx` içindeki `sheets` listesine yazılır. Veri OpenStreetMap'ten gelir (ODbL), haritadaki kaynak yazısı kalmalı.
 
 ## Kontroller
 

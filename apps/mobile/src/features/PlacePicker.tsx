@@ -1,4 +1,4 @@
-import { cityOf, countiesOf, DISTRICTS, inIstanbul, placeName, type DistrictId } from '@wimble/shared';
+import { cityOf, countiesOf, DISTRICTS, inIstanbul, ISTANBUL_FIRST, placeName, type DistrictId } from '@wimble/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { TextButton } from '@/ui/Button';
@@ -23,22 +23,23 @@ function search(wanted: string) {
   return found.map((d) => ({ id: d.id, label: placeName(d.id) }));
 }
 
-/** İstanbul'da semt, büyük şehirlerde ilçe, başka yerde şehir. Yazmadan önce yakındakiler durur. */
+/** İstanbul'da semt ya da ilçe, büyük şehirlerde ilçe, başka yerde şehir. Yazmadan önce yakındakiler durur. */
 export function PlacePicker({ value, empty, onChange }: { value: DistrictId; /** Henüz seçilmedi: yakındakiler durur, hiçbiri işaretli olmaz. */ empty?: boolean; onChange: (id: DistrictId) => void }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const wanted = plain(query);
   const city = cityOf(value);
-  const counties = city ? countiesOf(city.id) : [];
-  // Seçili ilçe uzaktaysa da listede kalır.
-  const shown = all ? counties : counties.filter((d, i) => i < FIRST || d.id === value);
-  const found = wanted ? search(wanted) : !city ? ISTANBUL : counties.length ? [city, ...shown] : nearest(value);
+  const parts = city ? countiesOf(city.id) : ISTANBUL;
+  const first = city ? FIRST : ISTANBUL_FIRST;
+  // Seçili yer sonlardaysa da listede kalır.
+  const shown = all ? parts : parts.filter((d, i) => i < first || d.id === value);
+  const found = wanted ? search(wanted) : !city ? shown : parts.length ? [city, ...shown] : nearest(value);
   return (
     <View style={{ gap: 14 }}>
       <Field label="Başka bir şehir, ilçe ya da semt ara" value={query} onChangeText={setQuery} placeholder="Ankara, Bornova, Moda" autoCorrect={false} maxLength={30} />
       {found.length ? <Chips options={found} value={empty ? [] : [value]} max={1} onChange={([id]) => { if (id) { onChange(id); setQuery(''); setAll(false); } }} /> : <Txt c={color.muted}>Bu adla bir yer bulamadık. İlçe yerine şehrin adını dene.</Txt>}
-      {!wanted && city && shown.length < counties.length && <View style={{ alignSelf: 'flex-start', marginLeft: -12, marginVertical: -6 }}><TextButton title={`${city.label} ilçelerinin hepsi (${counties.length})`} onPress={() => setAll(true)} /></View>}
-      {!wanted && city?.id === value && counties.length > 0 && <Txt v="small" c={color.muted}>İlçeni seçersen uzaklıklar daha doğru çıkar. Seçmezsen yalnızca {city.label} görünür.</Txt>}
+      {!wanted && shown.length < parts.length && <View style={{ alignSelf: 'flex-start', marginLeft: -12, marginVertical: -6 }}><TextButton title={city ? `${city.label} ilçelerinin hepsi (${parts.length})` : `İstanbul’un hepsi (${parts.length})`} onPress={() => setAll(true)} /></View>}
+      {!wanted && city?.id === value && parts.length > 0 && <Txt v="small" c={color.muted}>İlçeni seçersen uzaklıklar daha doğru çıkar. Seçmezsen yalnızca {city.label} görünür.</Txt>}
     </View>
   );
 }

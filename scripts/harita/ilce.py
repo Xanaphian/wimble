@@ -3,7 +3,7 @@ Koordinat ilçe sınırının ortası değil, ilçe merkezidir: geniş ilçelerd
 ciz.py için aynı klasöre ilce.json da yazar (hangi ilin yakın haritası nereyi kapsayacak)."""
 import sys,pickle,json,math
 D,OUT=sys.argv[1:3]
-# İl kodu ve packages/shared içindeki şehir merkezi. İstanbul'un semtleri elle yazılmıştır.
+# İl kodu ve packages/shared içindeki şehir merkezi. İstanbul packages/shared/src/index.ts içinde elle yazılmıştır.
 CITIES=dict(ankara=('06',39.9208,32.8541),izmir=('35',38.4237,27.1428),bursa=('16',40.1885,29.061),antalya=('07',36.8969,30.7133),
  konya=('42',37.8746,32.4932),adana=('01',37,35.3213),sanliurfa=('63',37.1674,38.7955),gaziantep=('27',37.0662,37.3833),
  kocaeli=('41',40.7654,29.9408),mersin=('33',36.8121,34.6415),diyarbakir=('21',37.9144,40.2306),hatay=('31',36.2021,36.16),

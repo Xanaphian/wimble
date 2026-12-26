@@ -51,7 +51,7 @@ if __name__=='__main__':
     add('wood',wood[size>.25]); add('big',wood[size>4])
     road=L('road')
     for name,kinds in(('main',('motorway','trunk')),('mid',('primary',)),('small',('secondary',))): add(name,proj([g for _,k,g in road if k in kinds]))
-    boxes={'istanbul':[-50,-42,58,38]}
+    boxes={'istanbul':[-75,-42,58,38]}
     for city,points in json.load(open(D+'/ilce.json')).items():
         x,y=zip(*[flat(*p) for p in points])
         boxes[city]=[round(min(x)-34),round(min(y)-24),round(max(x)+34),round(max(y)+24)]
