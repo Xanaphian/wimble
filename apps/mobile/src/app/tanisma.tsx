@@ -68,7 +68,7 @@ export default function Onboarding() {
       ),
     },
     { title: 'Fotoğrafların', note: 'En az bir tane. Yüzünün net göründüğü bir fotoğrafla başla.', ready: me.photos.some((p) => p.status !== 'rejected'), body: <PhotoGrid /> },
-    { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti ya da şehri görür.', ready: chosen.district, body: <DistrictPicker {...props} empty={!chosen.district} /> },
+    { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti, ilçeyi ya da şehri görür.', ready: chosen.district, body: <DistrictPicker {...props} empty={!chosen.district} /> },
     { title: 'Neleri seversin?', note: `En fazla ${LIMITS.maxInterests} tane.`, ready: true, body: <InterestPicker {...props} /> },
     {
       title: 'Söze sen başla', note: 'Buradaki cevaplar ilk mesajı kolaylaştırır.', ready: form.prompts.every((p) => p.answer.trim()),

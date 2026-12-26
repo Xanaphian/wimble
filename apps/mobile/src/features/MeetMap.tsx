@@ -1,4 +1,4 @@
-import { DISTRICTS, inIstanbul, type DistrictId } from '@wimble/shared';
+import { DISTRICTS, kmBetween, placeName, type DistrictId } from '@wimble/shared';
 import { useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -8,11 +8,11 @@ import { Avatar } from '@/ui/Photo';
 import { RedHeart } from '@/ui/RedHeart';
 import { font, type Tone } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
-import { Far, flat, Ground, palette } from './CityMap';
+import { drawnClose, Far, flat, Ground, palette } from './Ground';
 
 const Way = Animated.createAnimatedComponent(Path);
-/** Yolların çizimi bundan yakında kabalaşır. Bir kilometrenin ekrandaki boyu. */
-const CLOSEST = 200;
+/** Çizim bundan yakında kabalaşır: büyük şehirlerde ve ülkenin kalanında. Bir kilometrenin ekrandaki boyu. */
+const CLOSEST = [200, 40] as const;
 /** Haritanın alttaki yazılara karışması: yeri ve koyuluğu. Kenarı belli olmasın diye yavaş başlar. */
 const MELT = [[0, 0], [0.2, 0.08], [0.4, 0.34], [0.6, 0.72], [0.8, 0.94], [1, 1]] as const;
 const MELT_HEIGHT = 170;
@@ -46,15 +46,14 @@ export function MeetMap({ width, height: full, foot, top, tone, me, other }: { w
   // İkisi de adlarıyla birlikte ekrana sığacak kadar yakınlaşır.
   const half = size / 2;
   const room = { w: width - size - 40, h: height - top - size - 124 };
-  const scale = Math.min(CLOSEST, room.w / Math.max(0.01, Math.abs(from.x - to.x)), room.h / Math.max(0.01, Math.abs(from.y - to.y)));
   const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  const scale = Math.min(CLOSEST[drawnClose(center) ? 0 : 1], room.w / Math.max(0.01, Math.abs(from.x - to.x)), room.h / Math.max(0.01, Math.abs(from.y - to.y)));
   const mid = { x: width / 2, y: top + (height - top) / 2 - 14 };
   const put = (p: Point) => ({ x: mid.x + (p.x - center.x) * scale, y: mid.y + (p.y - center.y) * scale });
   const [a, b] = same ? [{ x: mid.x - size * 0.42, y: mid.y }, { x: mid.x + size * 0.42, y: mid.y }] as const : [put(from), put(to)] as const;
 
-  const city = places.every((p) => inIstanbul(p.id));
+  const close = scale > 0.9;
   const world = scale < 0.25;
-  const unit = city ? 100 : world ? 1 : 5;
 
   // Çizgi kısa kenara doğru hafifçe bükülür.
   const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -82,16 +81,16 @@ export function MeetMap({ width, height: full, foot, top, tone, me, other }: { w
     ? [{ text: places[0]!.label, x: mid.x, y: mid.y + half + 24 }]
     : [a, b].map((p, i) => {
       const above = p.y < (i ? a : b).y;
-      const text = places[i]!.label;
+      const text = placeName(places[i]!.id, kmBetween(me.district, other.district));
       const edge = text.length * 4.6 + 10;
       return { text, x: Math.max(edge, Math.min(width - edge, p.x)), y: above ? p.y - half - 11 : p.y + half + 23 };
     });
   return (
     <View style={{ width, height: full, overflow: 'hidden', backgroundColor: c.land }}>
       <Svg width={width} height={full} style={StyleSheet.absoluteFill}>
-        {!city && <Rect width={width} height={full} fill={c.water} />}
-        <G transform={`translate(${mid.x - center.x * scale} ${mid.y - center.y * scale}) scale(${scale / unit})`}>
-          {city ? <Ground near small={scale > 8} scale={scale} c={c} /> : <Far world={world} scale={scale} c={c} />}
+        <Rect width={width} height={full} fill={c.water} />
+        <G transform={`translate(${mid.x - center.x * scale} ${mid.y - center.y * scale}) scale(${scale})`}>
+          {close ? <Ground view={[center.x - mid.x / scale, center.y - mid.y / scale, center.x + (width - mid.x) / scale, center.y + (full - mid.y) / scale]} near={scale > 7} small={scale > 8} scale={scale} c={c} /> : <Far world={world} scale={scale} c={c} />}
         </G>
         {!same && <Way animatedProps={way} d={`M${a.x} ${a.y}Q${curve.x} ${curve.y} ${b.x} ${b.y}`} fill="none" stroke="#FF3D55" strokeWidth={4} strokeLinecap="round" strokeDasharray={[dash, dash]} />}
         <Defs>
