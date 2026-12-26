@@ -1,5 +1,5 @@
 import type { NoticeSettings } from '@wimble/shared';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest';
 import { pool } from '../src/db.ts';
 import type { PushGateway, PushMessage, Receipt, Ticket } from '../src/expo.ts';
 import { checkReceipts, startNotices, tellLikes } from '../src/notices.ts';
@@ -25,13 +25,23 @@ beforeEach(async () => {
   answer = () => ({ status: 'ok', id: crypto.randomUUID() });
 });
 
-const rest = () => new Promise((r) => setTimeout(r, DELAY + 120));
+const rest = (delay = DELAY) => new Promise((r) => setTimeout(r, delay + 120));
 /** Beklenen bildirim gelene kadar bekler, sonra fazladan gelen var mı diye biraz daha. */
-async function arrived() {
-  await rest();
+async function arrived(delay = DELAY) {
+  await rest(delay);
   const list = sent;
   sent = [];
   return list;
+}
+/** Bu testte mesaj bildirimi daha uzun bekler; art arda istekler yavaş makinede de o süreye sığar. */
+function patient(): number {
+  const start = (delay: number) => {
+    stop();
+    stop = startNotices(push, () => {}, delay);
+  };
+  start(1_000);
+  onTestFinished(() => start(DELAY));
+  return 1_000;
 }
 const phone = (who: { name: string }) => `ExponentPushToken[${who.name}]`;
 async function owner(name: string, over: object = {}) {
@@ -72,11 +82,12 @@ test('mesaj bildiriminde ad yazar, metin ancak kişi açınca görünür', async
 test('art arda yazılanlar tek bildirim olur, o sırada okunan mesaj bildirilmez', async () => {
   const [me, ada] = [await owner('Ben'), await owner('Ada')];
   const match = await matched(me, ada);
+  const wait = patient();
   for (const body of ['bir', 'iki', 'üç']) await call('POST', `/matches/${match}/messages`, ada.token, { body });
-  expect((await arrived()).map((m) => m.body)).toEqual(['3 yeni mesaj']);
+  expect((await arrived(wait)).map((m) => m.body)).toEqual(['3 yeni mesaj']);
   await call('POST', `/matches/${match}/messages`, ada.token, { body: 'dört' });
   await call('POST', `/matches/${match}/read`, me.token);
-  expect(await arrived()).toEqual([]);
+  expect(await arrived(wait)).toEqual([]);
 });
 
 test('eşleşmede yalnızca ekran başında olmayan taraf bildirim alır', async () => {
@@ -225,12 +236,13 @@ test('selfie kararı ve yeniden açılan hesap bildirilir, kapalı hesaba bildir
   await admin(`selfie/${me.id}`, { accept: true });
   expect(await arrived()).toMatchObject([{ to: phone(me), body: 'Profilin onaylandı', data: { to: 'selfie' } }]);
 
+  const wait = patient();
   await settings(me.token, ALL);
   await call('POST', `/matches/${match}/messages`, ada.token, { body: 'selam' });
   await call('POST', '/reports', ada.token, { userId: me.id, reason: 'spam' });
   const report = (await admin('isler')).body.reports[0];
   await admin(`sikayet/${report.id}`, { close: true });
-  expect(await arrived()).toEqual([]);
+  expect(await arrived(wait)).toEqual([]);
   await call('POST', '/me/appeal', me.token, { body: 'yanlış' });
   await admin(`itiraz/${(await admin('isler')).body.appeals[0].id}`, { accept: true });
   expect((await arrived()).map((m) => m.title)).toEqual(['Hesabın yeniden açık']);
