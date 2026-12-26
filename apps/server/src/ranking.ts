@@ -152,9 +152,14 @@ export async function widenFor(userId: string): Promise<Widen | null> {
 
 type SwipeRow = { from_id: string; to_id: string; liked: boolean; weight: number; km: number; met: boolean };
 /**
+ * Beğenmiş miydi? Eşleşme bitirilince beğeni geri çekilip 'pass' olabilir. Karşısına çıktığında
+ * beğendiği yine doğrudur, o yüzden öğrenirken beğeni sayılır.
+ */
+const LIKED = `(s.kind <> 'pass' or exists (select 1 from matches had where had.a = least(s.from_id, s.to_id) and had.b = greatest(s.from_id, s.to_id)))`;
+/**
  * Bir kaydırmanın ne kadar şey söylediği: süper beğeni ve sohbete dönen beğeni iki kat sayılır, eskiler yavaşça unutulur.
  */
-const SWIPES = `select s.from_id, s.to_id, s.kind <> 'pass' as liked, km_between(a.lat, a.lng, b.lat, b.lng) as km,
+const SWIPES = `select s.from_id, s.to_id, ${LIKED} as liked, km_between(a.lat, a.lng, b.lat, b.lng) as km,
     exists (select 1 from tablemates tm where tm.a = least(s.from_id, s.to_id) and tm.b = greatest(s.from_id, s.to_id)) as met,
     0.5 ^ (extract(epoch from now() - s.created_at)::float8 / 86400 / 60) * case when s.kind = 'super' or exists (
       select 1 from matches m where m.a = least(s.from_id, s.to_id) and m.b = greatest(s.from_id, s.to_id)
@@ -237,13 +242,13 @@ export async function refreshStats(since: Date | null = null): Promise<void> {
      from touched k
      -- Gelen kaydırmalar. Herkesi beğenen birinin beğenisi az, seçici birininki çok şey söyler.
      cross join lateral (
-       select count(*) as seen, count(*) filter (where s.kind <> 'pass')::float8 as liked, coalesce(sum(coalesce(t.like_rate, 0.35)), 0)::float8 as expected,
+       select count(*) as seen, count(*) filter (where ${LIKED})::float8 as liked, coalesce(sum(coalesce(t.like_rate, 0.35)), 0)::float8 as expected,
          count(*) filter (where s.kind <> 'pass' and s.created_at > now() - interval '14 days'
            and not exists (select 1 from swipes back where back.from_id = s.to_id and back.to_id = s.from_id)) as waiting
        from swipes s left join user_stats t on t.user_id = s.from_id
        where s.to_id = k.id and s.source = 'swipe' and s.created_at > now() - interval '60 days') r
      cross join lateral (
-       select count(*) as n, count(*) filter (where kind <> 'pass') as likes, count(*) filter (where created_at > now() - interval '7 days') as weekly
+       select count(*) as n, count(*) filter (where ${LIKED}) as likes, count(*) filter (where created_at > now() - interval '7 days') as weekly
        from swipes s where s.from_id = k.id and s.source = 'swipe' and s.created_at > now() - interval '60 days') g
      cross join lateral (
        select count(*) as got, count(*) filter (where exists (select 1 from messages x where x.match_id = m.id and x.sender_id = k.id)) as answered

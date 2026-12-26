@@ -121,6 +121,22 @@ test('özetler: seçici birinin beğenisi daha çok sayılır, tek şikâyet gö
   expect((await admin('isler')).body.suspects.some((s: { id: string }) => s.id === b.id)).toBe(false);
 });
 
+test('eşleşme bitince geri çekilen beğeni, öğrenirken ve özetlerde yine beğeni sayılır', async () => {
+  const [a, b] = [await person('Ada'), await person('Bora')];
+  await swipe(a, b);
+  const { match } = (await swipe(b, a)).body;
+  const read = async () => {
+    await refreshStats();
+    return (await pool.query('select appeal, like_rate from user_stats order by user_id')).rows;
+  };
+  const before = await read();
+  await call('DELETE', `/matches/${match.id}`, a.token);
+  await pool.query(`update swipes set kind = 'pass' where from_id = $1`, [a.id]);
+  // Özet, bir önceki özetteki beğeni oranını kullanır; ilk durumdan yeniden hesaplanır.
+  await pool.query('truncate user_stats');
+  expect(await read()).toEqual(before);
+});
+
 test('ortak model yeterli veri olmadan değişmez, daha iyi tahmin edince değişir', async () => {
   expect(await refreshModel()).toBe('waiting');
   const people: Who[] = [];
