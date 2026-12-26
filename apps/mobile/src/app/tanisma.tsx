@@ -62,7 +62,7 @@ export default function Onboarding() {
         </>
       ),
     },
-    { title: 'Fotoğrafların', note: 'En az bir tane. Yüzünün net göründüğü bir fotoğrafla başla.', ready: me.photos.length > 0, body: <PhotoGrid /> },
+    { title: 'Fotoğrafların', note: 'En az bir tane. Yüzünün net göründüğü bir fotoğrafla başla.', ready: me.photos.some((p) => p.status !== 'rejected'), body: <PhotoGrid /> },
     { title: 'Neredesin?', note: 'Konumunu almıyoruz. İnsanlar yalnızca seçtiğin semti ya da şehri görür.', ready: true, body: <DistrictPicker {...props} /> },
     { title: 'Neleri seversin?', note: `En fazla ${LIMITS.maxInterests} tane.`, ready: true, body: <InterestPicker {...props} /> },
     {

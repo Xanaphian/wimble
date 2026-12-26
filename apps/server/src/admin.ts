@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { config } from './config.ts';
 import { one, pool, rows } from './db.ts';
 import { HttpError } from './errors.ts';
+import { photoDecisions, reviewPhotos, waitingPhotos } from './review.ts';
 import { closeAccount, reasonId, reopenAccount } from './safety.ts';
 import { decideSelfie, privateFile, resolveClaim } from './verify.ts';
 
@@ -27,9 +28,11 @@ export function adminRoutes(app: FastifyInstance) {
     const yes = (body: unknown) => z.object({ accept: z.boolean() }).parse(body).accept;
 
     admin.get('/yonetim/isler', limited, async () => ({
+      photos: await waitingPhotos(),
       reports: await rows(
         pool,
         `select r.id, r.reason, r.note, r.created_at as at, r.evidence, a.name as reporter, r.reported_id as user_id, b.name, ${FACES('r.reported_id')} as photos,
+           (select coalesce(json_agg(json_build_object('id', p.id, 'url', '/photos/' || p.file, 'shown', true) order by p.position), '[]') from photos p where p.user_id = b.id and p.shown) as shown,
            b.closed_at is not null as closed, (select count(*) from reports x where x.reported_id = r.reported_id) as total
          from reports r left join users a on a.id = r.reporter_id left join users b on b.id = r.reported_id
          where r.resolved_at is null order by r.created_at limit 50`),
@@ -53,6 +56,17 @@ export function adminRoutes(app: FastifyInstance) {
     admin.get<{ Params: { file: string } }>('/yonetim/dosya/:file', async (request, reply) => {
       if (!/^[\w-]+\.jpg$/.test(request.params.file)) throw new HttpError(404, 'Dosya yok.');
       return reply.type('image/jpeg').header('cache-control', 'no-store').send(createReadStream(privateFile(request.params.file)));
+    });
+
+    admin.post('/yonetim/fotograflar', async (request) => {
+      await reviewPhotos(photoDecisions.parse(request.body).photos);
+      return { ok: true };
+    });
+
+    /** Şikâyet beklemeden: fotoğrafı incelerken fark edilen sahte ya da küçük yaştaki hesap. */
+    admin.post<Id>('/yonetim/hesap/:id', async (request) => {
+      await closeAccount(request.params.id, z.object({ rule: reasonId }).parse(request.body).rule);
+      return { ok: true };
     });
 
     /** Kapatılırsa kişinin bekleyen bütün şikâyetleri birlikte sonuçlanır. */

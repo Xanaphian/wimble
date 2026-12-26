@@ -53,5 +53,6 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 - Fotoğraflar şimdilik sunucunun diskinde. Birden fazla sunucuda ortak depo, canlı olaylar için de ortak bir dağıtım gerekir.
 - **Yönetim sayfası:** şikâyet, itiraz, selfie ve fotoğraf başvurularına `https://<sunucu>/yonetim` adresinden bakılır. Yayında `ADMIN_KEY` ile uzun, rastgele bir anahtar verilmeli; verilmezse sayfa kapalıdır. Fotoğraf başvurusunun sonucu başvurana elle yazılır, e-posta gönderimi yok.
 - **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.
+- **Fotoğraf onayı:** yeni fotoğrafı, `/yonetim` sayfasında onaylanana kadar yalnızca sahibi görür; görünen fotoğrafı olmayan kişi Keşfet'e ve Beğenenler'e çıkmaz. Sıraya düzenli bakacak biri olmalı. `PHOTO_REVIEW=after` verilirse fotoğraf hemen görünür, uygun değilse sonradan kaldırılır. `before` iken `ADMIN_KEY` boşsa sunucu açılmaz. Kaldırılan fotoğrafı sahibi nedeniyle birlikte 7 gün görür, sonra dosya silinir.
 - **Ödeme:** `POST /me/plus` yayında 503 döner. App Store ve Google Play'in yenilenmeyen satın alması bağlanınca doğrulama orada yapılacak, fiyatlar da orada belirlenecek.
 - Bildirimler (push) henüz yok.

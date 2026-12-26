@@ -8,6 +8,7 @@ export default function Privacy() {
       ['Ses', 'Odalardaki ve iki kişilik masalardaki sesi kaydetmiyoruz. Odaya yazılanlar, şikâyetler incelenebilsin diye oda kapandıktan sonra da saklanır.'],
       ['Biten sohbetler', 'Eşleşme kaldırılınca sohbet iki taraftan da kalkar. Şikâyet edilebilmesi için bizde 30 gün daha durur, sonra silinir.'],
       ['Şikâyetler', 'Birini şikâyet ettiğinde son yazışmalarınızın bir kopyası incelemeye eklenir. Karar verildikten 180 gün sonra bu kopya silinir.'],
+      ['Fotoğraf incelemesi', 'Yüklediğin fotoğraflara bir insan bakar, yüz tanıma yapılmaz. Kurallara uymayan fotoğraf başkalarına gösterilmez ve en geç 7 gün içinde silinir.'],
       ['Selfie', 'Doğrulama için çektiğin selfie’ye bir insan bakar, yüz tanıma yapılmaz. Onaylanınca ya da reddedilince selfie silinir.'],
       ['Para ve bağlantı uyarısı', 'Mesajda IBAN, para isteği ya da bağlantı olup olmadığına yalnızca mesajı alan kişinin telefonunda bakılır.'],
       ['Hızlı giriş', 'Yüzün ve parmak izin cihazından çıkmaz. Bize yalnızca cihazının ürettiği açık anahtar gelir.'],

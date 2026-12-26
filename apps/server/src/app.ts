@@ -17,6 +17,7 @@ import { adminRoutes } from './admin.ts';
 import { likeRoutes } from './likes.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
+import { forgetRejectedPhotos } from './review.ts';
 import { roomRoutes, startRoomKeeper } from './rooms.ts';
 import { appealRoutes, safetyRoutes } from './safety.ts';
 import { claimRoutes, selfieRoutes } from './verify.ts';
@@ -115,7 +116,7 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
-  const forget = () => forgetOldMatches().catch((error) => app.log.error(error));
+  const forget = () => Promise.all([forgetOldMatches(), forgetRejectedPhotos()]).catch((error) => app.log.error(error));
   await forget();
   const janitor = setInterval(forget, 3_600_000);
   app.addHook('onClose', async () => {

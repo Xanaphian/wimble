@@ -85,7 +85,7 @@ export const api = {
   appeal: (body: string) => request('POST', '/me/appeal', { body }),
   claimPhoto: (photo: PickedPhoto, contact: string, detail: string) => request('POST', '/photo-claims', photoForm(photo, { contact, detail })),
   /** Yalnızca önizlemede: zamanı ileri alır, hesabı kapatır, ücretsiz pakete döner. */
-  demo: (what: 'saat' | 'kapat' | 'normal') => request('POST', `/demo/${what}`),
+  demo: (what: 'saat' | 'kapat' | 'normal' | 'foto') => request('POST', `/demo/${what}`),
   removePhoto: (id: string) => request<Me>('DELETE', `/me/photos/${id}`),
   makeFirstPhoto: (id: string) => request<Me>('POST', `/me/photos/${id}/first`),
 

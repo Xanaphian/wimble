@@ -33,7 +33,7 @@ async function membersOf(roomIds: string[], statuses: string[]): Promise<Map<str
   const list = await rows<SeatRow>(
     pool,
     `select rm.room_id, rm.user_id, rm.status, rm.muted, u.name, u.birthdate, r.owner_id = u.id as is_owner,
-       (select file from photos p where p.user_id = u.id order by position limit 1) as file
+       (select file from photos p where p.user_id = u.id and p.shown order by position limit 1) as file
      from room_members rm join users u on u.id = rm.user_id join rooms r on r.id = rm.room_id
      where rm.room_id = any($1) and rm.status = any($2)
      order by is_owner desc, rm.joined_at`,

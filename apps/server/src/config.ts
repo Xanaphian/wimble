@@ -19,6 +19,11 @@ export const config = {
   publicUrl: required('PUBLIC_URL', 'http://localhost:4000').replace(/\/$/, ''),
   /** Yönetim sayfasının anahtarı. Boşsa sayfa kapalıdır. */
   adminKey: env.ADMIN_KEY ?? (isProduction ? '' : 'yonetim'),
+  /**
+   * `before`: yeni fotoğrafı onaylanana kadar yalnızca sahibi görür. `after`: hemen görünür, uygun bulunmazsa kaldırılır.
+   * İki durumda da her fotoğraf inceleme sırasına girer.
+   */
+  photoReview: (env.PHOTO_REVIEW === 'after' ? 'after' : 'before') as 'before' | 'after',
   uploadDir: resolve(env.UPLOAD_DIR ?? './uploads'),
   corsOrigins: list(env.CORS_ORIGINS),
   /** Kimlik belgesinin bizim uygulamamız için verildiğini doğrular. Boş olan giriş kapalıdır. */
@@ -33,3 +38,7 @@ export const config = {
     apiSecret: required('LIVEKIT_API_SECRET', 'secret'),
   },
 };
+
+if (env.PHOTO_REVIEW && !['before', 'after'].includes(env.PHOTO_REVIEW)) throw new Error('PHOTO_REVIEW yalnızca before ya da after olabilir');
+// Onaylayacak sayfa kapalıyken yeni gelen hiç kimse görünmezdi.
+if (config.photoReview === 'before' && !config.adminKey) throw new Error('Fotoğraf onayı için ADMIN_KEY gerekli. Onaysız göstermek için PHOTO_REVIEW=after ver.');
