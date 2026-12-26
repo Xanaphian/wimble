@@ -7,7 +7,8 @@ pg.types.setTypeParser(1082, (value) => value);
 // bigserial kimlikler güvenli tamsayı aralığında.
 pg.types.setTypeParser(20, Number);
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl });
+// Sorgularımız kısa; JIT derlemesi kazandırdığından çok daha uzun sürüyor.
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, onConnect: async (client) => void (await client.query('set jit = off')) });
 
 // Boştaki bağlantı koparsa (veritabanı yeniden başladı) süreç düşmesin; havuz yenisini açar.
 pool.on('error', (error) => console.error('veritabanı bağlantısı koptu:', error.message));
@@ -20,6 +21,12 @@ export async function rows<T>(db: Db, sql: string, params: unknown[] = []): Prom
 export async function one<T>(db: Db, sql: string, params: unknown[] = []): Promise<T | null> {
   return (await rows<T>(db, sql, params))[0] ?? null;
 }
+
+/**
+ * has_photo ile aynı koşul, sorgunun içine açılmış olarak. İşlev, listelenen herkes için ayrı bir sorgu çalıştırır;
+ * böyle yazılınca veritabanı önce ucuz koşullarla eler, fotoğrafa yalnızca kalanlar için bakar.
+ */
+export const SHOWS_FACE = (person: string) => `exists (select 1 from photos face where face.user_id = ${person} and face.shown)`;
 
 export async function transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
   const client = await pool.connect();

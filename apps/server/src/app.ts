@@ -26,7 +26,7 @@ import { appealRoutes, safetyRoutes } from './safety.ts';
 import { claimRoutes, selfieRoutes } from './verify.ts';
 import { voiceWebhook } from './voice.ts';
 
-export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; testPurchases?: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number; keys?: ProviderKeys }) {
+export async function buildApp(options: { sendCode: SendCode; revealCode: boolean; testPurchases?: boolean; logger?: boolean; rateLimit?: number; authRateLimit?: number; keys?: ProviderKeys; /** Süpürme ve sıralama işleri. `off`: hiç çalışmaz (hız ölçümü). `wait`: sunucu ilk turun bitmesini bekler (testler). */ background?: 'off' | 'wait' }) {
   const app = Fastify({ logger: options.logger ?? false, trustProxy: config.trustProxy });
 
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
@@ -138,15 +138,18 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
     });
   });
 
+  if (options.background === 'off') return app;
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
   const forget = () => Promise.all([forgetOldMatches(), forgetSignIns(), forgetRejectedPhotos()]).catch((error) => app.log.error(error));
   await forget();
-  const stopRanker = await startRanker((error) => app.log.error(error));
+  // Beklenmez: kalabalıkta ilk tur dakikalar sürer, sunucu o sırada kapalı kalmasın.
+  const ranker = startRanker((error) => app.log.error(error));
+  if (options.background === 'wait') await ranker.ready;
   const janitor = setInterval(forget, 3_600_000);
   app.addHook('onClose', async () => {
     clearInterval(janitor);
     stopKeeper();
-    stopRanker();
+    ranker.stop();
   });
   return app;
 }

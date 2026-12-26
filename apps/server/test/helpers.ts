@@ -15,7 +15,7 @@ const open: WebSocket[] = [];
 export function useApp(options: { keys?: ProviderKeys; testPurchases?: boolean; sendCode?: SendCode } = {}) {
   beforeAll(async () => {
     await migrate();
-    app = await buildApp({ sendCode: async () => {}, revealCode: true, rateLimit: 100_000, authRateLimit: 100_000, ...options });
+    app = await buildApp({ sendCode: async () => {}, revealCode: true, rateLimit: 100_000, authRateLimit: 100_000, background: 'wait', ...options });
     await app.listen({ port: 0 });
     port = (app.server.address() as { port: number }).port;
   });

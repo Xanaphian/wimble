@@ -344,11 +344,14 @@ export function roomRoutes(app: FastifyInstance) {
   app.get('/rooms', async (request) => {
     const list = await rows<RoomRow>(
       pool,
-      `select r.*, km_between(me.lat, me.lng, r.lat, r.lng) as km from rooms r, users me
-       where me.id = $1 and r.${OPEN.replace('and ', 'and r.')} and not is_blocked(me.id, r.owner_id)
+      // `apart`, is_blocked ile aynı koşul: engeller bir kez toplanır, her odadaki herkes için yeniden aranmaz.
+      `with apart as materialized (select blocked_id as id from blocks where blocker_id = $1 union all select blocker_id from blocks where blocked_id = $1)
+       select r.*, km_between(me.lat, me.lng, r.lat, r.lng) as km from rooms r join users o on o.id = r.owner_id, users me
+       where me.id = $1 and r.${OPEN.replace('and ', 'and r.')} and o.closed_at is null and r.owner_id not in (select id from apart)
          and (r.match_id is null or exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status = 'in'))
          and (r.crowd <> 'women' or me.gender = 'woman' or r.owner_id = me.id)
-         and not exists (select 1 from room_members rm where rm.room_id = r.id and rm.status = 'in' and is_blocked(rm.user_id, me.id))
+         and not exists (select 1 from room_members rm join users x on x.id = rm.user_id
+           where rm.room_id = r.id and rm.status = 'in' and (x.closed_at is not null or rm.user_id in (select id from apart)))
          and not exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = me.id and rm.status in ('removed', 'denied'))
        order by (r.owner_id = me.id) desc, km, r.created_at desc limit 100`,
       [request.userId]);

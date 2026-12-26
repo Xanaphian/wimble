@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "../../packages/rank/sim"]
+  "include": ["src", "test", "load", "../../packages/rank/sim"]
 }

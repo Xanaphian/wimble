@@ -57,6 +57,21 @@ npm run typecheck
 npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile değişir
 ```
 
+### Kalabalık denemesi
+
+`apps/server/load` yerel bir veritabanını uydurma kişilerle doldurur ve istekleri ölçer. Veritabanını ve klasörü silip yeniden kurar; bu yüzden adları `_load` ve `-load` ile bitmek zorundadır. Veritabanı kullanıcısı süper kullanıcı olmalı.
+
+```sh
+cd apps/server
+createdb wimble_load
+export DATABASE_URL=postgres://wimble:wimble@localhost:5432/wimble_load UPLOAD_DIR=/tmp/wimble-load
+node load/fill.ts 50000   # yaklaşık iki dakika
+node load/measure.ts      # istekler
+node load/jobs.ts         # arka plan işleri
+```
+
+Açık odaların süresi birkaç saatte dolar, sonra ölçmek için yeniden doldurmak gerekir. Çok satıra bakan bir sorguda `has_photo` ve `is_blocked` işlevleri her satır için ayrı bir sorgu çalıştırır; yerine `SHOWS_FACE` ve bir kez toplanan engel listesi kullanılır (`ranking.ts` içinde `GONE`).
+
 ## Yayına çıkmadan önce
 
 - **Apple ile giriş:** Apple Developer hesabında `app.wimble` kimliğine "Sign in with Apple" açılmalı, sunucuda `APPLE_CLIENT_IDS=app.wimble` olmalı. Yalnızca iPhone'da çalışır. Apple, hesap silinince Apple bağlantısının da iptal edilmesini ister; bu henüz yok.

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { NOTICE_KINDS, PAIR_TABLE, type NoticeKind, type NoticeSettings, type NoticeTarget } from '@wimble/shared';
 import { z } from 'zod';
 import { sessionOf } from './auth.ts';
-import { one, pool, rows, transaction } from './db.ts';
+import { one, pool, rows, SHOWS_FACE, transaction } from './db.ts';
 import { RECEIPT_LIMIT, SEND_LIMIT, type PushGateway, type PushMessage } from './expo.ts';
 
 /** Beğeniler tek tek değil, en çok bu kadar saatte bir toplu bildirilir. */
@@ -39,27 +39,31 @@ async function deliver(messages: PushMessage[]) {
     const part = messages.slice(i, i + SEND_LIMIT);
     if (!gateway) return;
     const tickets = await gateway.send(part);
+    const taken = tickets.flatMap((ticket, n) => (ticket.status === 'ok' ? [{ id: ticket.id, token: part[n]!.to }] : []));
+    if (taken.length) {
+      await pool.query('insert into push_tickets (id, token) select * from unnest($1::text[], $2::text[]) on conflict do nothing', [taken.map((t) => t.id), taken.map((t) => t.token)]);
+    }
     for (const [n, ticket] of tickets.entries()) {
       const token = part[n]!.to;
-      if (ticket.status === 'ok') await pool.query('insert into push_tickets (id, token) values ($1, $2) on conflict do nothing', [ticket.id, token]);
-      else if (isGone(ticket)) await forget(token);
+      if (ticket.status === 'ok') continue;
+      if (isGone(ticket)) await forget(token);
       else onError(new Error(`bildirim gitmedi: ${ticket.details?.error ?? ''} ${ticket.message ?? ''}`));
     }
   }
 }
 
-/** Kişinin açık oturumlu telefonlarına gidecek iletiler. Türü kapattıysa ya da hesabı kapalıysa boştur. */
-async function addressed(userId: string, kind: Kind, make: (showText: boolean) => Notice): Promise<PushMessage[]> {
-  const devices = await rows<{ token: string; push_text: boolean; unread: number }>(
+/** Kişilerin açık oturumlu telefonlarına gidecek iletiler. Türü kapatana ya da hesabı kapalı olana bir şey gitmez. */
+async function addressed(userIds: string[], kind: Kind, make: (showText: boolean, userId: string) => Notice): Promise<PushMessage[]> {
+  const devices = await rows<{ user_id: string; token: string; push_text: boolean; unread: number }>(
     pool,
-    `select d.token, u.push_text,
+    `select u.id as user_id, d.token, u.push_text,
        (select count(distinct x.match_id) from messages x join matches m on m.id = x.match_id
         where (m.a = u.id or m.b = u.id) and x.sender_id <> u.id and x.read_at is null
           and m.ended_at is null and m.farewell_by is distinct from u.id and not is_blocked(m.a, m.b)) as unread
      from devices d join sessions s on s.token_hash = d.session join users u on u.id = s.user_id
-     where u.id = $1 and s.expires_at > now() and u.closed_at is null and not $2 = any(u.push_off)`, [userId, kind]);
+     where u.id = any($1) and s.expires_at > now() and u.closed_at is null and not $2 = any(u.push_off)`, [userIds, kind]);
   return devices.map((device) => {
-    const { title, body, target, topic, ttl } = make(device.push_text);
+    const { title, body, target, topic, ttl } = make(device.push_text, device.user_id);
     const quiet = kind === 'like' || kind === 'account';
     return {
       to: device.token, title, body, data: target, channelId: kind, collapseId: topic, tag: topic, ttl,
@@ -71,7 +75,7 @@ async function addressed(userId: string, kind: Kind, make: (showText: boolean) =
 /** İsteği yapan kişi bildirimin gitmesini beklemez. */
 function tell(userId: string, kind: Kind, make: (showText: boolean) => Notice) {
   if (!gateway) return;
-  addressed(userId, kind, make).then(deliver).catch(onError);
+  addressed([userId], kind, make).then(deliver).catch(onError);
 }
 
 const nameOf = async (userId: string) => (await one<{ name: string }>(pool, 'select name from users where id = $1', [userId]))?.name;
@@ -152,24 +156,36 @@ export async function tellLikes(now = new Date()): Promise<void> {
   if (!gateway) return;
   const hour = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Istanbul' }).format(now));
   if (hour < DAY.from || hour >= DAY.to) return;
+  // Yeni beğeni ya son bildirimden sonra gelmiştir ya da önce gelmiş ama sahibinin fotoğrafı sonra onaylanmıştır. İkisi ayrı
+  // aranır ve `offset 0` kişi kişi bakılmasını sağlar; yoksa veritabanı her dakika bütün eski beğenileri gezerdi.
   // Sayılan beğeniler aynı sorguda bildirilmiş sayılır; iki sunucu aynı kişiye iki kez haber vermez.
   const due = await rows<{ id: string; n: number }>(
     pool,
-    `update users u set likes_told_at = now() - interval '1 minute' from (
-       select t.id, count(*) as n from users t join swipes s on s.to_id = t.id join users f on f.id = s.from_id
+    `with ready as materialized (
+       select t.id, t.likes_told_at as told from users t
        where t.likes_told_at <= now() - make_interval(hours => $1) and not 'like' = any(t.push_off)
-         and exists (select 1 from devices d join sessions x on x.token_hash = d.session where x.user_id = t.id)
-         and s.kind <> 'pass' and s.source = 'swipe' and greatest(s.created_at, f.seen_from) > t.likes_told_at and s.created_at <= now() - interval '1 minute'
-         and f.onboarded and has_photo(f.id) and not is_blocked(t.id, f.id)
-         and not exists (select 1 from swipes mine where mine.from_id = t.id and mine.to_id = f.id)
-       group by t.id limit 1000) x
+         and exists (select 1 from devices d join sessions x on x.token_hash = d.session where x.user_id = t.id)),
+     late as materialized (
+       select s.to_id, f.id as from_id, s.created_at, f.seen_from from users f cross join lateral (
+         select to_id, created_at from swipes where from_id = f.id and kind <> 'pass' and source = 'swipe'
+           and created_at < f.seen_from and created_at <= now() - interval '1 minute' offset 0) s
+       where f.seen_from > (select min(told) from ready)),
+     fresh as materialized (
+       select t.id, s.from_id from ready t cross join lateral (
+         select from_id from swipes where to_id = t.id and kind <> 'pass' and source = 'swipe'
+           and created_at > t.told and created_at <= now() - interval '1 minute' offset 0) s
+       union all
+       select t.id, l.from_id from late l join ready t on t.id = l.to_id and l.created_at <= t.told and l.seen_from > t.told)
+     update users u set likes_told_at = now() - interval '1 minute' from (
+       select l.id, count(*) as n from fresh l join users f on f.id = l.from_id
+       where f.onboarded and ${SHOWS_FACE('f.id')} and not is_blocked(l.id, f.id)
+         and not exists (select 1 from swipes mine where mine.from_id = l.id and mine.to_id = f.id)
+       group by l.id limit 1000) x
      where u.id = x.id and u.likes_told_at <= now() - make_interval(hours => $1) returning u.id, x.n`, [LIKES_EVERY_HOURS]);
-  const messages: PushMessage[] = [];
-  for (const { id, n } of due) {
-    messages.push(...await addressed(id, 'like', () => ({
-      title: 'Beğenenler', body: n > 1 ? `${n} kişi seni beğendi` : 'Biri seni beğendi', target: { to: 'likes' }, topic: 'like', ttl: 12 * 60 * MINUTE,
-    })));
-  }
+  const count = new Map(due.map((d) => [d.id, d.n]));
+  const messages = await addressed([...count.keys()], 'like', (_, id) => ({
+    title: 'Beğenenler', body: count.get(id)! > 1 ? `${count.get(id)} kişi seni beğendi` : 'Biri seni beğendi', target: { to: 'likes' }, topic: 'like', ttl: 12 * 60 * MINUTE,
+  }));
   await deliver(messages);
 }
 

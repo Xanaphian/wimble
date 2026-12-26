@@ -108,12 +108,15 @@ export async function loadMe(userId: string): Promise<Me> {
 const candidateColumns = `u.*, ${PHOTOS}, km_between(me.lat, me.lng, u.lat, u.lng) as km,
   exists (select 1 from swipes s where s.from_id = u.id and s.to_id = me.id and s.kind = 'super') and sees_liker(me.id, u.id) as super_liked_you`;
 
-export async function loadCandidate(viewerId: string, userId: string): Promise<Candidate | null> {
-  const row = await one<CandidateRow>(
+/** Kimliğe göre. Kaydını bitirmemiş, engelli ya da kapalı hesaplar listede olmaz. */
+export async function loadCandidates(viewerId: string, userIds: string[]): Promise<Map<string, Candidate>> {
+  if (!userIds.length) return new Map();
+  const list = await rows<CandidateRow>(
     pool, `select ${candidateColumns} from users u, users me
-           where me.id = $1 and u.id = $2 and u.onboarded and not is_blocked(me.id, u.id)`, [viewerId, userId]);
-  return row && toCandidate(row);
+           where me.id = $1 and u.id = any($2) and u.onboarded and not is_blocked(me.id, u.id)`, [viewerId, userIds]);
+  return new Map(list.map((row) => [row.id, toCandidate(row)]));
 }
+export const loadCandidate = async (viewerId: string, userId: string): Promise<Candidate | null> => (await loadCandidates(viewerId, [userId])).get(userId) ?? null;
 
 export function profileRoutes(app: FastifyInstance, options: { testPurchases?: boolean }) {
   /** Tek seferlik paket. Süre biter, hiçbir şey kendiliğinden yenilenmez. */
