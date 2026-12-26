@@ -80,9 +80,13 @@ export const profile = (over: object = {}) => ({
   ...over,
 });
 
+/** Kişinin bekleyen bütün fotoğrafları onaylanmış sayılır. */
+export const approve = (userId: string) => pool.query('update photos set shown = true, reviewed_at = now() where user_id = $1 and reviewed_at is null', [userId]);
+
 export async function person(name: string, over: object = {}) {
   const token = await login(nextPhone());
-  await uploadPhoto(token);
+  const uploaded = await uploadPhoto(token);
+  await approve(uploaded.body.id);
   const { status, body } = await call('PUT', '/me', token, profile({ name, ...over }));
   if (status !== 200) throw new Error(JSON.stringify(body));
   return { token, id: body.id as string, name };

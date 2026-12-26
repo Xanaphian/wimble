@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { completeness } from '@/features/completeness';
+import { photoNote } from '@/features/photoNote';
 import { useLift } from '@/features/deckTone';
 import { Progress } from '@/features/Progress';
 import { api, isDemo } from '@/lib/api';
@@ -81,6 +82,7 @@ export default function Profile() {
   const push = usePushState();
   const [past, setPast] = useState(false);
   const { percent, next } = completeness(me);
+  const note = photoNote(me);
   const { interestedIn, minAge, maxAge, maxKm } = me.filters;
   const who = interestedIn.length === GENDERS.length ? 'Herkes' : GENDERS.filter((g) => interestedIn.includes(g.id)).map((g) => g.plural).join(', ');
   return (
@@ -104,6 +106,11 @@ export default function Profile() {
             <Button title="Düzenle" icon={Pencil} height={52} style={{ flex: 1 }} onPress={() => router.push('/duzenle')} />
             <Button title="Önizle" kind="quiet" icon={Eye} height={52} style={{ flex: 1 }} onPress={() => router.push(`/kisi/${me.id}`)} />
           </View>
+          {note && (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/duzenle')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <Panel style={{ gap: 2 }}><Txt v="heading">{note.title}</Txt><Txt v="small" c={color.muted}>{note.text}</Txt></Panel>
+            </Pressable>
+          )}
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Profilin yüzde ${percent} dolu. ${next ?? ''}`} onPress={() => router.push('/duzenle')} style={({ pressed }) => ({ flex: 1.25, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               <Panel style={styles.tile}>
@@ -150,6 +157,7 @@ export default function Profile() {
               <Txt v="heading" style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>Yalnızca denemede</Txt>
               <Row icon={FastForward} label="6 saat ileri al" value="Beğenenler’de yeni hak gelir" onPress={() => attempt(async () => { await api.demo('saat'); toast('6 saat geçmiş sayıldı.'); })} />
               <Row icon={RotateCcw} label="Ücretsiz pakete dön" value="Wimble Plus’ı kapatır" onPress={() => attempt(async () => { await api.demo('normal'); toast('Ücretsiz paketteyiz.'); })} />
+              <Row icon={ImageUp} label="Kaldırılan fotoğrafı gör" value="Son fotoğrafın uygun bulunmamış sayılır" onPress={() => attempt(() => api.demo('foto'))} />
               <Row icon={UserX} label="Kapatılan hesap ekranını gör" value="İtiraz edince birazdan geri açılır" last onPress={() => attempt(() => api.demo('kapat'))} />
             </Panel>
           )}

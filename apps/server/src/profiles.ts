@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import {
   ageFrom, ANYWHERE, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
-  type Candidate, type Gender, type Intent, type Me, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
+  type Candidate, type Gender, type Intent, type Me, type MyPhoto, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
 } from '@wimble/shared';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -50,7 +50,12 @@ type UserRow = {
 type CandidateRow = UserRow & { km: number; super_liked_you: boolean };
 
 const PHOTOS = `(select coalesce(json_agg(json_build_object('id', p.id, 'file', p.file) order by p.position), '[]')
-                 from photos p where p.user_id = u.id) as photos`;
+                 from photos p where p.user_id = u.id and p.shown) as photos`;
+/** Sahibi, bekleyen ve kaldırılan fotoğraflarını da durumlarıyla görür. */
+const OWN_PHOTOS = `(select coalesce(json_agg(json_build_object('id', p.id, 'file', p.file, 'rule', p.rejected_for,
+                       'status', case when p.rejected_for is not null then 'rejected' when p.shown then 'ok' else 'waiting' end)
+                       order by p.rejected_for is not null, p.position), '[]')
+                     from photos p where p.user_id = u.id) as photos`;
 
 export const photoUrl = (file: string) => `/photos/${file}`;
 const toPhotos = (row: UserRow): Photo[] => row.photos.map((p) => ({ id: p.id, url: photoUrl(p.file) }));
@@ -73,11 +78,14 @@ export async function superLikesLeft(db: Db, userId: string): Promise<number> {
 }
 
 export async function loadMe(userId: string): Promise<Me> {
-  type Row = UserRow & { shown: number; selfie: Me['selfie']; appeal: 'none' | 'waiting' | 'rejected' };
+  type Row = Omit<UserRow, 'photos'> & {
+    photos: (Pick<MyPhoto, 'id' | 'status' | 'rule'> & { file: string })[];
+    shown: number; selfie: Me['selfie']; appeal: 'none' | 'waiting' | 'rejected';
+  };
   // Kaydıran herkes profili görmüştür; ayrıca kimin baktığını tutmaya gerek kalmaz.
   const row = (await one<Row>(
     pool,
-    `select u.*, ${PHOTOS},
+    `select u.*, ${OWN_PHOTOS},
        (select count(*) from swipes s where s.to_id = u.id and s.source = 'swipe' and s.created_at > now() - interval '7 days') as shown,
        coalesce((select case when rejected_at is null then 'waiting' else 'rejected' end from selfies s where s.user_id = u.id), 'none') as selfie,
        coalesce((select case when decided_at is null then 'waiting' else 'rejected' end from appeals a
@@ -85,7 +93,8 @@ export async function loadMe(userId: string): Promise<Me> {
      from users u where id = $1`, [userId]))!;
   return {
     id: row.id, phone: row.phone, name: row.name, birthdate: row.birthdate, gender: row.gender, intent: row.intent,
-    bio: row.bio, prompts: row.prompts, interests: row.interests, district: row.district, photos: toPhotos(row),
+    bio: row.bio, prompts: row.prompts, interests: row.interests, district: row.district,
+    photos: row.photos.map((p) => ({ id: p.id, url: photoUrl(p.file), status: p.status, rule: p.rule })),
     onboarded: row.onboarded,
     filters: { minAge: row.min_age, maxAge: row.max_age, maxKm: row.max_km, interestedIn: row.interested_in },
     superLikesLeft: await superLikesLeft(pool, userId),
@@ -124,7 +133,7 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     if (ageFrom(input.birthdate) < LIMITS.minAge) throw new HttpError(403, 'Wimble 18 yaş ve üzeri için.');
     if (ageFrom(input.birthdate) > LIMITS.maxAge) throw new HttpError(400, 'Doğum tarihini kontrol et.');
     const me = await loadMe(request.userId);
-    if (me.photos.length === 0) throw new HttpError(400, 'En az bir fotoğraf ekle.');
+    if (!me.onboarded && !me.photos.some((p) => p.status !== 'rejected')) throw new HttpError(400, 'En az bir fotoğraf ekle.');
     if (me.onboarded && me.birthdate !== input.birthdate) throw new HttpError(400, 'Doğum tarihi sonradan değiştirilemez.');
     const place = DISTRICTS.find((d) => d.id === input.district)!;
     await pool.query(
@@ -173,9 +182,9 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     await writeFile(join(config.uploadDir, file), image);
     const saved = await transaction(async (db) => {
       await db.query('select 1 from users where id = $1 for update', [request.userId]);
-      const added = await one(db, `insert into photos (user_id, file, fingerprint, position)
-        select $1, $2, $4::bit(64), coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
-      [request.userId, file, LIMITS.maxPhotos, print]);
+      const added = await one(db, `insert into photos (user_id, file, fingerprint, shown, position)
+        select $1, $2, $4::bit(64), $5, coalesce(max(position) + 1, 0) from photos where user_id = $1 having count(*) < $3 returning id`,
+      [request.userId, file, LIMITS.maxPhotos, print, config.photoReview === 'after']);
       // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
       if (added) await db.query('update users set verified_at = null where id = $1', [request.userId]);
       return added;
@@ -190,8 +199,11 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
   app.delete<{ Params: { id: string } }>('/me/photos/:id', async (request) => {
     const removed = await transaction(async (db) => {
       const user = await one<{ onboarded: boolean }>(db, 'select onboarded from users where id = $1 for update', [request.userId]);
-      const count = await one<{ n: number }>(db, 'select count(*) as n from photos where user_id = $1', [request.userId]);
-      if (user!.onboarded && count!.n <= 1) throw new HttpError(400, 'Profilinde en az bir fotoğraf kalmalı.');
+      // Kaldırılmış fotoğraf her zaman silinebilir, geride kalanlardan da sayılmaz.
+      const last = await one(
+        db, `select 1 from photos p where p.id = $1 and p.user_id = $2 and p.rejected_for is null
+               and not exists (select 1 from photos o where o.user_id = $2 and o.id <> $1 and o.rejected_for is null)`, [request.params.id, request.userId]);
+      if (user!.onboarded && last) throw new HttpError(400, 'Profilinde en az bir fotoğraf kalmalı.');
       return one<{ file: string }>(db, 'delete from photos where id = $1 and user_id = $2 returning file', [request.params.id, request.userId]);
     });
     if (removed) await unlink(join(config.uploadDir, removed.file)).catch(() => {});

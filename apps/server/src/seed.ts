@@ -29,7 +29,7 @@ for (const [i, p] of PEOPLE.entries()) {
   for (const n of [1, 2]) {
     const file = photoFile(randomUUID(), p.hue);
     await copyFile(new URL(`${p.photo}-${n}.jpg`, photos), join(config.uploadDir, file));
-    await pool.query('insert into photos (user_id, file, position) values ($1, $2, $3)', [user!.id, file, n]);
+    await pool.query('insert into photos (user_id, file, position, shown, reviewed_at) values ($1, $2, $3, true, now())', [user!.id, file, n]);
   }
 }
 

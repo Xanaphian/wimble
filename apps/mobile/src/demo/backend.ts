@@ -4,7 +4,7 @@ import { PEOPLE, PREVIEWS, ROOMS } from '@wimble/demo';
 import { completeness, DEFAULTS, featuresOf, fit, pairScore, PERSONAL_FREEDOM, rankDeck, rankRooms, type Mind, type Rival, type Sitter } from '@wimble/rank';
 import {
   ageFrom, ANYWHERE, DECK, DISTANCES, DISTRICTS, FAREWELLS, GENDERS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
-  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, type Widen, kmBetween,
+  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type MyPhoto, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, type Widen, kmBetween,
 } from '@wimble/shared';
 import type { VoiceIntro } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
@@ -38,7 +38,7 @@ let notices: NoticeSettings = { on: ['message', 'match', 'like', 'room'], showTe
 let me: Me = {
   id: 'ben', phone: '', name: 'Misafir', birthdate: '1998-04-02', gender: 'woman', intent: 'open', bio: 'Wimble’ı deniyorum.', prompts: [{ id: 'table', answer: 'Bu masaya seni ne getirdi?' }],
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
-  photos: [{ id: 'ben-0', url: demoPhotos('misafir', null)[0]! }],
+  photos: [{ id: 'ben-0', url: demoPhotos('misafir', null)[0]!, status: 'ok', rule: null }],
   filters: { minAge: 18, maxAge: 99, maxKm: 30, interestedIn: ['woman', 'man', 'nonbinary'] },
   voiceIntro: null,
   verified: false, shownThisWeek: 48, plusUntil: null, selfie: 'none', closed: null,
@@ -274,6 +274,7 @@ function route(method: string, path: string, body: any): unknown {
   if (area === 'demo') {
     if (id === 'saat') revealFrom -= STEP;
     if (id === 'kapat') me = { ...me, closed: { rule: 'spam', at: now(), appeal: 'none' } };
+    if (id === 'foto') me = { ...me, photos: me.photos.map((p, i) => (i === me.photos.length - 1 ? { ...p, status: 'rejected', rule: 'contact' } : p)) };
     if (id === 'normal') me = { ...me, plusUntil: null };
     emit({ type: id === 'saat' ? 'liked' : 'me' });
     return { ok: true };
@@ -305,12 +306,17 @@ function route(method: string, path: string, body: any): unknown {
     if (id === 'intro') return (me = { ...me, voiceIntro: method === 'DELETE' ? null : (body as VoiceIntro) });
     if (id === 'photos') {
       const photoId = action;
-      let photos: Photo[] = me.photos;
-      if (method === 'POST' && !photoId) photos = [...photos, { id: `ben-${counter++}`, url: URL.createObjectURL((body as FormData).get('file') as Blob) }];
+      let photos: MyPhoto[] = me.photos;
+      if (method === 'POST' && !photoId) {
+        const added = `ben-${counter++}`;
+        photos = [...photos, { id: added, url: URL.createObjectURL((body as FormData).get('file') as Blob), status: 'waiting', rule: null }];
+        soon(8, () => { me = { ...me, photos: me.photos.map((p) => (p.id === added && p.status === 'waiting' ? { ...p, status: 'ok' } : p)) }; emit({ type: 'me' }); });
+      }
       else if (method === 'DELETE') {
-        if (photos.length === 1) throw new ApiError(400, 'Profilinde en az bir fotoğraf kalmalı.');
+        if (!photos.some((p) => p.id !== photoId && p.status !== 'rejected') && photos.find((p) => p.id === photoId)?.status !== 'rejected') throw new ApiError(400, 'Profilinde en az bir fotoğraf kalmalı.');
         photos = photos.filter((p) => p.id !== photoId);
       } else photos = [...photos.filter((p) => p.id === photoId), ...photos.filter((p) => p.id !== photoId)];
+      photos = [...photos.filter((p) => p.status !== 'rejected'), ...photos.filter((p) => p.status === 'rejected')];
       return (me = { ...me, photos, verified: me.verified && (method !== 'POST' || !!photoId) });
     }
     if (method === 'PUT') me = { ...me, ...(body as ProfileInput) };

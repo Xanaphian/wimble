@@ -24,7 +24,7 @@ export async function loadMatches(viewerId: string, matchId: string | null = nul
   const list = await rows<Row>(
     pool,
     `select m.id, m.created_at, m.source, r.title as room_title, u.id as person_id, u.name, u.birthdate, u.district,
-       (select file from photos p where p.user_id = u.id order by position limit 1) as file,
+       (select file from photos p where p.user_id = u.id and p.shown order by position limit 1) as file,
        (select count(*) from messages x where x.match_id = m.id and x.sender_id <> $1 and x.read_at is null) as unread,
        (select row_to_json(x) from messages x where x.match_id = m.id order by x.id desc limit 1) as last,
        m.farewell_by is not null as farewell, t.id as table_id,
@@ -165,7 +165,7 @@ export function matchRoutes(app: FastifyInstance) {
     const list = await rows<{ id: string; ended_at: Date; person_id: string; name: string; file: string | null; reported: boolean }>(
       pool,
       `select m.id, coalesce(m.ended_at, m.farewell_at) as ended_at, u.id as person_id, u.name,
-         (select file from photos p where p.user_id = u.id order by position limit 1) as file,
+         (select file from photos p where p.user_id = u.id and p.shown order by position limit 1) as file,
          exists (select 1 from reports r where r.reporter_id = $1 and r.reported_id = u.id) as reported
        from matches m join users u on u.id = case when m.a = $1 then m.b else m.a end
        where (m.a = $1 or m.b = $1) and (m.ended_at is not null or m.farewell_by = $1)

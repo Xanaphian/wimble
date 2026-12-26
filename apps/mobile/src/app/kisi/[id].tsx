@@ -21,7 +21,7 @@ export default function Person() {
   const safety = useSafety();
   const { top } = useSafeAreaInsets();
   const isMe = id === me.id;
-  const [person, setPerson] = useState<Candidate | null>(isMe ? { ...me, age: ageFrom(me.birthdate!), distanceKm: 0, superLikedYou: false } : null);
+  const [person, setPerson] = useState<Candidate | null>(isMe ? { ...me, photos: me.photos.filter((p) => p.status !== 'rejected'), age: ageFrom(me.birthdate!), distanceKm: 0, superLikedYou: false } : null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!isMe) api.person(id).then(setPerson, (e) => setError(errorText(e)));

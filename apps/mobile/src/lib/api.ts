@@ -109,7 +109,7 @@ export const api = {
   appeal: (body: string) => request('POST', '/me/appeal', { body }),
   claimPhoto: (photo: PickedPhoto, contact: string, detail: string) => request('POST', '/photo-claims', photoForm(photo, { contact, detail })),
   /** Yalnızca önizlemede: zamanı ileri alır, hesabı kapatır, ücretsiz pakete döner. */
-  demo: (what: 'saat' | 'kapat' | 'normal') => request('POST', `/demo/${what}`),
+  demo: (what: 'saat' | 'kapat' | 'normal' | 'foto') => request('POST', `/demo/${what}`),
   /** Önizlemede sunucu yok, kayıt adresi olduğu gibi profile yazılır. */
   saveIntro: async (recording: VoiceIntro) => request<Me>('POST', '/me/intro', isDemo ? recording : await introForm(recording.url)),
   removeIntro: () => request<Me>('DELETE', '/me/intro'),

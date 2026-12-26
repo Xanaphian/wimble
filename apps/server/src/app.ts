@@ -20,6 +20,7 @@ import { noticeRoutes } from './notices.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
 import { startRanker } from './ranking.ts';
+import { forgetRejectedPhotos } from './review.ts';
 import { roomRoutes, startRoomKeeper } from './rooms.ts';
 import { appealRoutes, safetyRoutes } from './safety.ts';
 import { claimRoutes, selfieRoutes } from './verify.ts';
@@ -132,7 +133,7 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   });
 
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
-  const forget = () => Promise.all([forgetOldMatches(), forgetSignIns()]).catch((error) => app.log.error(error));
+  const forget = () => Promise.all([forgetOldMatches(), forgetSignIns(), forgetRejectedPhotos()]).catch((error) => app.log.error(error));
   await forget();
   const stopRanker = await startRanker((error) => app.log.error(error));
   const janitor = setInterval(forget, 3_600_000);

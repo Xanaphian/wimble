@@ -230,6 +230,18 @@ export const ANYWHERE = 20_100;
 export const DISTANCES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500, 750, 1000, ANYWHERE] as const;
 export type DistrictId = (typeof DISTRICTS)[number]['id'];
 
+/** Bir fotoğrafın neden kaldırıldığı. Metni fotoğrafın sahibi okur. */
+export const PHOTO_RULES = [
+  { id: 'nudity', label: 'Çıplaklık ya da cinsel içerik var' },
+  { id: 'violence', label: 'Şiddet ya da nefret içeriyor' },
+  { id: 'child', label: 'Fotoğrafta bir çocuk var' },
+  { id: 'someone_else', label: 'Başka birine ait görünüyor' },
+  { id: 'contact', label: 'Telefon, kullanıcı adı ya da reklam var' },
+] as const;
+export type PhotoRuleId = (typeof PHOTO_RULES)[number]['id'];
+/** Kaldırılan fotoğrafı sahibi bu kadar gün daha görür, sonra silinir. */
+export const REJECTED_PHOTO_DAYS = 7;
+
 export const REPORT_REASONS = [
   { id: 'fake', label: 'Sahte profil ya da çalıntı fotoğraf' },
   { id: 'harassment', label: 'Taciz veya hakaret' },
@@ -306,6 +318,8 @@ export function normalizePhone(input: string): string | null {
 
 /** Adres, varsa fotoğrafın baskın rengini de taşır: `….h248.jpg`. */
 export type Photo = { id: string; url: string };
+/** Kendi fotoğrafın. Başkaları yalnızca `ok` olanları görür; `rule` yalnızca kaldırılanda doludur. */
+export type MyPhoto = Photo & { status: 'ok' | 'waiting' | 'rejected'; rule: PhotoRuleId | null };
 export type PromptAnswer = { id: PromptId; answer: string };
 
 export type VoiceIntro = { url: string; seconds: number };
@@ -347,7 +361,9 @@ export type Filters = { minAge: number; maxAge: number; maxKm: number; intereste
 /** Liste bitince: hangi filtre biraz açılırsa kaç kişi daha çıkar. */
 export type Widen = { filters: Filters; what: 'km' | 'age'; people: number };
 
-export type Me = Omit<PublicProfile, 'age'> & {
+export type Me = Omit<PublicProfile, 'age' | 'photos'> & {
+  /** Kaldırılanlar sonda gelir. */
+  photos: MyPhoto[];
   /** Apple ya da Google ile girenlerde boş olabilir. */
   phone: string | null;
   birthdate: string | null;
