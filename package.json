@@ -10,6 +10,7 @@
     "seed": "npm run seed -w @wimble/server",
     "app": "npm run start -w @wimble/mobile",
     "web": "npm run web -w @wimble/mobile",
+    "sim": "node packages/rank/sim/simulate.ts",
     "test": "npm test -w @wimble/server",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

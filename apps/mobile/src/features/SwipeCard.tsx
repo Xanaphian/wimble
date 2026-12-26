@@ -1,5 +1,5 @@
 import type { Candidate, SwipeKind } from '@wimble/shared';
-import { BadgeCheck, ChevronUp, Mic, Star, X } from '@/ui/icons';
+import { BadgeCheck, ChevronUp, Heart, Mic, Star, X } from '@/ui/icons';
 import { useId, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -63,6 +63,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive, lift = 0 }
               <Mic size={16} color="#fff" strokeWidth={2.6} /><Txt v="small" c="#fff">Şu an bir masada</Txt>
             </Pressable>
           )}
+          {person.why?.some((w) => w.kind === 'pick') && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Heart size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Günün eşleşmesi</Txt></View>}
           {person.superLikedYou && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Star size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Seni süper beğendi</Txt></View>}
         </View>
         <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>

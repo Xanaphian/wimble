@@ -1,9 +1,10 @@
 // Sunucusuz önizleme (EXPO_PUBLIC_DEMO=1). Sunucunun davranışını bellekte taklit eder, kişiler uydurmadır.
 // Kuralların asıl yeri sunucudur; burada yalnızca ekranların gezilebilmesi için gereken kadarı var.
 import { PEOPLE, PREVIEWS, ROOMS } from '@wimble/demo';
+import { completeness, DEFAULTS, featuresOf, fit, pairScore, PERSONAL_FREEDOM, rankDeck, rankRooms, type Mind, type Rival, type Sitter } from '@wimble/rank';
 import {
-  ageFrom, DISTRICTS, FAREWELLS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
-  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, kmBetween,
+  ageFrom, ANYWHERE, DECK, DISTANCES, DISTRICTS, FAREWELLS, GENDERS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
+  type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, type Widen, kmBetween,
 } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
 import { demoPhotos } from './photos';
@@ -75,6 +76,63 @@ const likesNow = (): Likes => {
   return { plus: !!me.plusUntil, reveals: revealsNow(), items: items.sort((a, b) => Number(b.open) - Number(a.open) || Number(b.kind === 'super') - Number(a.kind === 'super')) };
 };
 const hidden = new Set<string>();
+
+// Keşfet ve oda sırası sunucudaki algoritmanın aynısıdır, yalnızca özetler uydurmadır.
+const verdicts = new Map<string, boolean>();
+const tablemates = new Map<string, string>();
+let pick: string | null | undefined;
+const traits = (p: Candidate | Me, age: number) => ({
+  id: p.id, age, intent: p.intent, interests: p.interests, verified: p.verified, appeal: 0,
+  full: completeness({ photos: p.photos.length, bio: !!p.bio, prompts: p.prompts.length }),
+});
+function myMind(): Mind {
+  const mine = traits(me, ageFrom(me.birthdate!));
+  const samples = [...verdicts].map(([id, liked]) => ({ liked, weight: 1, x: featuresOf(mine, rivalOf(id), { km: rivalOf(id).km, met: tablemates.has(id) }) }));
+  return { ...mine, weights: samples.length < 3 ? null : fit(samples, DEFAULTS, PERSONAL_FREEDOM) };
+}
+function rivalOf(id: string): Rival {
+  const p = candidate(id);
+  const i = Number(id.slice(5));
+  return {
+    ...traits(p, p.age), weights: null, km: p.distanceKm, district: p.district, online: i % 3 === 0, idleDays: (i * 2) % 5, ageDays: i === 4 ? 2 : 90, seen: 60, doubt: 0.2, waiting: i * 2, weekly: 40,
+    reply: 0.6, care: 1, likedYou: superLikesYou.has(id) ? 'super' : likesYou.has(id) ? 'like' : null, known: likesYou.has(id) && seesLiker(id),
+    met: tablemates.has(id), room: tablemates.get(id) ?? null, pick: id === pick, again: false,
+  };
+}
+const eligible = (f: Me['filters']) => people.map((p) => candidate(p.id))
+  .filter((p) => !swiped.includes(p.id) && !hidden.has(p.id) && f.interestedIn.includes(p.gender) && p.age >= f.minAge && p.age <= f.maxAge && p.distanceKm <= f.maxKm);
+function deckNow(): Candidate[] {
+  const list = eligible(me.filters).map((p) => rivalOf(p.id));
+  const mine = myMind();
+  if (pick === undefined) {
+    const self = { ...mine, online: true, idleDays: 0, reply: 0.6, care: 1 };
+    pick = list.filter((p) => !p.likedYou).sort((a, b) => pairScore(self, b, {}) - pairScore(self, a, {}))[0]?.id ?? null;
+  }
+  return rankDeck(mine, list.map((p) => ({ ...p, pick: p.id === pick })), { day: new Date().toDateString(), swiped: verdicts.size, size: DECK.size })
+    .map(({ id, why }) => ({ ...candidate(id), why }));
+}
+function ordered(list: RoomSummary[]): RoomSummary[] {
+  const everyone = GENDERS.map((g) => g.id);
+  const wishes = { minAge: LIMITS.minAge, maxAge: LIMITS.maxAge, interestedIn: everyone };
+  const sitter = (id: string): Sitter => (id === me.id
+    ? { ...myMind(), gender: me.gender, ...me.filters, km: 0, met: false }
+    : { ...rivalOf(id), gender: candidate(id).gender, ...wishes });
+  const views = list.map((r) => ({
+    room: r, id: r.id, ownerId: r.ownerId, topic: r.topic, capacity: r.capacity, km: r.distanceKm, minutesOld: 60,
+    minutesLeft: (Date.parse(r.closesAt) - Date.now()) / 60_000, people: r.seats.map((s) => sitter(s.userId)),
+  }));
+  return rankRooms(sitter(me.id), views, { visits: {}, hour: new Date().getHours() }).map((v) => v.room);
+}
+function widenNow(): Widen | null {
+  const f = me.filters;
+  for (const maxKm of DISTANCES) {
+    const count = maxKm > f.maxKm ? eligible({ ...f, maxKm }).length : 0;
+    if (count >= 5 || (count && maxKm === ANYWHERE)) return { filters: { ...f, maxKm: DISTANCES.find((d) => eligible({ ...f, maxKm: d }).length === count)! }, what: 'km', people: count };
+  }
+  const aged = { ...f, minAge: Math.max(LIMITS.minAge, f.minAge - 3), maxAge: Math.min(LIMITS.maxAge, f.maxAge + 3) };
+  const count = eligible(aged).length;
+  return count ? { filters: aged, what: 'age', people: count } : null;
+}
 const listeners = new Set<Handlers>();
 const emit = (event: ServerEvent) => listeners.forEach((l) => l.event(event));
 
@@ -107,6 +165,9 @@ function say(room: DemoRoom, sender: Seat | null, body: string) {
 }
 function sit(room: DemoRoom, id: string) {
   const person = seat(id, room.ownerId === id);
+  if (!room.pair && (id === me.id || room.seats.some((s) => s.userId === me.id))) {
+    for (const s of [...room.seats, person]) if (s.userId !== me.id) tablemates.set(s.userId, room.title);
+  }
   room.seats = [...room.seats, person];
   say(room, null, `${person.name} masaya oturdu`);
   emit({ type: 'room', roomId: room.id });
@@ -249,10 +310,7 @@ function route(method: string, path: string, body: any): unknown {
   }
   if (area === 'auth') return { ok: true };
   if (area === 'discover') {
-    const f = me.filters;
-    return people.map((p) => candidate(p.id))
-      .filter((p) => !swiped.includes(p.id) && !hidden.has(p.id) && f.interestedIn.includes(p.gender) && p.age >= f.minAge && p.age <= f.maxAge && p.distanceKm <= f.maxKm)
-      .sort((a, b) => Number(b.superLikedYou) - Number(a.superLikedYou));
+    return id === 'widen' ? { widen: widenNow() } : deckNow();
   }
   if (area === 'people') return candidate(id!);
   if (area === 'swipes') {
@@ -260,11 +318,13 @@ function route(method: string, path: string, body: any): unknown {
       const last = swiped.at(-1);
       if (!last || last !== body?.userId || matches.some((m) => m.person.id === last)) throw new ApiError(409, 'Geri alınacak bir kaydırma yok.');
       swiped = swiped.slice(0, -1);
+      verdicts.delete(last);
       if (superSwiped.delete(last)) me = { ...me, superLikesLeft: me.superLikesLeft + 1 };
       return { person: hidden.has(last) ? null : candidate(last), superLikesLeft: me.superLikesLeft };
     }
     swiped = [...swiped, body.userId];
     if (body.kind === 'super') superSwiped.add(body.userId);
+    verdicts.set(body.userId, body.kind !== 'pass');
     return body.kind === 'pass' ? { match: null, superLikesLeft: me.superLikesLeft } : like(body.userId, body.kind);
   }
   if (area === 'blocks' || area === 'reports') {
@@ -312,7 +372,7 @@ function route(method: string, path: string, body: any): unknown {
   // Odalar
   const summary = (r: DemoRoom): RoomSummary => ({ ...r, distanceKm: kmBetween(me.district, r.district), mine: r.asked ? 'pending' : r.entry === 'approval' && r.approved ? 'approved' : null });
   if (!id) {
-    if (method === 'GET') return rooms.filter((r) => (!r.pair || r.seats.some((s) => s.userId === me.id)) && !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary).sort((a, b) => Number(b.ownerId === me.id) - Number(a.ownerId === me.id) || a.distanceKm - b.distanceKm);
+    if (method === 'GET') return ordered(rooms.filter((r) => (!r.pair || r.seats.some((s) => s.userId === me.id)) && !hidden.has(r.ownerId) && !r.seats.some((s) => hidden.has(s.userId))).map(summary));
     if (rooms.some((r) => r.ownerId === me.id && !r.pair)) throw new ApiError(409, 'Zaten açık bir odan var. Yenisi için önce onu kapat.');
     const room: DemoRoom = {
       ...(body as NewRoom), id: `oda-${counter++}`, distanceKm: 0, closesAt: new Date(Date.now() + ROOM_RULES.lifetimeHours * 3_600_000).toISOString(),

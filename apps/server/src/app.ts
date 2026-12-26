@@ -17,6 +17,7 @@ import { adminRoutes } from './admin.ts';
 import { likeRoutes } from './likes.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
+import { startRanker } from './ranking.ts';
 import { roomRoutes, startRoomKeeper } from './rooms.ts';
 import { appealRoutes, safetyRoutes } from './safety.ts';
 import { claimRoutes, selfieRoutes } from './verify.ts';
@@ -82,6 +83,8 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
       if (socket.readyState !== socket.OPEN) return;
       if (!userId) return socket.close(4001, 'bad token');
       hub.add(userId, socket);
+      // Yalnızca odalarda ya da mesajlarda vakit geçiren kişi de etkin sayılsın.
+      pool.query('update users set last_active_at = now() where id = $1', [userId]).catch((error) => app.log.error(error));
       socket.send(JSON.stringify({ type: 'ready' }));
     });
     // Sessizce kopan bağlantıları (tünel, uçak modu) fark etmek için.
@@ -126,10 +129,12 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
   const stopKeeper = await startRoomKeeper((error) => app.log.error(error));
   const forget = () => Promise.all([forgetOldMatches(), forgetSignIns()]).catch((error) => app.log.error(error));
   await forget();
+  const stopRanker = await startRanker((error) => app.log.error(error));
   const janitor = setInterval(forget, 3_600_000);
   app.addHook('onClose', async () => {
     clearInterval(janitor);
     stopKeeper();
+    stopRanker();
   });
   return app;
 }

@@ -44,5 +44,5 @@ export function Composer({ onSend, live, placeholder, value, onChange, ref }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
-  input: { ...type.body, flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  input: { ...type.body, flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', fieldSizing: 'content' } as object) : null) },
 });

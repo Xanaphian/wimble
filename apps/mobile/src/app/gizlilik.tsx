@@ -4,6 +4,7 @@ export default function Privacy() {
   return (
     <Legal title="Gizlilik Politikası" sections={[
       ['Hangi bilgileri tutuyoruz?', 'Giriş için telefon numaranı ya da Apple veya Google hesabının kimlik numarasını, ayrıca profiline yazdıklarını, fotoğraflarını, beğenilerini ve mesajlarını tutuyoruz. Apple veya Google’dan adını ya da e-postanı kaydetmiyoruz.'],
+      ['Öneriler', 'Keşfet sırasını kaydırmalarından, profilinden ve gelen mesajlara yanıt verip vermediğinden hesaplıyoruz. Bu hesap hesabın silinince silinir. Mesajlarının içeriğine bakmıyoruz.'],
       ['Konum', 'Telefonunun konumunu almıyoruz. Uzaklık, seçtiğin semtin ya da şehrin merkezinden hesaplanır.'],
       ['Ses', 'Odalardaki ve iki kişilik masalardaki sesi kaydetmiyoruz. Odaya yazılanlar, şikâyetler incelenebilsin diye oda kapandıktan sonra da saklanır.'],
       ['Biten sohbetler', 'Eşleşme kaldırılınca sohbet iki taraftan da kalkar. Şikâyet edilebilmesi için bizde 30 gün daha durur, sonra silinir.'],

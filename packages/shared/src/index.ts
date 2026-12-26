@@ -29,6 +29,15 @@ export const PAIR_TABLE = {
   perDay: 5,
 } as const;
 
+/** Keşfet kuralları. Sıralamanın kendisi packages/rank içindedir. */
+export const DECK = {
+  size: 20,
+  /** Geçilen kişi bu kadar gün sonra, yeni kimse kalmadıysa bir kez daha çıkabilir. */
+  retryDays: 30,
+  /** Günün eşleşmesi bu saatte yenilenir (İstanbul). */
+  dayStartsAt: 4,
+} as const;
+
 /** Biten sohbet bu kadar gün daha şikâyet edilebilir, sonra silinir. */
 export const EVIDENCE_DAYS = 30;
 
@@ -311,8 +320,19 @@ export type PublicProfile = {
   /** Selfie'si bir insan tarafından fotoğraflarıyla karşılaştırıldı. */
   verified: boolean;
 };
+/** Keşfet'te bir kişinin neden çıktığı. Gizli beğeniler burada hiçbir zaman yer almaz. */
+export type Why =
+  | { kind: 'pick' }
+  | { kind: 'met'; room: string | null }
+  | { kind: 'common'; interests: string[] }
+  | { kind: 'intent'; intent: Intent }
+  | { kind: 'taste'; interest: string }
+  | { kind: 'new' } | { kind: 'again' };
+
 export type Candidate = PublicProfile & {
   distanceKm: number;
+  /** Yalnızca Keşfet listesinde dolu gelir. */
+  why?: Why[];
   /** Yalnızca bu beğeniyi görmeye hakkın varsa doğru gelir. */
   superLikedYou: boolean;
   /** Sesli tanıtımın süresi. Kaydı ve sunucusu henüz yok, yalnızca önizleme doldurur; boşsa düğme çıkmaz. */
@@ -320,6 +340,9 @@ export type Candidate = PublicProfile & {
 };
 
 export type Filters = { minAge: number; maxAge: number; maxKm: number; interestedIn: Gender[] };
+
+/** Liste bitince: hangi filtre biraz açılırsa kaç kişi daha çıkar. */
+export type Widen = { filters: Filters; what: 'km' | 'age'; people: number };
 
 export type Me = Omit<PublicProfile, 'age'> & {
   /** Apple ya da Google ile girenlerde boş olabilir. */

@@ -45,7 +45,7 @@ describe('keşfet', () => {
     for (const o of others.slice(0, 3)) expect((await swipe(me.token, o.id, 'super')).status).toBe(200);
     expect((await swipe(me.token, others[3]!.id, 'super')).status).toBe(429);
     const list = (await call('GET', '/discover', others[0]!.token)).body;
-    expect(list[0].name).toBe('Ben');
+    expect(names(list)).toContain('Ben');
     expect(list.every((p: { superLikedYou: boolean }) => !p.superLikedYou)).toBe(true);
   });
 });

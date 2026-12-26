@@ -7,6 +7,7 @@ Kaydırarak ya da bir masaya oturup konuşarak tanışılan flört uygulaması. 
 | `apps/mobile` | iOS, Android ve web uygulaması (Expo, React Native) |
 | `apps/server` | API ve canlı bağlantı (Fastify, WebSocket, PostgreSQL) |
 | `packages/shared` | Ortak kurallar, listeler ve API tipleri |
+| `packages/rank` | Eşleştirme algoritması: Keşfet sırası, günün eşleşmesi, oda sırası |
 | `packages/demo` | Uydurma kişiler, yapay zekâ üretimi yüzler ve odalar |
 
 Oda kuralları (kişi sayısı, süre) tek yerde: `packages/shared/src/index.ts` içindeki `ROOM_RULES`. Beğenenleri açma hakkı `REVEAL`, iki kişilik masa `PAIR_TABLE`, paketler `PLUS_PACKS`.
@@ -33,6 +34,17 @@ Sesli odalar yerel kod kullandığı için Expo Go yetmez, geliştirme derlemesi
 ### Sunucusuz önizleme
 
 `node build-preview.mjs onizleme.html` (`apps/mobile` içinde) her şeyi tek HTML dosyasına koyar. Kişiler uydurmadır, ses ve başkalarının kamerası yalnızca canlandırılır.
+
+## Eşleştirme algoritması
+
+Keşfet'te kişi, ikinizin de beğenip konuşma ihtimaline göre sıralanır: senin onu beğenme olasılığın × onun seni beğenme olasılığı × etkin olması × yanıt vermesi × biriken beğenilerinin azlığı.
+
+- **Hesap** `packages/rank` içinde, veritabanı bilmez. Başlangıç ağırlıkları (`DEFAULTS`) ölçüm değil tahmindir; 2.000 kaydırma birikince sunucu her gün gerçek verilerden yenisini hesaplar ve yalnızca daha iyi tahmin ediyorsa kullanır.
+- **Veri** `apps/server/src/ranking.ts` içinde. Özetler 5 dakikada bir, günün eşleşmesi her sabah 04.00'te (İstanbul) yenilenir.
+- **Gizlilik:** kilitli beğeni ve odadan gelen beğeni sırayı biraz etkiler ama ne listede ne de "Neden karşında?" yazısında belli olur. Cinsiyet eğilimi, semt adı, fotoğraf içeriği, mesaj içeriği ve ödeme sıralamaya girmez.
+- **Deneme:** `npm run sim` uydurma bir şehirde eski ve yeni sırayı karşılaştırır. Ağırlık değiştirmeden önce ve sonra çalıştır. `OFF=ogrenme` gibi bir değerle tek bir parçanın etkisi ölçülür.
+- **Karne:** `/yonetim` sayfasının altında haftalık beğeni, eşleşme ve sohbet oranları durur. Asıl ölçü iki tarafın da yazdığı eşleşmelerdir.
+- Kullanıcıya anlatımı `apps/mobile/src/app/siralama.tsx`; algoritma değişirse o da değişmeli.
 
 ## Kontroller
 

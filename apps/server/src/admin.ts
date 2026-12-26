@@ -19,6 +19,35 @@ function keyOf(request: FastifyRequest): string {
 }
 const FACES = (user: string) => `(select coalesce(json_agg('/photos/' || p.file order by p.position), '[]') from photos p where p.user_id = ${user})`;
 
+/**
+ * Kimse şikâyet etmeden göze batan hesaplar. Yalnızca davranışa ve fotoğrafın parmak izine bakılır, mesajlar okunmaz.
+ * Hiçbir hesap kendiliğinden kapanmaz ya da gizlenmez; liste bir insanın bakması içindir.
+ */
+const suspects = () => rows(
+  pool,
+  `with signs as (
+     select p.user_id as id, 'twin' as sign, 3 as weight from photos p join photos q on q.fingerprint = p.fingerprint and q.user_id <> p.user_id
+     union select blocked_id, 'blocked', 2 from blocks where created_at > now() - interval '30 days' group by blocked_id having count(*) >= 3
+     union select reported_id, 'reported', 3 from reports where resolved_at is null and reported_id is not null group by reported_id having count(distinct reporter_id) >= 2
+     union select user_id, 'everyone', 1 from user_stats where weekly >= 200 and like_rate >= 0.95)
+   select u.id, u.name, ${FACES('u.id')} as photos, array_agg(s.sign order by s.weight desc) as signs, u.created_at as at
+   from signs s join users u on u.id = s.id
+   where u.closed_at is null and (u.checked_at is null or u.checked_at < now() - interval '30 days')
+   group by u.id order by sum(s.weight) desc, u.created_at desc limit 50`);
+
+/** Algoritmanın karnesi, bu hafta ve önceki hafta. Asıl ölçü iki tarafın da yazdığı sohbetlerdir. */
+const weeks = () => rows(
+  pool,
+  `select w, (select count(*) from swipes where source = 'swipe' and created_at between lo and hi) as swipes,
+     (select count(*) from swipes where source = 'swipe' and kind <> 'pass' and created_at between lo and hi) as likes,
+     (select count(*) from matches where created_at between lo and hi) as matches,
+     (select count(*) from matches m where created_at between lo and hi and (select count(distinct sender_id) from messages x where x.match_id = m.id) = 2) as talks,
+     (select count(*) from users u where onboarded and last_active_at >= lo and created_at < hi and not exists (
+        select 1 from swipes s where s.to_id = u.id and s.created_at between lo and hi)) as unseen,
+     (select count(*) from daily_pairs d where d.day between lo::date and hi::date) as pairs,
+     (select count(*) from daily_pairs d join matches m on m.a = d.a and m.b = d.b where d.day between lo::date and hi::date) as pair_matches
+   from generate_series(0, 1) w, lateral (select now() - make_interval(days => 7 * w + 7) as lo, now() - make_interval(days => 7 * w) as hi) t order by w`);
+
 /** Şikâyet, itiraz, selfie ve fotoğraf başvurularına bir insanın baktığı sayfa: /yonetim */
 export function adminRoutes(app: FastifyInstance) {
   if (!config.adminKey) return;
@@ -40,7 +69,12 @@ export function adminRoutes(app: FastifyInstance) {
         `select r.id, r.reason, r.note, r.created_at as at, r.evidence, a.name as reporter, r.reported_id as user_id, b.name, ${FACES('r.reported_id')} as photos,
            b.closed_at is not null as closed, (select count(*) from reports x where x.reported_id = r.reported_id) as total
          from reports r left join users a on a.id = r.reporter_id left join users b on b.id = r.reported_id
-         where r.resolved_at is null order by r.created_at limit 50`),
+         where r.resolved_at is null
+         -- Önce çocuk güvenliği, sonra birden çok kişinin şikâyet ettiği hesaplar.
+         order by (r.reason = 'underage') desc,
+           (select count(distinct x.reporter_id) from reports x where x.reported_id = r.reported_id and x.resolved_at is null) desc, r.created_at limit 50`),
+      suspects: await suspects(),
+      weeks: await weeks(),
       appeals: await rows(
         pool,
         `select a.id, a.body, a.created_at as at, u.name, u.closed_reason as reason, u.closed_at, ${FACES('u.id')} as photos,
@@ -76,6 +110,13 @@ export function adminRoutes(app: FastifyInstance) {
       } else {
         await pool.query(`update reports set resolved_at = now(), outcome = 'dismissed' where id = $1`, [request.params.id]);
       }
+      return { ok: true };
+    });
+
+    admin.post<Id>('/yonetim/supheli/:id', async (request) => {
+      const { close, rule } = z.object({ close: z.boolean(), rule: reasonId.default('fake') }).parse(request.body);
+      if (close) await closeAccount(request.params.id, rule);
+      else await pool.query('update users set checked_at = now() where id = $1', [request.params.id]);
       return { ok: true };
     });
 

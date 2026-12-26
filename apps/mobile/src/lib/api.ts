@@ -1,6 +1,6 @@
 import type {
   Candidate, Crowd, EndedMatch, FarewellId, JoinResult, LikeItem, Likes, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
-  DistrictId, PlusPackId, PoseId, Reveals, ServerEvent, SwipeKind, SwipeResult, VoiceGrant,
+  DistrictId, PlusPackId, PoseId, Reveals, ServerEvent, SwipeKind, SwipeResult, VoiceGrant, Widen,
 } from '@wimble/shared';
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
@@ -105,6 +105,7 @@ export const api = {
   makeFirstPhoto: (id: string) => request<Me>('POST', `/me/photos/${id}/first`),
 
   discover: () => request<Candidate[]>('GET', '/discover'),
+  widen: async () => (await request<{ widen: Widen | null }>('GET', '/discover/widen')).widen,
   person: (id: string) => request<Candidate>('GET', `/people/${id}`),
   swipe: (userId: string, kind: SwipeKind) => request<SwipeResult>('POST', '/swipes', { userId, kind }),
   undoSwipe: (userId: string) => request<{ person: Candidate | null; superLikesLeft: number }>('POST', '/swipes/undo', { userId }),

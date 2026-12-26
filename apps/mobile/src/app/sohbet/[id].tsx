@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarCheck, Ellipsis, Hand, HeartCrack, Mic, TriangleAler
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openersFor } from '@/features/openers';
 import { PromptCard } from '@/features/ProfileView';
 import { useSafety } from '@/features/useSafety';
 import { api, errorText } from '@/lib/api';
@@ -231,6 +232,13 @@ export default function Chat() {
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }}>
           {match && <Intro match={match} />}
           <Txt v="strong" center c={tone.muted}>Birine dokun, sözü oradan aç.</Txt>
+          {person && openersFor(me, person).map((o) => (
+            <Pressable key={o.interest} accessibilityRole="button" onPress={() => { setDraft(o.text); input.current?.focus(); }}
+              style={({ pressed }) => [styles.opener, { backgroundColor: alpha(tone.raised, 0.86), transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+              <Txt v="small" c={tone.accent}>{o.shared ? `${o.interest}, ikiniz de seviyorsunuz` : o.interest}</Txt>
+              <Txt v="strong" c={tone.ink}>{o.text}</Txt>
+            </Pressable>
+          ))}
           {person?.prompts.map((p) => (
             <Pressable key={p.id} accessibilityRole="button" onPress={() => { setDraft(`“${p.answer}” demişsin. `); input.current?.focus(); }} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               <PromptCard {...p} />
@@ -268,6 +276,7 @@ export default function Chat() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingBottom: 9 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  opener: { borderRadius: 22, paddingHorizontal: 18, paddingVertical: 14, gap: 3 },
   bubble: { maxWidth: '80%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 22 },
   warning: { flexDirection: 'row', gap: 9, maxWidth: '86%', paddingHorizontal: 6, paddingTop: 8 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 10 },

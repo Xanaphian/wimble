@@ -12,6 +12,7 @@ article{border-top:1px solid var(--line);padding:16px 0;display:grid;gap:10px}
 small,.muted{color:var(--muted)}
 button,select,input{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:transparent;color:inherit}
 button{cursor:pointer;font-weight:600}button.main{background:var(--ink);color:light-dark(#fff,#12151c)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 12px 8px 0;border-top:1px solid var(--line)}th{color:var(--muted);font-weight:500;border:0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 </style>
 <h1>Wimble yönetim</h1>
@@ -21,6 +22,9 @@ button{cursor:pointer;font-weight:600}button.main{background:var(--ink);color:li
 <script>
 const REASONS = { fake: 'Sahte profil', harassment: 'Taciz veya hakaret', nudity: 'Cinsel içerik', underage: '18 yaşından küçük', spam: 'Spam veya dolandırıcılık', other: 'Başka' };
 const POSES = { peace: 'İki parmak havada', ear: 'El kulakta', chin: 'El çenenin altında' };
+const SIGNS = { twin: 'Aynı fotoğraf başka bir hesapta da var', reported: 'En az iki kişi şikâyet etti', blocked: 'Son 30 günde en az üç kişi engelledi', everyone: 'Bir haftada en az 200 kişiye baktı, neredeyse hepsini beğendi' };
+const share = (a, b) => (b ? '%' + Math.round((100 * a) / b) : '–');
+const MEASURES = [['Kaydırma', (w) => w.swipes], ['Beğeni oranı', (w) => share(w.likes, w.swipes)], ['Eşleşme', (w) => w.matches], ['İki tarafın da yazdığı eşleşme', (w) => `${w.talks} (${share(w.talks, w.matches)})`], ['Kimseye gösterilmeyen etkin kişi', (w) => w.unseen], ['Günün eşleşmesinden çıkan eşleşme', (w) => `${w.pair_matches} / ${w.pairs}`]];
 const $ = (s) => document.querySelector(s);
 let key = sessionStorage.getItem('key') || '';
 // Kullanıcı yazıları hep düz yazı olarak eklenir, HTML olarak değil.
@@ -58,6 +62,13 @@ async function load() {
         el('div', { className: 'row' }, r.user_id && !r.closed ? rule : null, r.user_id && !r.closed ? act('Hesabı kapat', '/yonetim/sikayet/' + r.id, () => ({ close: true, rule: rule.value }), true) : null, act('Sorun yok', '/yonetim/sikayet/' + r.id, { close: false })),
       ];
     }),
+    section('Şüpheli hesaplar', d.suspects, (s) => {
+      const rule = el('select', { ariaLabel: 'Kural' }, ...Object.entries(REASONS).map(([value, text]) => el('option', { value, selected: value === 'fake' }, text)));
+      return [
+        el('h3', {}, s.name), el('small', {}, `${s.signs.map((x) => SIGNS[x]).join('. ')}. Hesap ${when(s.at)} tarihinde açıldı.`), faces(s.photos),
+        el('div', { className: 'row' }, rule, act('Hesabı kapat', '/yonetim/supheli/' + s.id, () => ({ close: true, rule: rule.value }), true), act('Sorun yok', '/yonetim/supheli/' + s.id, { close: false })),
+      ];
+    }),
     section('Fotoğraf başvuruları', d.claims, (c) => {
       const picks = c.people.map((p) => el('input', { type: 'checkbox', value: p.id }));
       return [
@@ -70,7 +81,9 @@ async function load() {
     section('Selfie onayı', d.selfies, (s) => [
       el('h3', {}, s.name), el('small', {}, `İstenen hareket: ${POSES[s.pose]}. Soldaki selfie, sağdakiler profil.`), el('div', { className: 'faces' }, secret(s.file), ...s.photos.map((src) => el('img', { src, alt: '' }))),
       el('div', { className: 'row' }, act('Aynı kişi', '/yonetim/selfie/' + s.id, { accept: true, file: s.file }, true), act('Onaylama', '/yonetim/selfie/' + s.id, { accept: false, file: s.file })),
-    ]));
+    ]),
+    el('section', {}, el('h2', {}, 'Eşleştirme karnesi'), el('table', {}, el('tr', {}, el('th'), el('th', {}, 'Son 7 gün'), el('th', {}, 'Önceki 7 gün')),
+      ...MEASURES.map(([name, read]) => el('tr', {}, el('td', {}, name), ...d.weeks.map((w) => el('td', {}, String(read(w)))))))));
 }
 const open = () => load().catch((e) => { sessionStorage.removeItem('key'); $('#login').hidden = false; $('#state').textContent = e.message; });
 $('#login').onsubmit = (e) => { e.preventDefault(); key = $('#key').value; sessionStorage.setItem('key', key); open(); };
