@@ -1,6 +1,6 @@
 import { ageFrom, ANYWHERE, DISTRICTS, GENDERS, labelOf, LIMITS } from '@wimble/shared';
 import { router, useIsFocused } from 'expo-router';
-import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
+import { BadgeCheck, ChevronRight, Eye, FastForward, Heart, ImageUp, LogOut, Mic, RotateCcw, Pencil, ScanFace, SlidersHorizontal, Star, Trash2, UserX, type LucideIcon } from '@/ui/icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -135,6 +135,7 @@ export default function Profile() {
             <Toggle label="Cam düğmeler" note="Deneme görünümü" on={glass} onChange={setGlass} />
           </Panel>
           <Panel style={styles.list}>
+            <Row icon={Mic} label="Sesli tanıtım" value={me.voiceIntro ? `${me.voiceIntro.seconds} saniye, profilinde` : 'Kendini sesinle anlat'} onPress={() => router.push('/ses')} />
             <Row icon={SlidersHorizontal} label="Kimi göreceğin" value={`${who}, ${minAge}–${maxAge} yaş, ${maxKm >= ANYWHERE ? 'her yer' : `${maxKm} km`}`} onPress={() => router.push('/suzgec')} />
             <Row icon={Heart} label="Wimble Plus" value={me.plusUntil ? `${longDate(me.plusUntil)} gününe kadar açık` : 'Seni beğenen herkesi gör'} onPress={() => router.push('/plus')} />
             <Row icon={BadgeCheck} label="Selfie doğrulama" value={me.verified ? 'Profilin onaylı' : me.selfie === 'waiting' ? 'İnceleniyor' : 'Profilindeki kişi olduğunu göster'} onPress={() => router.push('/selfie')} />
@@ -144,7 +145,7 @@ export default function Profile() {
             )}
             <Row icon={LogOut} label="Çıkış yap" onPress={() => sheet({ title: 'Çıkış yapılsın mı?', text: 'Profilin ve eşleşmelerin durur. Bir masadaysan kalkarsın.', actions: [{ label: 'Çıkış yap', onPress: signOut }] })} />
             <Row icon={Trash2} label="Hesabı sil" danger last onPress={() => sheet({
-              title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',
+              title: 'Hesabın silinsin mi?', text: 'Fotoğrafların, sesli tanıtımın, eşleşmelerin ve mesajların hemen silinir. Bu işlem geri alınamaz.',
               actions: [{ label: 'Hesabımı kalıcı olarak sil', danger: true, onPress: () => attempt(deleteAccount) }],
             })} />
           </Panel>

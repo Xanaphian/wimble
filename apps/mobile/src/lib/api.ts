@@ -2,6 +2,7 @@ import type {
   Candidate, Crowd, EndedMatch, FarewellId, JoinResult, LikeItem, Likes, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
   DistrictId, PlusPackId, PoseId, Reveals, ServerEvent, SwipeKind, SwipeResult, VoiceGrant,
 } from '@wimble/shared';
+import type { VoiceIntro } from '@wimble/shared';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type * as Passkeys from 'react-native-passkeys';
@@ -66,6 +67,13 @@ function photoForm(photo: PickedPhoto, fields: Record<string, string> = {}) {
   return form;
 }
 
+async function introForm(url: string) {
+  const form = new FormData();
+  if (Platform.OS === 'web') form.append('file', await (await fetch(url)).blob(), 'ses');
+  else form.append('file', { uri: url, name: 'ses.m4a', type: 'audio/mp4' } as unknown as Blob);
+  return form;
+}
+
 export const api = {
   requestCode: (phone: string) => request<{ sent: true; devCode?: string }>('POST', '/auth/code', { phone }),
   verifyCode: (phone: string, code: string) => request<{ token: string }>('POST', '/auth/verify', { phone, code }),
@@ -86,6 +94,9 @@ export const api = {
   claimPhoto: (photo: PickedPhoto, contact: string, detail: string) => request('POST', '/photo-claims', photoForm(photo, { contact, detail })),
   /** Yalnızca önizlemede: zamanı ileri alır, hesabı kapatır, ücretsiz pakete döner. */
   demo: (what: 'saat' | 'kapat' | 'normal') => request('POST', `/demo/${what}`),
+  /** Önizlemede sunucu yok, kayıt adresi olduğu gibi profile yazılır. */
+  saveIntro: async (recording: VoiceIntro) => request<Me>('POST', '/me/intro', isDemo ? recording : await introForm(recording.url)),
+  removeIntro: () => request<Me>('DELETE', '/me/intro'),
   removePhoto: (id: string) => request<Me>('DELETE', `/me/photos/${id}`),
   makeFirstPhoto: (id: string) => request<Me>('POST', `/me/photos/${id}/first`),
 

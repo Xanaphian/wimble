@@ -5,8 +5,10 @@ import {
   ageFrom, DISTRICTS, FAREWELLS, LIMITS, PAIR_TABLE, PLUS_PACKS, REVEAL, ROOM_RULES,
   type Candidate, type DistrictId, type EndedMatch, type LikeItem, type Likes, type MatchSummary, type Me, type Message, type Photo, type ProfileInput, type RoomDetail, type RoomMessage, type RoomSummary, type Seat, type ServerEvent, type SwipeResult, kmBetween,
 } from '@wimble/shared';
+import type { VoiceIntro } from '@wimble/shared';
 import { ApiError, type NewRoom } from '@/lib/api';
 import { demoPhotos } from './photos';
+import { demoIntro } from './speech';
 
 type Handlers = { event: (event: ServerEvent) => void; status: (online: boolean) => void };
 type DemoRoom = RoomDetail & { approved: boolean; removed: string[] };
@@ -18,7 +20,7 @@ let counter = 1;
 const people: Candidate[] = PEOPLE.map((p, i) => ({
   id: `kisi-${i}`, name: p.name, age: p.age, gender: p.gender, intent: p.intent, bio: p.bio, prompts: p.prompts, interests: p.interests, district: p.district,
   photos: demoPhotos(p.photo, p.hue).map((url, n) => ({ id: `foto-${i}-${n}`, url })),
-  distanceKm: 0, superLikedYou: false, verified: i % 3 === 0, voiceSeconds: 9 + (i * 5) % 8,
+  distanceKm: 0, superLikedYou: false, verified: i % 3 === 0, voiceIntro: demoIntro(i),
 }));
 /** Seni zaten beğenmiş olanlar: önizlemede eşleşme ekranı görülebilsin diye. */
 const likesYou = new Set(['kisi-2', 'kisi-0', 'kisi-3', 'kisi-7', 'kisi-5', 'kisi-8']);
@@ -35,6 +37,7 @@ let me: Me = {
   interests: ['Kahve', 'Konser', 'Yürüyüş'], district: 'kadikoy', onboarded: true, superLikesLeft: LIMITS.superLikesPerDay,
   photos: [{ id: 'ben-0', url: demoPhotos('misafir', null)[0]! }],
   filters: { minAge: 18, maxAge: 99, maxKm: 30, interestedIn: ['woman', 'man', 'nonbinary'] },
+  voiceIntro: null,
   verified: false, shownThisWeek: 48, plusUntil: null, selfie: 'none', closed: null,
 };
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -233,6 +236,7 @@ function route(method: string, path: string, body: any): unknown {
       soon(8, () => { me = { ...me, selfie: 'none', verified: true }; emit({ type: 'me' }); });
       return (me = { ...me, selfie: 'waiting' });
     }
+    if (id === 'intro') return (me = { ...me, voiceIntro: method === 'DELETE' ? null : (body as VoiceIntro) });
     if (id === 'photos') {
       const photoId = action;
       let photos: Photo[] = me.photos;

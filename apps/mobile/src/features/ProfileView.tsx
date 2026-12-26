@@ -13,6 +13,7 @@ import { StatusBar } from '@/ui/StatusBar';
 import { alpha, font, gutter, radius, relief, toneOf } from '@/ui/theme';
 import { Fade, ToneProvider, TopShade, useTone } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
+import { VoiceIntroRow } from './VoiceIntro';
 
 export const placeOf = (person: Pick<PublicProfile, 'district'>, km?: number) =>
   `${labelOf(DISTRICTS, person.district)}${km !== undefined && km >= 1 ? `, ${distance(km)}` : ''}`;
@@ -88,6 +89,7 @@ export function ProfileView({ person, km, onClose, onMore, actions }: { person: 
               <Fact wide label="Aradığı" value={labelOf(INTENTS, person.intent)} />
             </View>
             {!!person.bio && <Txt c={tone.ink} style={styles.bio}>{person.bio}</Txt>}
+            {person.voiceIntro && <VoiceIntroRow name={person.name} intro={person.voiceIntro} />}
             {firstPrompt && <Speech {...firstPrompt} photo={cover?.url ?? null} name={person.name} />}
             {interests.length > 0 && (
               <View style={{ gap: 12 }}>

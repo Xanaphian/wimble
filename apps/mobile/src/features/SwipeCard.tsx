@@ -65,7 +65,7 @@ export function CardFace({ person, room, onOpen, onRoom, interactive, lift = 0 }
           )}
           {person.superLikedYou && <View style={tag} pointerEvents="none">{cam && <Glass radius={22} tint={glassOverPhoto} />}<Star size={15} color="#fff" fill="#fff" /><Txt v="small" c="#fff">Seni süper beğendi</Txt></View>}
         </View>
-        <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} seconds={person.voiceSeconds} onOpen={onOpen} /></View>
+        <View style={[styles.voice, { bottom: base + 60 }]} pointerEvents="box-none"><VoiceIntro name={person.name} intro={person.voiceIntro} onOpen={onOpen} /></View>
         <Pressable onPress={onOpen} disabled={!interactive} accessibilityRole="button" accessibilityLabel={`${person.name}, ${person.age}. Profilin tamamını aç`} style={[styles.name, { bottom: base + 2 }]}>
           <Txt v="hero" c={tone.ink} numberOfLines={1} adjustsFontSizeToFit style={styles.big}>{person.name} <Txt v="hero" c={tone.ink} style={[styles.big, { fontFamily: font.body }]}>{person.age}</Txt></Txt>
           <View style={styles.place}>

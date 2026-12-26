@@ -32,6 +32,7 @@ const ask = async (path, body) => {
 };
 const when = (at) => new Date(at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
 const faces = (list) => el('div', { className: 'faces' }, ...list.map((src) => el('img', { src, alt: '' })));
+const voice = (src) => src && el('audio', { src, controls: true, preload: 'none', ariaLabel: 'Sesli tanıtım' });
 const secret = (file) => { const img = el('img', { alt: '' }); ask('/yonetim/dosya/' + file).then((r) => r.blob()).then((b) => { img.src = URL.createObjectURL(b); }, () => {}); return img; };
 const log = (list) => list.length ? el('div', { className: 'log' }, ...list.map((m) => el('p', { className: m.who }, el('small', {}, when(m.at) + (m.where === 'room' ? ', masada ' : ' ')), `${m.name}: ${m.body}`))) : el('small', {}, 'Yazışma yok.');
 const act = (label, path, body, main) => el('button', { className: main ? 'main' : '', onclick: async (e) => {
@@ -47,14 +48,14 @@ async function load() {
   $('main').replaceChildren(
     section('İtirazlar', d.appeals, (a) => [
       el('h3', {}, `${a.name}, ${REASONS[a.reason]}`), el('small', {}, `${when(a.closed_at)} tarihinde kapatıldı, ${when(a.at)} tarihinde itiraz etti`),
-      el('p', { style: 'margin:0' }, a.body || 'Açıklama yazmadı.'), faces(a.photos), ...a.reports.map((r) => log(r.evidence)),
+      el('p', { style: 'margin:0' }, a.body || 'Açıklama yazmadı.'), faces(a.photos), voice(a.intro), ...a.reports.map((r) => log(r.evidence)),
       el('div', { className: 'row' }, act('Hesabı geri aç', '/yonetim/itiraz/' + a.id, { accept: true }, true), act('Karar aynı kalsın', '/yonetim/itiraz/' + a.id, { accept: false })),
     ]),
     section('Şikâyetler', d.reports, (r) => {
       const rule = el('select', { ariaLabel: 'Kural' }, ...Object.entries(REASONS).map(([value, text]) => el('option', { value, selected: value === r.reason }, text)));
       return [
         el('h3', {}, `${r.name ?? 'Silinmiş hesap'}, ${REASONS[r.reason]}`), el('small', {}, `${r.reporter ?? 'Silinmiş hesap'} şikâyet etti, ${when(r.at)}. Bu kişi hakkında toplam ${r.total} şikâyet var.`),
-        r.note ? el('p', { style: 'margin:0' }, r.note) : null, faces(r.photos), log(r.evidence),
+        r.note ? el('p', { style: 'margin:0' }, r.note) : null, faces(r.photos), voice(r.intro), log(r.evidence),
         el('div', { className: 'row' }, r.user_id && !r.closed ? rule : null, r.user_id && !r.closed ? act('Hesabı kapat', '/yonetim/sikayet/' + r.id, () => ({ close: true, rule: rule.value }), true) : null, act('Sorun yok', '/yonetim/sikayet/' + r.id, { close: false })),
       ];
     }),
