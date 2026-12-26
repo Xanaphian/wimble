@@ -13,12 +13,12 @@ import { haptic } from '@/ui/haptics';
 import { MessageCircle } from '@/ui/icons';
 import { useOverlay } from '@/ui/Overlay';
 import { StatusBar } from '@/ui/StatusBar';
-import { toneOf } from '@/ui/theme';
+import { seaTone } from '@/ui/theme';
 import { ToneProvider } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
 import { MeetMap } from './MeetMap';
 
-/** Eşleşince ikinizin yeri haritada belirir ve birbirine bağlanır. */
+/** Eşleşince ikinizin yeri haritada belirir ve birbirine bağlanır. Renkler haritanınkidir, fotoğraftan gelmez. */
 export function MatchCelebration() {
   const { celebration, dismiss } = useInbox();
   const { me } = useSession();
@@ -34,7 +34,7 @@ export function MatchCelebration() {
   }, [id, clearToast]);
   if (!celebration || !me) return null;
   const { person, source, roomTitle } = celebration;
-  const tone = toneOf(person.photo);
+  const tone = seaTone();
   const place = labelOf(DISTRICTS, person.district);
   const where = person.district === me.district ? `İkiniz de ${bothIn(place)}.` : `${person.name} ${placeIn(place)}, sana ${Math.max(1, kmBetween(me.district, person.district))} km uzakta.`;
   const from = source === 'room' && roomTitle;
@@ -42,7 +42,7 @@ export function MatchCelebration() {
     <ToneProvider tone={tone}>
       <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: tone.ground }]} accessibilityViewIsModal>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <MeetMap key={id} width={Math.min(window.width, 480)} height={window.height - bottom - (from ? 296 : 246)} top={top} tone={tone}
+        <MeetMap key={id} width={Math.min(window.width, 480)} height={window.height} foot={bottom + (from ? 288 : 236)} top={top} tone={tone}
           me={{ photo: me.photos[0]?.url ?? null, name: me.name, district: me.district }} other={person} />
         <View style={[styles.foot, { paddingBottom: bottom + 14 }]}>
           <View style={{ gap: 6 }}>
@@ -60,4 +60,4 @@ export function MatchCelebration() {
   );
 }
 
-const styles = StyleSheet.create({ foot: { flex: 1, paddingHorizontal: 24, justifyContent: 'flex-end', gap: 20 } });
+const styles = StyleSheet.create({ foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, gap: 22 } });
