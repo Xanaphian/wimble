@@ -7,6 +7,7 @@ import { hub } from './hub.ts';
 import { notices } from './notices.ts';
 import { closePairTable, openPairTable } from './rooms.ts';
 import { loadCandidate, photoUrl, superLikesLeft } from './profiles.ts';
+import { couldMeet } from './ranking.ts';
 
 type MessageRow = { id: number; match_id: string; sender_id: string; body: string; created_at: Date; read_at: Date | null };
 const toMessage = (m: MessageRow): Message => ({
@@ -127,6 +128,7 @@ export async function endMatch(matchId: string, byId: string): Promise<void> {
 export async function forgetOldMatches(): Promise<void> {
   await pool.query(`update matches set ended_at = farewell_at where ended_at is null and farewell_at < now() - interval '7 days'`);
   await pool.query('delete from matches where ended_at < now() - make_interval(days => $1)', [EVIDENCE_DAYS]);
+  await pool.query(`delete from photo_claims where resolved_at < now() - make_interval(days => $1)`, [EVIDENCE_DAYS]);
   await pool.query(`update reports set evidence = '[]' where resolved_at < now() - interval '180 days' and evidence <> '[]'`);
 }
 
@@ -153,7 +155,8 @@ export function matchRoutes(app: FastifyInstance) {
       [request.userId, userId ?? null]);
     if (!undone) throw new HttpError(409, 'Geri alınacak bir kaydırma yok.');
     return {
-      person: await loadCandidate(request.userId, undone.to_id),
+      // Kimliği başka yerden (oda listesi, biten sohbet) bilinen birinin profili geçip geri alarak açılamaz.
+      person: await couldMeet(request.userId, undone.to_id) ? await loadCandidate(request.userId, undone.to_id) : null,
       superLikesLeft: await superLikesLeft(pool, request.userId),
     };
   });
@@ -165,7 +168,8 @@ export function matchRoutes(app: FastifyInstance) {
     const list = await rows<{ id: string; ended_at: Date; person_id: string; name: string; file: string | null; reported: boolean }>(
       pool,
       `select m.id, coalesce(m.ended_at, m.farewell_at) as ended_at, u.id as person_id, u.name,
-         (select file from photos p where p.user_id = u.id and p.shown order by position limit 1) as file,
+         -- Kim olduğunu hatırlatmaya yeter; ayrıldıktan sonra eklediği fotoğraflar gösterilmez.
+         (select file from photos p where p.user_id = u.id and p.shown and p.created_at <= coalesce(m.ended_at, m.farewell_at) order by position limit 1) as file,
          exists (select 1 from reports r where r.reporter_id = $1 and r.reported_id = u.id) as reported
        from matches m join users u on u.id = case when m.a = $1 then m.b else m.a end
        where (m.a = $1 or m.b = $1) and (m.ended_at is not null or m.farewell_by = $1)

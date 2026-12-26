@@ -7,7 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
-import { authRoutes, forgetSignIns, requireUser, userIdForToken, type SendCode } from './auth.ts';
+import { authRoutes, forgetSignIns, requireUser, sessionKey, userIdForToken, type SendCode } from './auth.ts';
 import { config, isProduction } from './config.ts';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -47,6 +47,10 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
     return reply.code(500).send({ error: 'Bir şey ters gitti. Birazdan yeniden dene.' });
   });
 
+  app.addHook('onRequest', async (_request, reply) => {
+    // Yüklenen dosya başka bir tür gibi açılmasın, sayfalarımız başka bir sitenin içine gömülmesin, adresleri başka siteye gitmesin.
+    reply.headers({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+  });
   await app.register(cors, {
     origin: config.corsOrigins.length ? config.corsOrigins : !isProduction,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -67,7 +71,8 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
     if (!/^[\w-]+(\.h\d{1,3})?\.jpg$/.test(file)) throw new HttpError(404, 'Fotoğraf bulunamadı.');
     const path = join(config.uploadDir, file);
     if (!(await stat(path).catch(() => null))) throw new HttpError(404, 'Fotoğraf bulunamadı.');
-    return reply.type('image/jpeg').header('cache-control', 'public, max-age=31536000, immutable').send(createReadStream(path));
+    // Silinen ya da kaldırılan fotoğraf ara sunucularda kalmasın diye "public" değil.
+    return reply.type('image/jpeg').header('cache-control', 'private, max-age=86400, immutable').send(createReadStream(path));
   });
 
   // Anahtar adres satırında (ve sunucu kayıtlarında) görünmesin diye ilk ileti olarak gelir.
@@ -76,16 +81,17 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
     const timeout = setTimeout(() => socket.close(4008, 'no token'), 10_000);
     socket.once('message', async (raw) => {
       clearTimeout(timeout);
+      const token = raw.toString();
       let userId: string | null;
       try {
-        userId = await userIdForToken(raw.toString());
+        userId = await userIdForToken(token);
       } catch (error) {
         app.log.error(error);
         return socket.close(1011, 'try again');
       }
       if (socket.readyState !== socket.OPEN) return;
       if (!userId) return socket.close(4001, 'bad token');
-      hub.add(userId, socket);
+      hub.add(userId, socket, sessionKey(token));
       // Yalnızca odalarda ya da mesajlarda vakit geçiren kişi de etkin sayılsın.
       pool.query('update users set last_active_at = now() where id = $1', [userId]).catch((error) => app.log.error(error));
       socket.send(JSON.stringify({ type: 'ready' }));

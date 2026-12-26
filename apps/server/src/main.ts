@@ -13,6 +13,7 @@ if (isProduction) {
 }
 
 await migrate();
-const app = await buildApp({ sendCode: logCode, revealCode: true, testPurchases: true, logger: true });
+// Kodu ekranda göstermek ve bedava paket yalnızca geliştirme içindir; yukarıdaki engel kalkınca da yayında açılmaz.
+const app = await buildApp({ sendCode: logCode, revealCode: !isProduction, testPurchases: !isProduction, logger: true });
 startNotices(expoGateway(config.expoAccessToken), (error) => app.log.error(error));
 await app.listen({ port: config.port, host: '0.0.0.0' });
