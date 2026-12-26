@@ -77,9 +77,9 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
           <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
             <Pressable accessibilityLabel="Kapat" style={styles.scrim} onPress={() => setSheet(null)} />
           </Animated.View>
-          <Animated.View entering={SlideInDown.duration(260)} exiting={SlideOutDown.duration(180)} style={[styles.sheet, { paddingBottom: bottom + 12 }]} accessibilityViewIsModal>
+          <Animated.View entering={SlideInDown.duration(260)} exiting={SlideOutDown.duration(180)} style={styles.sheet} accessibilityViewIsModal>
             {/* Küçük ekranda uzun liste taşmaz, kayar. */}
-            <ScrollView style={{ maxHeight: height - top - bottom - 72 }} bounces={false} keyboardShouldPersistTaps="handled">
+            <ScrollView style={{ maxHeight: height - top - 60 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: bottom + 12 }} bounces={false} keyboardShouldPersistTaps="handled">
             {sheet.header}
             {(sheet.title || sheet.text) && (
               <View style={{ paddingHorizontal: 8, paddingBottom: 10, gap: 5 }}>
@@ -123,7 +123,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
 
 const styles = themed(() => StyleSheet.create({
   scrim: { flex: 1, backgroundColor: 'rgba(6,8,12,0.62)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14, paddingTop: 20 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingTop: 20 },
   action: { minHeight: 54, borderRadius: radius.s, paddingHorizontal: 8, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionGlass: { borderRadius: 27, paddingHorizontal: 18, marginTop: 9 },
   cancel: { justifyContent: 'center', marginTop: 4 },
