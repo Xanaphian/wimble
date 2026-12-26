@@ -3,7 +3,8 @@ import type { WebSocket } from 'ws';
 
 // Canlı bağlantılar bu sürecin belleğinde durur. Birden fazla sunucu
 // çalıştırılacağı gün olaylar Redis ya da Postgres NOTIFY üzerinden dağıtılmalı.
-const sockets = new Map<string, Set<WebSocket>>();
+/** Kişinin bağlantıları ve her birinin hangi oturumla açıldığı. */
+const sockets = new Map<string, Map<WebSocket, string>>();
 let onOffline: (userId: string) => void = () => {};
 let onOnline: (userId: string) => void = () => {};
 
@@ -12,14 +13,14 @@ export const hub = {
     onOnline = handlers.online;
     onOffline = handlers.offline;
   },
-  add(userId: string, socket: WebSocket) {
-    const set = sockets.get(userId) ?? new Set();
-    set.add(socket);
-    sockets.set(userId, set);
+  add(userId: string, socket: WebSocket, session: string) {
+    const mine = sockets.get(userId) ?? new Map();
+    mine.set(socket, session);
+    sockets.set(userId, mine);
     onOnline(userId);
     socket.on('close', () => {
-      set.delete(socket);
-      if (set.size === 0 && sockets.get(userId) === set) {
+      mine.delete(socket);
+      if (mine.size === 0 && sockets.get(userId) === mine) {
         sockets.delete(userId);
         onOffline(userId);
       }
@@ -29,11 +30,11 @@ export const hub = {
   send(userIds: string | Iterable<string>, event: ServerEvent) {
     const payload = JSON.stringify(event);
     for (const id of typeof userIds === 'string' ? [userIds] : userIds) {
-      for (const socket of sockets.get(id) ?? []) socket.send(payload);
+      for (const socket of sockets.get(id)?.keys() ?? []) socket.send(payload);
     }
   },
-  /** Oturum kapanınca ya da hesap silinince. */
-  disconnect(userId: string) {
-    for (const socket of sockets.get(userId) ?? []) socket.close(4001, 'signed out');
+  /** Hesap silinince bütün bağlantılar, çıkış yapılınca yalnızca o oturumunkiler kapanır. */
+  disconnect(userId: string, session?: string) {
+    for (const [socket, opened] of sockets.get(userId) ?? []) if (!session || opened === session) socket.close(4001, 'signed out');
   },
 };

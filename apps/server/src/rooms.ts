@@ -58,10 +58,11 @@ async function announce(roomId: string, alsoTell: string[] = []) {
   hub.send(new Set([...(await occupantIds(roomId)), ...alsoTell]), { type: 'room', roomId });
 }
 
-async function post(roomId: string, sender: { id: string; name: string } | null, body: string): Promise<RoomMessage> {
+/** `aboutId`: odanın kendi yazdığı satırda adı geçen kişi. Hesabı silinince satır da silinir. */
+async function post(roomId: string, sender: { id: string; name: string } | null, body: string, aboutId: string | null = null): Promise<RoomMessage> {
   const message = toMessage((await one<RoomMessageRow>(
-    pool, 'insert into room_messages (room_id, sender_id, sender_name, body) values ($1, $2, $3, $4) returning *',
-    [roomId, sender?.id ?? null, sender?.name ?? '', body]))!);
+    pool, 'insert into room_messages (room_id, sender_id, sender_name, body, about_id) values ($1, $2, $3, $4, $5) returning *',
+    [roomId, sender?.id ?? null, sender?.name ?? '', body, aboutId]))!);
   hub.send(await occupantIds(roomId), { type: 'room_message', message });
   return message;
 }
@@ -94,7 +95,7 @@ async function leaveRoom(roomId: string, userId: string, reason: 'left' | 'remov
     [roomId, userId, reason]);
   if (!gone) return;
   hub.send(userId, { type: 'room_left', roomId, reason });
-  await post(roomId, null, reason === 'removed' ? `${gone.name} masadan çıkarıldı` : `${gone.name} masadan kalktı`);
+  await post(roomId, null, reason === 'removed' ? `${gone.name} masadan çıkarıldı` : `${gone.name} masadan kalktı`, userId);
   await announce(roomId);
   // En sonda: ses sunucusu yanıt vermezse masadakiler haberi beklemesin.
   await voice.remove(roomId, userId);
@@ -275,13 +276,13 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
       await closeRoom(previous.room_id);
     } else {
       hub.send(userId, { type: 'room_left', roomId: previous.room_id, reason: 'left' });
-      await post(previous.room_id, null, `${previous.name} masadan kalktı`);
+      await post(previous.room_id, null, `${previous.name} masadan kalktı`, userId);
       await announce(previous.room_id);
       await voice.remove(previous.room_id, userId);
     }
   }
   const user = await one<{ name: string }>(pool, 'select name from users where id = $1', [userId]);
-  await post(roomId, null, `${user!.name} masaya oturdu`);
+  await post(roomId, null, `${user!.name} masaya oturdu`, userId);
   await announce(roomId);
   return { status: 'in' };
 }

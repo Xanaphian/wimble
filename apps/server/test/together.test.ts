@@ -72,7 +72,7 @@ test('onay beklerken gönderilen beğeni, bildirimi onaydan sonra getirir', asyn
 
 test('çalıntı fotoğraf kaldırılınca asıl sahibi şüpheliler listesinde kalmaz', async () => {
   const face = await sharp({ create: { width: 60, height: 80, channels: 3, background: '#fff' } })
-    .composite([{ input: Buffer.from('<svg width="60" height="80"><circle cx="20" cy="30" r="18"/></svg>') }]).png().toBuffer();
+    .composite([{ input: { create: { width: 30, height: 36, channels: 3, background: '#000' } }, left: 5, top: 12 }]).png().toBuffer();
   const [ada, sahte] = [await person('Ada'), await person('Sahte')];
   const suspects = async () => (await admin('isler')).body.suspects.map((s: { name: string }) => s.name).sort();
   await pool.query('delete from photos where user_id = any($1)', [[ada.id, sahte.id]]);

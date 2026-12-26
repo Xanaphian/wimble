@@ -47,5 +47,7 @@ export const config = {
 };
 
 if (env.PHOTO_REVIEW && !['before', 'after'].includes(env.PHOTO_REVIEW)) throw new Error('PHOTO_REVIEW yalnızca before ya da after olabilir');
+// Sayfa herkese açık bir adreste durur; kısa anahtar denenerek bulunabilir.
+if (isProduction && config.adminKey && config.adminKey.length < 24) throw new Error('ADMIN_KEY en az 24 karakter olmalı.');
 // Onaylayacak sayfa kapalıyken yeni gelen hiç kimse görünmezdi.
 if (config.photoReview === 'before' && !config.adminKey) throw new Error('Fotoğraf onayı için ADMIN_KEY gerekli. Onaysız göstermek için PHOTO_REVIEW=after ver.');

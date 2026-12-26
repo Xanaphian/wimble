@@ -56,6 +56,16 @@ const OPEN_TO_ME = `me.id = $1 and u.onboarded and has_photo(u.id) and u.id <> m
     and s.kind = 'pass' and s.created_at > now() - make_interval(days => ${DECK.retryDays}))
   and not exists (select 1 from matches m where m.a = least(me.id, u.id) and m.b = greatest(me.id, u.id) and m.ended_at is null)
   and not exists (select 1 from parted x where x.a = least(me.id, u.id) and x.b = greatest(me.id, u.id))`;
+/**
+ * Bu kişi Keşfet'te karşıma çıkabilir miydi? Onun tercihlerine, engellere, ayrılığa ve fotoğrafına bakar. Kendi süzgecim
+ * sayılmaz, onu istediğim an değiştirebilirim. Beni geçmiş olması da sayılmaz: yanıt bunu ele verirdi.
+ */
+export const couldMeet = async (viewerId: string, userId: string): Promise<boolean> => !!(await one(
+  pool,
+  `select 1 from users me join users u on u.id = $2 where me.id = $1 and u.onboarded and has_photo(u.id) and not is_blocked(me.id, u.id)
+     and me.gender = any(u.interested_in) and ${AGED('me', 'u.min_age', 'u.max_age')}
+     and not exists (select 1 from parted x where x.a = least(me.id, u.id) and x.b = greatest(me.id, u.id))`, [viewerId, userId]));
+
 const MY_AGES = AGED('u', 'me.min_age', 'me.max_age');
 const MY_REACH = `(me.max_km >= ${ANYWHERE} or km_between(me.lat, me.lng, u.lat, u.lng) <= me.max_km)`;
 

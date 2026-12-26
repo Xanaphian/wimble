@@ -6,13 +6,13 @@ import {
   ageFrom, ANYWHERE, DISTRICTS, GENDERS, INTENTS, INTERESTS, LIMITS, PLUS_PACKS, PROMPTS,
   type Candidate, type Gender, type Intent, type Me, type MyPhoto, type Photo, type PlusPackId, type PromptAnswer, type PublicProfile, type DistrictId, type ReportReason,
 } from '@wimble/shared';
-import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from './config.ts';
 import { dropIntro, toIntro, type IntroRow } from './intro.ts';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { toJpeg } from './image.ts';
 import { deckOf, widenFor } from './ranking.ts';
 import { dropSelfie } from './verify.ts';
 import { closeOwnRoom, leaveCurrentRoom, withdrawRequests } from './rooms.ts';
@@ -157,6 +157,8 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     await dropSelfie(request.userId);
     await dropIntro(request.userId);
     await pool.query('delete from room_messages where sender_id = $1', [request.userId]);
+    // Numaranın giriş kaydı da gider. Numarasını kapatanınki durur, yoksa ona yeniden kod gönderilirdi.
+    await pool.query('delete from login_codes where stopped_at is null and phone = (select phone from users where id = $1)', [request.userId]);
     await pool.query('delete from users where id = $1', [request.userId]);
     for (const m of partners) hub.send(m.other, { type: 'unmatch', matchId: m.id });
     hub.disconnect(request.userId);
@@ -169,14 +171,7 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     if (!upload) throw new HttpError(400, 'Fotoğraf seçilmedi.');
     const data = await upload.toBuffer();
     await mkdir(config.uploadDir, { recursive: true });
-    let image: Buffer;
-    try {
-      // Yeniden kodlama, konum gibi gömülü bilgileri (EXIF) da siler.
-      image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' })
-        .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
-    } catch {
-      throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
-    }
+    const image = await toJpeg(data, 'cover');
     const file = photoFile(randomUUID(), await photoHue(image));
     const print = await fingerprint(image);
     await writeFile(join(config.uploadDir, file), image);
@@ -188,6 +183,10 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
       // Onay, bakılan fotoğraflar içindi; yeni fotoğraf gelince yeniden istenir.
       if (added) await db.query('update users set verified_at = null where id = $1', [request.userId]);
       return added;
+    }).catch(async (error) => {
+      // Bu sırada hesap silindiyse dosya sahipsiz kalmasın.
+      await unlink(join(config.uploadDir, file)).catch(() => {});
+      throw error;
     });
     if (!saved) {
       await unlink(join(config.uploadDir, file));
@@ -232,13 +231,14 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
 
   app.get<{ Params: { id: string } }>('/people/:id', async (request) => {
     const person = await loadCandidate(request.userId, request.params.id);
-    // Profil yalnızca keşifte çıkabilecek, eşleşilmiş ya da aynı masadaki kişiye açılır.
+    // Profil yalnızca eşleşilen, açılmış bir beğeninin sahibi ya da aynı masadaki kişiye açılır. Oturmak isteyeni yalnızca oda sahibi görür.
     const allowed = person && (await one(
       pool,
       `select 1 where exists (select 1 from matches where ((a = $1 and b = $2) or (a = $2 and b = $1)) and ended_at is null)
          or exists (select 1 from swipes where from_id = $2 and to_id = $1 and kind <> 'pass' and source = 'swipe' and sees_liker($1, $2))
          or exists (select 1 from room_members x join room_members y using (room_id)
-                    where x.user_id = $1 and y.user_id = $2 and x.status = 'in' and y.status in ('in', 'pending'))`,
+                    join rooms r on r.id = x.room_id
+                    where x.user_id = $1 and y.user_id = $2 and x.status = 'in' and (y.status = 'in' or (y.status = 'pending' and r.owner_id = $1)))`,
       [request.userId, request.params.id]));
     if (!allowed) throw new HttpError(404, 'Bu profile artık ulaşılamıyor.');
     return person;

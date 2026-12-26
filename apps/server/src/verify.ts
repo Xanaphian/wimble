@@ -3,12 +3,12 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { POSES, type PoseId } from '@wimble/shared';
-import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from './config.ts';
 import { one, pool, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 import { hub } from './hub.ts';
+import { toJpeg } from './image.ts';
 import { notices } from './notices.ts';
 import { loadMe } from './profiles.ts';
 import { fingerprint } from './tone.ts';
@@ -28,13 +28,7 @@ async function savePrivate(request: FastifyRequest) {
     return f && !Array.isArray(f) && f.type === 'field' ? String(f.value) : '';
   };
   const file = `${randomUUID()}.jpg`;
-  let image: Buffer;
-  try {
-    image = await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' }).jpeg({ quality: 82 }).toBuffer();
-  } catch {
-    throw new HttpError(400, 'Bu dosya açılamadı. Başka bir fotoğraf dene.');
-  }
+  const image = await toJpeg(data, 'inside');
   return {
     file, data, field,
     write: async () => {
@@ -62,6 +56,9 @@ export function selfieRoutes(app: FastifyInstance) {
       const before = await one<{ file: string }>(db, 'delete from selfies where user_id = $1 returning file', [request.userId]);
       await db.query('insert into selfies (user_id, file, pose) values ($1, $2, $3)', [request.userId, file, pose]);
       return before;
+    }).catch(async (error) => {
+      await drop(file);
+      throw error;
     });
     if (old) await drop(old.file);
     return loadMe(request.userId);
@@ -91,7 +88,7 @@ export function claimRoutes(app: FastifyInstance) {
     const contact = z.email('E-posta adresini kontrol et.').max(200).parse(field('contact').trim());
     const detail = field('detail').trim().slice(0, 1000);
     // Profil fotoğraflarıyla aynı kırpmadan geçer ki aynı görselin izi tutsun.
-    const print = await fingerprint(await sharp(data).rotate().resize({ width: 1080, height: 1440, fit: 'cover', position: 'attention' }).flatten({ background: '#ffffff' }).toBuffer());
+    const print = await fingerprint(await toJpeg(data, 'cover'));
     await write();
     await pool.query('insert into photo_claims (contact, detail, file, fingerprint) values ($1, $2, $3, $4::bit(64))', [contact, detail, file, print]);
     return { ok: true };

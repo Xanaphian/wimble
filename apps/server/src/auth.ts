@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { one, pool } from './db.ts';
 import { HttpError } from './errors.ts';
 import { config } from './config.ts';
+import { hub } from './hub.ts';
 import { page } from './page.ts';
 import { leaveCurrentRoom } from './rooms.ts';
 
@@ -47,7 +48,8 @@ export async function userIdForToken(token: string): Promise<string | null> {
 
 const bearer = (request: FastifyRequest) => request.headers.authorization?.replace(/^Bearer /, '') ?? '';
 /** Oturumun veritabanındaki anahtarı. */
-export const sessionOf = (request: FastifyRequest) => sha(bearer(request));
+export const sessionKey = (token: string) => sha(token);
+export const sessionOf = (request: FastifyRequest) => sessionKey(bearer(request));
 
 /** Hesabı kapatılan kişi yalnızca nedenini görür, itiraz eder, çıkar ya da hesabını siler. */
 const OPEN_TO_CLOSED = ['GET /me', 'DELETE /me', 'POST /me/appeal', 'POST /auth/logout'];
@@ -152,7 +154,9 @@ export function authRoutes(app: FastifyInstance, options: { sendCode: SendCode; 
 
   app.post('/auth/logout', { preHandler: requireUser }, async (request) => {
     await leaveCurrentRoom(request.userId);
-    await pool.query('delete from sessions where token_hash = $1', [sha(bearer(request))]);
+    const session = sessionOf(request);
+    await pool.query('delete from sessions where token_hash = $1', [session]);
+    hub.disconnect(request.userId, session);
     return { ok: true };
   });
 }
