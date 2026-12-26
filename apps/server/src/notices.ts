@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { NOTICE_KINDS, PAIR_TABLE, type NoticeKind, type NoticeSettings, type NoticeTarget } from '@wimble/shared';
 import { z } from 'zod';
 import { sessionOf } from './auth.ts';
-import { one, pool, rows, SHOWS_FACE, transaction } from './db.ts';
+import { one, pool, rows, SHOWS_FACE, ANSWERED, transaction } from './db.ts';
 import { RECEIPT_LIMIT, SEND_LIMIT, type PushGateway, type PushMessage } from './expo.ts';
 
 /** Beğeniler tek tek değil, en çok bu kadar saatte bir toplu bildirilir. */
@@ -171,15 +171,16 @@ export async function tellLikes(now = new Date()): Promise<void> {
            and created_at < f.seen_from and created_at <= now() - interval '1 minute' offset 0) s
        where f.seen_from > (select min(told) from ready)),
      fresh as materialized (
-       select t.id, s.from_id from ready t cross join lateral (
-         select from_id from swipes where to_id = t.id and kind <> 'pass' and source = 'swipe'
+       select t.id, s.from_id, s.created_at from ready t cross join lateral (
+         select from_id, created_at from swipes where to_id = t.id and kind <> 'pass' and source = 'swipe'
            and created_at > t.told and created_at <= now() - interval '1 minute' offset 0) s
        union all
-       select t.id, l.from_id from late l join ready t on t.id = l.to_id and l.created_at <= t.told and l.seen_from > t.told)
+       select t.id, l.from_id, l.created_at from late l join ready t on t.id = l.to_id and l.created_at <= t.told and l.seen_from > t.told)
      update users u set likes_told_at = now() - interval '1 minute' from (
        select l.id, count(*) as n from fresh l join users f on f.id = l.from_id
        where f.onboarded and ${SHOWS_FACE('f.id')} and not is_blocked(l.id, f.id)
-         and not exists (select 1 from swipes mine where mine.from_id = l.id and mine.to_id = f.id)
+         -- Beğenenler'deki kart sayısıyla aynı olsun; eksik sayı da kimi geçtiğinde azaldığını söylerdi.
+         and not ${ANSWERED('l.id', 'f.id', 'l.created_at')}
        group by l.id limit 1000) x
      where u.id = x.id and u.likes_told_at <= now() - make_interval(hours => $1) returning u.id, x.n`, [LIKES_EVERY_HOURS]);
   const count = new Map(due.map((d) => [d.id, d.n]));

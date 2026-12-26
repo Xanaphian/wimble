@@ -1,7 +1,8 @@
 import { PAIR_TABLE } from '@wimble/shared';
+import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
 import { pool } from '../src/db.ts';
-import { call, live, person, useApp } from './helpers.ts';
+import { call, live, person, profile, upload, uploadPhoto, useApp } from './helpers.ts';
 
 useApp();
 type Person = Awaited<ReturnType<typeof person>>;
@@ -61,14 +62,47 @@ describe('iki kişilik masa', () => {
 
 describe('kime açık', () => {
   const room = { title: 'Masa', topic: 'sohbet', district: 'moda', entry: 'open' };
-  test('yalnızca kadınlara açık oda başkasına görünmez', async () => {
+  const verify = (who: { id: string }) => pool.query('update users set verified_at = now() where id = $1', [who.id]);
+  test('kadın odası yalnızca selfie onayı olan kadınlara görünür ve açılır', async () => {
     const [a, b, c] = [await person('Ada'), await person('Bora', { gender: 'man' }), await person('Ceren')];
-    expect((await call('POST', '/rooms', b.token, { ...room, capacity: 4, crowd: 'women' })).status).toBe(403);
-    const { id } = (await call('POST', '/rooms', a.token, { ...room, capacity: 4, crowd: 'women' })).body;
-    expect((await call('GET', '/rooms', b.token)).body).toEqual([]);
-    expect((await call('POST', `/rooms/${id}/join`, b.token)).status).toBe(403);
+    const women = { ...room, capacity: 4, crowd: 'women' };
+    expect((await call('POST', '/rooms', a.token, women)).status).toBe(403);
+    await verify(a);
+    await verify(b);
+    expect((await call('POST', '/rooms', b.token, women)).status).toBe(403);
+    const { id } = (await call('POST', '/rooms', a.token, women)).body;
+    for (const who of [b, c]) {
+      expect((await call('GET', '/rooms', who.token)).body).toEqual([]);
+      expect((await call('POST', `/rooms/${id}/join`, who.token)).status).toBe(403);
+    }
+    await verify(c);
     expect((await call('GET', '/rooms', c.token)).body).toMatchObject([{ id, crowd: 'women' }]);
     expect((await call('POST', `/rooms/${id}/join`, c.token)).body.status).toBe('in');
+  });
+
+  test('cinsiyetini değiştirenin selfie onayı ve bekleyen selfie’si düşer', async () => {
+    const [a, b] = [await person('Ada'), await person('Bora', { gender: 'man' })];
+    await verify(a);
+    await verify(b);
+    const { id } = (await call('POST', '/rooms', a.token, { ...room, capacity: 4, crowd: 'women' })).body;
+    // Cinsiyet aynı kalınca onay durur.
+    expect((await call('PUT', '/me', b.token, profile({ name: 'Bora', gender: 'man' }))).body.verified).toBe(true);
+    const selfie = await sharp({ create: { width: 60, height: 80, channels: 3, background: '#b3123f' } }).png().toBuffer();
+    await upload('/me/selfie', selfie, { pose: 'ear' }, b.token);
+    expect((await call('PUT', '/me', b.token, profile({ name: 'Bora', gender: 'woman' }))).body).toMatchObject({ verified: false, selfie: 'none' });
+    expect((await call('POST', `/rooms/${id}/join`, b.token)).status).toBe(403);
+  });
+
+  test('odayı açan, onayını yitirse de kendi odasında kalır; cinsiyetini değiştirirse dönemez', async () => {
+    const a = await person('Ada');
+    await verify(a);
+    const { id } = (await call('POST', '/rooms', a.token, { ...room, capacity: 4, crowd: 'women' })).body;
+    await call('POST', `/rooms/${id}/leave`, a.token);
+    await uploadPhoto(a.token);
+    expect((await call('POST', `/rooms/${id}/join`, a.token)).status).toBe(200);
+    await call('POST', `/rooms/${id}/leave`, a.token);
+    await call('PUT', '/me', a.token, profile({ name: 'Ada', gender: 'man' }));
+    expect((await call('POST', `/rooms/${id}/join`, a.token)).status).toBe(403);
   });
 
   test('dengeli odada bir taraf sandalyelerin yarısını geçemez', async () => {

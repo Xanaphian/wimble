@@ -133,7 +133,7 @@ test('odadan gizlice beğenen hiç bildirilmez; engellenen, yanıtlanan ve geri 
   await swipe(b.token, me.id);
   await call('POST', '/blocks', me.token, { userId: b.id });
   await swipe(c.token, me.id);
-  await swipe(me.token, c.id, 'pass');
+  await swipe(me.token, c.id);
   await swipe(d.token, me.id);
   await call('POST', '/swipes/undo', d.token);
   await later();

@@ -24,6 +24,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 const REASONS = { fake: 'Sahte profil', harassment: 'Taciz veya hakaret', nudity: 'Cinsel içerik', underage: '18 yaşından küçük', spam: 'Spam veya dolandırıcılık', other: 'Başka' };
 const PHOTO_RULES = { nudity: 'Çıplaklık, cinsel içerik', violence: 'Şiddet, nefret', child: 'Çocuk var', someone_else: 'Başkasına ait', contact: 'Numara, reklam' };
 const POSES = { peace: 'İki parmak havada', ear: 'El kulakta', chin: 'El çenenin altında' };
+const GENDERS = { woman: 'Kadın', man: 'Erkek', nonbinary: 'Non-binary' };
 const SIGNS = { twin: 'Aynı fotoğraf başka bir hesapta da var', reported: 'En az iki kişi şikâyet etti', blocked: 'Son 30 günde en az üç kişi engelledi', everyone: 'Bir haftada en az 200 kişiye baktı, neredeyse hepsini beğendi' };
 const share = (a, b) => (b ? '%' + Math.round((100 * a) / b) : '–');
 const MEASURES = [['Kaydırma', (w) => w.swipes], ['Beğeni oranı', (w) => share(w.likes, w.swipes)], ['Eşleşme', (w) => w.matches], ['İki tarafın da yazdığı eşleşme', (w) => `${w.talks} (${share(w.talks, w.matches)})`], ['Kimseye gösterilmeyen etkin kişi', (w) => w.unseen], ['Günün eşleşmesinden çıkan eşleşme', (w) => `${w.pair_matches} / ${w.pairs}`]];
@@ -107,7 +108,7 @@ async function load() {
       ];
     }),
     section('Selfie onayı', d.selfies, (s) => [
-      el('h3', {}, s.name), el('small', {}, `İstenen hareket: ${POSES[s.pose]}. Soldaki selfie, sağdakiler profil.`), el('div', { className: 'faces' }, secret(s.file), ...s.photos.map((src) => el('img', { src, alt: '' }))),
+      el('h3', {}, `${s.name}, ${GENDERS[s.gender]}`), el('small', {}, `Onaylanan kadın, yalnızca kadınlara açık odalara girebilir. İstenen hareket: ${POSES[s.pose]}. Soldaki selfie, sağdakiler profil.`), el('div', { className: 'faces' }, secret(s.file), ...s.photos.map((src) => el('img', { src, alt: '' }))),
       el('div', { className: 'row' }, act('Aynı kişi', '/yonetim/selfie/' + s.id, { accept: true, file: s.file }, true), act('Onaylama', '/yonetim/selfie/' + s.id, { accept: false, file: s.file })),
     ]),
     el('section', {}, el('h2', {}, 'Eşleştirme karnesi'), el('table', {}, el('tr', {}, el('th'), el('th', {}, 'Son 7 gün'), el('th', {}, 'Önceki 7 gün')),

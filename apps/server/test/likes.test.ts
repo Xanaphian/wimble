@@ -10,6 +10,9 @@ const reveal = (token: string, id: string) => call('POST', `/likes/${id}/reveal`
 /** Saati ileri almak yerine hakkın başladığı anı geri alır. */
 const wait = (userId: string, hours: number) => pool.query('update users set reveal_from = reveal_from - make_interval(hours => $2) where id = $1', [userId, hours]);
 
+/** Bugünün kaydırmaları dün yapılmış sayılır. */
+const yesterday = () => pool.query(`update swipes set created_at = created_at - interval '1 day'`);
+
 test('kilitli beğeni kim olduğunu hiçbir yerden sızdırmaz', async () => {
   const [me, a, b] = [await person('Ben'), await person('Ada'), await person('Bora')];
   const phone = await live(me.token);
@@ -20,7 +23,9 @@ test('kilitli beğeni kim olduğunu hiçbir yerden sızdırmaz', async () => {
   expect(list.items.map((i) => [i.kind, i.open])).toEqual([['super', false], ['like', false]]);
   const raw = JSON.stringify(list);
   for (const secret of ['Ada', 'Bora', a.id, b.id, '/photos/']) expect(raw).not.toContain(secret);
-  expect(list.items[0]).toMatchObject({ preview: expect.stringMatching(/^data:image\/jpeg;base64,/) });
+  // Bulanıklığın gizli sayısı da gitmez.
+  expect(Object.keys(list.items[0]!).sort()).toEqual(['at', 'id', 'kind', 'open', 'preview']);
+  expect(list.items[0]).toMatchObject({ preview: expect.stringMatching(/^data:image\/png;base64,/) });
   expect((await call('GET', `/people/${b.id}`, me.token)).status).toBe(404);
 });
 
@@ -64,6 +69,7 @@ test('yanıtlanan, engellenen ve odadan gizlice beğenen listede yer almaz', asy
   const [a, b, c, d] = [await person('Ada'), await person('Bora'), await person('Can'), await person('Defne')];
   for (const p of [a, b, c]) await like(p.token, me.id);
   await like(me.token, a.id, 'pass');
+  await yesterday();
   await like(me.token, b.id);
   await call('POST', '/blocks', c.token, { userId: me.id });
   const { id: room } = (await call('POST', '/rooms', me.token, { title: 'Masa', topic: 'sohbet', district: 'moda', entry: 'open', capacity: 4 })).body;
@@ -71,4 +77,39 @@ test('yanıtlanan, engellenen ve odadan gizlice beğenen listede yer almaz', asy
   await call('POST', `/rooms/${room}/members/${me.id}/like`, d.token);
   expect((await likes(me.token)).items).toEqual([]);
   expect((await call('GET', '/me', me.token)).body.shownThisWeek).toBe(3);
+});
+
+test('geçilen kişinin kilitli kartı o gün listede kalır, kim olduğu sayıdan anlaşılmaz', async () => {
+  const [me, ada, bora] = [await person('Ben'), await person('Ada'), await person('Bora')];
+  await like(ada.token, me.id);
+  const before = await likes(me.token);
+  for (const other of [bora, ada]) {
+    await like(me.token, other.id, 'pass');
+    expect(await likes(me.token)).toEqual(before);
+  }
+  await yesterday();
+  expect((await likes(me.token)).items).toEqual([]);
+});
+
+test('geçtiğin kişiyi sonradan açarsan kart açık kalır, açtıktan sonra geçersen kalkar', async () => {
+  const [me, ada, bora] = [await person('Ben'), await person('Ada'), await person('Bora')];
+  await like(ada.token, me.id);
+  await like(me.token, ada.id, 'pass');
+  await reveal(me.token, (await likes(me.token)).items[0]!.id);
+  expect((await likes(me.token)).items).toMatchObject([{ open: true, person: { name: 'Ada' } }]);
+  await like(me.token, ada.id, 'pass');
+  expect((await likes(me.token)).items).toEqual([]);
+  // Plus zaten herkesi görür; geçtiği kart hemen kalkar.
+  await like(bora.token, me.id);
+  await call('POST', '/me/plus', me.token, { pack: 'week' });
+  await like(me.token, bora.id, 'pass');
+  expect((await likes(me.token)).items).toEqual([]);
+});
+
+test('biten eşleşme kilitli kart olarak geri gelmez', async () => {
+  const [me, ada] = [await person('Ben'), await person('Ada')];
+  await like(ada.token, me.id);
+  const { match } = (await like(me.token, ada.id)).body;
+  await call('DELETE', `/matches/${match.id}`, me.token);
+  expect((await likes(me.token)).items).toEqual([]);
 });

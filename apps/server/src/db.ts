@@ -28,6 +28,19 @@ export async function one<T>(db: Db, sql: string, params: unknown[] = []): Promi
  */
 export const SHOWS_FACE = (person: string) => `exists (select 1 from photos face where face.user_id = ${person} and face.shown)`;
 
+/**
+ * `me` bu beğeniyi yanıtlamış mı? Kilitli beğenide geçmek, o gün bitene kadar (04.00) yanıt sayılmaz: kart hemen
+ * kaybolsaydı geçilen kişinin beğendiği anlaşılırdı. Kim olduğu geçilmeden önce görülmüşse beklenmez.
+ * `at` beğeninin geldiği andır.
+ */
+export const ANSWERED = (me: string, liker: string, at: string) => `exists (
+  select 1 from swipes mine where mine.from_id = ${me} and mine.to_id = ${liker} and not (
+    mine.kind = 'pass' and mine.created_at > ${at}
+    and mine.created_at >= (wimble_day() + interval '4 hours') at time zone 'Europe/Istanbul'
+    and not exists (select 1 from users plus where plus.id = ${me} and plus.plus_until > now())
+    and not exists (select 1 from reveals seen where seen.viewer_id = ${me} and seen.liker_id = ${liker} and seen.created_at < mine.created_at)
+    and not exists (select 1 from parted x where x.a = least(${me}, ${liker}) and x.b = greatest(${me}, ${liker}))))`;
+
 export async function transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   let broken: Error | undefined;

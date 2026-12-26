@@ -77,10 +77,13 @@ const likeItem = (id: string, i: number): LikeItem => {
   return seesLiker(id) ? { ...base, open: true, person: candidate(id) } : { ...base, open: false, preview: PREVIEWS[PEOPLE[Number(id.slice(5))]!.photo]! };
 };
 const likesNow = (): Likes => {
-  const items = [...likesYou].filter((id) => !swiped.includes(id) && !hidden.has(id) && !matches.some((m) => m.person.id === id)).map(likeItem);
+  // Kilitli kart geçilince hemen kaybolmaz, yoksa kim olduğu anlaşılırdı.
+  const items = [...likesYou].filter((id) => (!swiped.includes(id) || (verdicts.get(id) === false && !answered.has(id))) && !hidden.has(id) && !matches.some((m) => m.person.id === id)).map(likeItem);
   return { plus: !!me.plusUntil, reveals: revealsNow(), items: items.sort((a, b) => Number(b.open) - Number(a.open) || Number(b.kind === 'super') - Number(a.kind === 'super')) };
 };
 const hidden = new Set<string>();
+/** Kim olduğunu gördükten sonra geçtiklerin. */
+const answered = new Set<string>();
 
 // Keşfet ve oda sırası sunucudaki algoritmanın aynısıdır, yalnızca özetler uydurmadır.
 const verdicts = new Map<string, boolean>();
@@ -319,7 +322,7 @@ function route(method: string, path: string, body: any): unknown {
       photos = [...photos.filter((p) => p.status !== 'rejected'), ...photos.filter((p) => p.status === 'rejected')];
       return (me = { ...me, photos, verified: me.verified && (method !== 'POST' || !!photoId) });
     }
-    if (method === 'PUT') me = { ...me, ...(body as ProfileInput) };
+    if (method === 'PUT') me = { ...me, ...(body as ProfileInput), verified: me.verified && (body as ProfileInput).gender === me.gender };
     return me;
   }
   if (area === 'auth') return { ok: true };
@@ -339,6 +342,8 @@ function route(method: string, path: string, body: any): unknown {
     swiped = [...swiped, body.userId];
     if (body.kind === 'super') superSwiped.add(body.userId);
     verdicts.set(body.userId, body.kind !== 'pass');
+    if (seesLiker(body.userId)) answered.add(body.userId);
+    else answered.delete(body.userId);
     return body.kind === 'pass' ? { match: null, superLikesLeft: me.superLikesLeft } : like(body.userId, body.kind);
   }
   if (area === 'blocks' || area === 'reports') {

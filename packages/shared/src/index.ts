@@ -323,7 +323,7 @@ export type PoseId = (typeof POSES)[number]['id'];
 export const CROWDS = [
   { id: 'all', label: 'Herkes', text: 'Herkes oturabilir.' },
   { id: 'balanced', label: 'Dengeli', text: 'Kadınlar ve erkekler sandalyelerin en fazla yarısını alır.' },
-  { id: 'women', label: 'Yalnızca kadınlar', text: 'Oda diğerlerinin listesinde görünmez.' },
+  { id: 'women', label: 'Yalnızca kadınlar', text: 'Selfie onayı olan kadınlar oturur. Oda başkalarının listesinde görünmez.' },
 ] as const;
 export type Crowd = (typeof CROWDS)[number]['id'];
 

@@ -12,7 +12,7 @@ import { useRoom } from '@/lib/room';
 import { useMe } from '@/lib/session';
 import { useResource } from '@/lib/useResource';
 import { Ambient } from '@/ui/Ambient';
-import { Button, glass } from '@/ui/Button';
+import { Button, glass, TextButton } from '@/ui/Button';
 import { Chip } from '@/ui/forms';
 import { useOverlay } from '@/ui/Overlay';
 import { Empty, TabHeader } from '@/ui/Screen';
@@ -126,6 +126,9 @@ export default function Rooms() {
               {topics.map((t) => <Chip key={t.id} label={t.label} on={active === t.id} onPress={() => setTopic(t.id)} />)}
             </ScrollView>
           )}</View>}
+          ListFooterComponent={me.gender === 'woman' && !me.verified && me.selfie !== 'waiting' ? (
+            <View style={{ alignItems: 'center' }}><TextButton title="Kadın odalarını görmek için selfie gönder" onPress={() => router.push('/selfie')} /></View>
+          ) : undefined}
           renderItem={({ item }) => <RoomCard room={item} busy={busy === item.id} onEnter={() => open(item)} />}
         />
       )}

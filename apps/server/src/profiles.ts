@@ -138,9 +138,11 @@ export function profileRoutes(app: FastifyInstance, options: { testPurchases?: b
     const me = await loadMe(request.userId);
     if (!me.onboarded && !me.photos.some((p) => p.status !== 'rejected')) throw new HttpError(400, 'En az bir fotoğraf ekle.');
     if (me.onboarded && me.birthdate !== input.birthdate) throw new HttpError(400, 'Doğum tarihi sonradan değiştirilemez.');
+    if (me.gender !== input.gender) await dropSelfie(request.userId);
     const place = DISTRICTS.find((d) => d.id === input.district)!;
     await pool.query(
-      `update users set onboarded = true, name = $2, birthdate = $3, gender = $4, intent = $5, bio = $6, prompts = $7,
+      // Selfie'ye bakan kişi cinsiyeti de görür; değişirse onay yeniden istenir.
+      `update users set onboarded = true, name = $2, birthdate = $3, verified_at = case when gender = $4 then verified_at end, gender = $4, intent = $5, bio = $6, prompts = $7,
          interests = $8, district = $9, lat = $10, lng = $11, min_age = $12, max_age = $13, max_km = $14, interested_in = $15
        where id = $1`,
       [request.userId, input.name, input.birthdate, input.gender, input.intent, input.bio, JSON.stringify(input.prompts),
