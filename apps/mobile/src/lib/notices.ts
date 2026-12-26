@@ -91,6 +91,13 @@ export function useNotices() {
   useEffect(() => push.onOpen(tap), []);
   // Oturum yoksa sonradan girecek kişi başkasının bildirimine gitmesin.
   useEffect(() => { if (status === 'out' || status === 'new' || status === 'closed') tap(null); }, [status]);
+  const entered = useRef(false);
+  useEffect(() => {
+    if (signedIn) entered.current = true;
+    if (status !== 'out' || !entered.current) return;
+    entered.current = false;
+    queue = queue.then(push.forget).catch(() => {});
+  }, [status, signedIn]);
 
   useEffect(() => {
     if (!signedIn) return;

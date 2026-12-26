@@ -74,5 +74,11 @@ export const push = {
       if (target && !keep(target)) await Notifications.dismissNotificationAsync(shown.request.identifier);
     }
   },
+  /** Çıkış yapılınca: internet yokken bile bu telefona o hesabın bildirimi gelmesin. */
+  forget: async () => {
+    await Notifications.dismissAllNotificationsAsync();
+    if (Platform.OS === 'ios') await Notifications.setBadgeCountAsync(0);
+    if (ready) await Notifications.unregisterForNotificationsAsync();
+  },
   seatedAt: (roomId: string | null) => { seated = roomId; },
 };

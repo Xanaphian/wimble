@@ -12,5 +12,6 @@ export const push = {
   address: async () => 'ExponentPushToken[onizleme]',
   onOpen: (_open: (target: NoticeTarget) => void) => () => {},
   tidy: async (_keep: (target: NoticeTarget) => boolean, _unread: number) => {},
+  forget: async () => {},
   seatedAt: (_roomId: string | null) => {},
 };
