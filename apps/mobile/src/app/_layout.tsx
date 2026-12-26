@@ -13,6 +13,7 @@ import { MatchCelebration } from '@/features/MatchCelebration';
 import { AppearanceProvider, Repaint, useAppearance } from '@/lib/appearance';
 import { InboxProvider, useInbox } from '@/lib/inbox';
 import { RoomProvider } from '@/lib/room';
+import { useNotices } from '@/lib/notices';
 import { SessionProvider, useSession } from '@/lib/session';
 import { Button } from '@/ui/Button';
 import { AboveAll } from '@/ui/AboveAll';
@@ -24,6 +25,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function Screens() {
   const { status, retry } = useSession();
+  useNotices();
   useEffect(() => { if (status !== 'loading') SplashScreen.hide(); }, [status]);
   if (status === 'loading') return <View style={{ flex: 1, backgroundColor: color.ground }} />;
   if (status === 'offline') {
@@ -44,6 +46,7 @@ function Screens() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="oda/[id]" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: color.ground } }} />
         <Stack.Screen name="oda/yeni" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bildirimler" />
         <Stack.Screen name="sohbet/[id]" />
         <Stack.Screen name="kisi/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="suzgec" options={{ presentation: 'modal' }} />

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { one, pool, rows, transaction, type Db } from './db.ts';
 import { HttpError, isUniqueViolation } from './errors.ts';
 import { hub } from './hub.ts';
+import { notices } from './notices.ts';
 import { recordSwipe } from './matches.ts';
 import { photoUrl } from './profiles.ts';
 import { loadMinds, loadModel } from './ranking.ts';
@@ -147,6 +148,7 @@ export async function openPairTable(matchId: string, userId: string, partnerId: 
   }
   await joinRoom(table!.id, userId);
   hub.send(partnerId, { type: 'pair', matchId, roomId: table!.id, from: table!.name });
+  notices.pair(partnerId, matchId, table!.name);
   hub.send(userId, { type: 'pair', matchId, roomId: table!.id, from: null });
   return table!.id;
 }
@@ -265,6 +267,7 @@ export async function joinRoom(roomId: string, userId: string): Promise<JoinResu
   }
   if (result.status === 'pending') {
     hub.send(result.ownerId, { type: 'room', roomId });
+    void notices.seatWanted(result.ownerId, roomId, userId);
     return { status: 'pending' };
   }
   if (previous) {
@@ -447,8 +450,10 @@ export function roomRoutes(app: FastifyInstance) {
     if (!updated) throw new HttpError(404, 'Bu istek geri çekilmiş.');
     const room = await one<{ title: string }>(pool, 'select title from rooms where id = $1', [id]);
     // Kabul edilen kişi sandalyeye kendisi oturur; o sırada başka bir yerde olabilir.
-    if (accept) hub.send(userId, { type: 'room_accepted', roomId: id, title: room!.title });
-    else hub.send(userId, { type: 'room_left', roomId: id, reason: 'denied' });
+    if (accept) {
+      hub.send(userId, { type: 'room_accepted', roomId: id, title: room!.title });
+      notices.seatReady(userId, id, room!.title);
+    } else hub.send(userId, { type: 'room_left', roomId: id, reason: 'denied' });
     await announce(id, [request.userId]);
     return { ok: true };
   });

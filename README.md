@@ -68,4 +68,10 @@ npm test        # wimble_test veritabanını kullanır, TEST_DATABASE_URL ile de
 - **Vekil sunucu:** Sunucu nginx ya da Cloudflare arkasındaysa `TRUST_PROXY` ile vekilin adresleri verilmeli (aynı makinedeyse `loopback`). Verilmezse bütün kullanıcılar tek adres sayılır ve hız sınırına birlikte takılır.
 - **SMS metni:** `sendCode` üçüncü olarak numarayı kapatma bağlantısını alır, mesaja eklenmeli. Bağlantının doğru çıkması için `PUBLIC_URL` sunucunun dış adresi olmalı.
 - **Ödeme:** `POST /me/plus` yayında 503 döner. App Store ve Google Play'in yenilenmeyen satın alması bağlanınca doğrulama orada yapılacak, fiyatlar da orada belirlenecek.
-- Bildirimler (push) henüz yok.
+- **Bildirimler:** Kod hazır, gönderim Expo'nun bildirim servisinden geçer. Telefona ulaşması için:
+  1. `apps/mobile` içinde `npx eas-cli@latest init`: Expo hesabına bağlar ve proje kimliğini `app.json`'a yazar. Kimlik yoksa uygulama izin istemez.
+  2. iPhone: Apple Developer hesabıyla `npx eas-cli@latest credentials` içinden bildirim anahtarı (APNs) oluşturulur.
+  3. Android: Firebase projesinden `google-services.json` alınıp `app.json` içinde `android.googleServicesFile` ile gösterilir, FCM V1 hizmet anahtarı aynı `credentials` komutuyla yüklenir.
+  4. Yeni bir geliştirme derlemesi alınır. Expo'da "enhanced push security" açılırsa anahtar sunucuya `EXPO_ACCESS_TOKEN` ile verilir.
+
+  Ne zaman ne gönderildiği `apps/server/src/notices.ts` içinde, kapatılabilen türler `NOTICE_KINDS` içinde.

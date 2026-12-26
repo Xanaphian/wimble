@@ -16,3 +16,9 @@ export const themeStore = {
   get: () => SecureStore.getItemAsync('wimble.theme'),
   set: (theme: string) => SecureStore.setItemAsync('wimble.theme', theme),
 };
+
+/** "Şimdi değil" denince Mesajlar'daki bildirim sorusu bir daha çıkmaz. */
+export const noticeStore = {
+  get: () => SecureStore.getItemAsync('wimble.bildirim'),
+  dismiss: () => SecureStore.setItemAsync('wimble.bildirim', '1'),
+};

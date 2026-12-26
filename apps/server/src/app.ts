@@ -16,6 +16,7 @@ import { hub } from './hub.ts';
 import { introFiles, introRoutes } from './intro.ts';
 import { adminRoutes } from './admin.ts';
 import { likeRoutes } from './likes.ts';
+import { noticeRoutes } from './notices.ts';
 import { forgetOldMatches, matchRoutes } from './matches.ts';
 import { profileRoutes } from './profiles.ts';
 import { startRanker } from './ranking.ts';
@@ -116,6 +117,7 @@ export async function buildApp(options: { sendCode: SendCode; revealCode: boolea
     introRoutes(secured);
     appealRoutes(secured);
     passkeySetupRoutes(secured);
+    noticeRoutes(secured);
     await secured.register(async (complete) => {
       complete.addHook('preHandler', async (request) => {
         if (!(await one(pool, 'select 1 from users where id = $1 and onboarded', [request.userId]))) {

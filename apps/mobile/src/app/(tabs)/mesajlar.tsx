@@ -1,9 +1,12 @@
 import { type MatchSummary } from '@wimble/shared';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shortTime } from '@/lib/format';
 import { useInbox } from '@/lib/inbox';
+import { askForNotices, usePushState } from '@/lib/notices';
+import { noticeStore } from '@/lib/storage';
 import { useMe } from '@/lib/session';
 import { useLift } from '@/features/deckTone';
 import { Ambient } from '@/ui/Ambient';
@@ -14,6 +17,27 @@ import { Empty, TabHeader } from '@/ui/Screen';
 import { color, gutter, radius, themed } from '@/ui/theme';
 import { Fade, TopFade } from '@/ui/tone';
 import { Txt } from '@/ui/Txt';
+
+/** Telefonun izin penceresi bir kez çıkar; önce neyin geleceği söylenir ve ancak yazışacak biri varken sorulur. */
+function AskNotices() {
+  const state = usePushState();
+  const [open, setOpen] = useState(false);
+  useEffect(() => { void noticeStore.get().then((said) => setOpen(!said), () => {}); }, []);
+  if (state !== 'ask' || !open) return null;
+  const close = () => { setOpen(false); void noticeStore.dismiss(); };
+  return (
+    <Panel style={styles.ask}>
+      <View style={{ gap: 2 }}>
+        <Txt v="heading">Biri yazınca haberin olsun</Txt>
+        <Txt c={color.muted}>Bildirimde mesajın metni değil, yalnızca kimin yazdığı görünür.</Txt>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Button compact title="Bildirimleri aç" onPress={() => { close(); void askForNotices(); }} />
+        <TextButton title="Şimdi değil" tint={color.muted} onPress={close} />
+      </View>
+    </Panel>
+  );
+}
 
 const open = (m: MatchSummary) => router.push(`/sohbet/${m.id}`);
 
@@ -82,6 +106,7 @@ export default function Chats() {
             ListHeaderComponent={
               <View>
                 <TabHeader title="Mesajlar" />
+                <AskNotices />
                 {fresh.length > 0 && (
                   <View style={{ gap: 12, paddingBottom: 20 }}>
                     <Txt v="heading" style={{ paddingHorizontal: gutter }}>Yeni eşleşmeler</Txt>
@@ -104,5 +129,6 @@ const styles = themed(() => StyleSheet.create({
   fresh: { width: 142, height: 190, borderRadius: radius.l, overflow: 'hidden' },
   freshText: { position: 'absolute', left: 14, right: 10, bottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  ask: { marginHorizontal: gutter, marginBottom: 20 },
   count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
 }));

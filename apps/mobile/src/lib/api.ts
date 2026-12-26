@@ -1,3 +1,4 @@
+import type { NoticeSettings } from '@wimble/shared';
 import type {
   Candidate, Crowd, EndedMatch, FarewellId, JoinResult, LikeItem, Likes, MatchSummary, Me, Message, ProfileInput, ReportReason, RoomDetail, RoomEntry, RoomMessage, RoomSummary, RoomTopic,
   DistrictId, PlusPackId, PoseId, Reveals, ServerEvent, SwipeKind, SwipeResult, VoiceGrant, Widen,
@@ -146,6 +147,11 @@ export const api = {
   answerRequest: (id: string, userId: string, accept: boolean) => request('POST', `/rooms/${id}/requests/${userId}`, { accept }),
   muteMember: (id: string, userId: string, muted: boolean) => request('POST', `/rooms/${id}/members/${userId}/mute`, { muted }),
   removeMember: (id: string, userId: string) => request('DELETE', `/rooms/${id}/members/${userId}`),
+
+  notices: () => request<NoticeSettings>('GET', '/me/notices'),
+  saveNotices: (settings: NoticeSettings) => request<NoticeSettings>('PUT', '/me/notices', settings),
+  /** Bu telefonun bildirim adresi; izin yoksa `null`. */
+  saveDevice: (token: string | null) => request('PUT', '/me/device', { token }),
 
   block: (userId: string) => request('POST', '/blocks', { userId }),
   report: (userId: string, reason: ReportReason, roomId?: string) => request('POST', '/reports', { userId, reason, roomId }),

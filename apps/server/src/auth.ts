@@ -46,6 +46,8 @@ export async function userIdForToken(token: string): Promise<string | null> {
 }
 
 const bearer = (request: FastifyRequest) => request.headers.authorization?.replace(/^Bearer /, '') ?? '';
+/** Oturumun veritabanındaki anahtarı. */
+export const sessionOf = (request: FastifyRequest) => sha(bearer(request));
 
 /** Hesabı kapatılan kişi yalnızca nedenini görür, itiraz eder, çıkar ya da hesabını siler. */
 const OPEN_TO_CLOSED = ['GET /me', 'DELETE /me', 'POST /me/appeal', 'POST /auth/logout'];

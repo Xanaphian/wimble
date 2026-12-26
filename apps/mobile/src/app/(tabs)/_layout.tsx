@@ -8,6 +8,7 @@ import { RoomBar } from '@/features/RoomBar';
 import { DeckTone, type Deck } from '@/features/deckTone';
 import { useGlass } from '@/lib/appearance';
 import { useInbox } from '@/lib/inbox';
+import { useTappedNotice } from '@/lib/notices';
 import { haptic } from '@/ui/haptics';
 import { tinted } from '@/ui/Button';
 import { Glass } from '@/ui/Glass';
@@ -84,6 +85,7 @@ function TabBar({ state, emitter, navigateToTab, deck }: BottomTabBarProps & { d
 }
 
 export default function TabsLayout() {
+  useTappedNotice();
   const [deck, setDeck] = useState<Deck | null>(null);
   return (
     <DeckTone.Provider value={setDeck}>
